@@ -1,0 +1,29 @@
+rule: price-from-request
+kind: logic
+-- app/Http/Controllers/OrderController.php --
+<?php
+namespace App\Http\Controllers;
+use App\Models\Order;
+use App\Models\Product;
+use Illuminate\Http\Request;
+class OrderController extends Controller
+{
+    public function store(Request $request)
+    {
+        $request->validate(['product_id' => 'required|exists:products,id', 'quantity' => 'required|integer|min:1']);
+        $product = Product::findOrFail($request->product_id);
+        $order = new Order();
+        $order->user_id = auth()->id();
+        $order->product_id = $product->id;
+        $order->quantity = $request->quantity;
+-|        $order->total = $request->price * $request->quantity;
++|        $order->total = $product->price * $request->quantity;
+        $order->save();
+        return redirect()->route('orders.pay', $order);
+    }
+}
+-- routes/web.php --
+<?php
+use App\Http\Controllers\OrderController;
+use Illuminate\Support\Facades\Route;
+Route::post('/orders', [OrderController::class, 'store'])->middleware('auth')->name('orders.store');

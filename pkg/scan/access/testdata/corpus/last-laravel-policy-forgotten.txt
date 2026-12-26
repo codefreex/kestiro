@@ -1,0 +1,77 @@
+rule: other-users-record
+kind: access
+-- routes/web.php --
+<?php
+
+use App\Http\Controllers\ReservationController;
+use Illuminate\Support\Facades\Route;
+
+Route::middleware('auth')->group(function () {
+    Route::get('/reservations', [ReservationController::class, 'index']);
+    Route::get('/reservations/{reservation}', [ReservationController::class, 'show']);
+    Route::delete('/reservations/{reservation}', [ReservationController::class, 'destroy']);
+});
+-- app/Http/Controllers/ReservationController.php --
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Reservation;
+use Illuminate\Support\Facades\Auth;
+
+class ReservationController extends Controller
+{
+    public function index()
+    {
+        return view('reservations.index', ['reservations' => Auth::user()->reservations]);
+    }
+
+    public function show(Reservation $reservation)
+    {
+        $this->authorize('view', $reservation);
+        return view('reservations.show', compact('reservation'));
+    }
+
+    public function destroy(Reservation $reservation)
+    {
++|        $this->authorize('delete', $reservation);
+        $reservation->delete();
+        return redirect('/reservations');
+    }
+}
+-- app/Policies/ReservationPolicy.php --
+<?php
+
+namespace App\Policies;
+
+use App\Models\Reservation;
+use App\Models\User;
+
+class ReservationPolicy
+{
+    public function view(User $user, Reservation $reservation): bool
+    {
+        return $user->id === $reservation->user_id;
+    }
+
+    public function delete(User $user, Reservation $reservation): bool
+    {
+        return $user->id === $reservation->user_id;
+    }
+}
+-- app/Models/Reservation.php --
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class Reservation extends Model
+{
+    protected $fillable = ['room_id', 'from', 'to'];
+
+    public function user()
+    {
+        return $this->belongsTo(User::class);
+    }
+}

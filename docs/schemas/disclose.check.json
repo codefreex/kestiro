@@ -1,0 +1,77 @@
+{
+  "$defs": {
+    "desk.ScopeAnswer": {
+      "properties": {
+        "allowed": {
+          "type": "boolean"
+        },
+        "match": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/desk.ScopeItem"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "target": {
+          "type": "string"
+        },
+        "why": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "allowed",
+        "target",
+        "why"
+      ],
+      "type": "object"
+    },
+    "desk.ScopeItem": {
+      "properties": {
+        "bounty": {
+          "type": "boolean"
+        },
+        "in_scope": {
+          "type": "boolean"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "max_severity": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "ref": {
+          "type": "string"
+        },
+        "value": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "in_scope",
+        "kind",
+        "value"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/disclose.check.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/desk.ScopeAnswer"
+    },
+    {
+      "type": "null"
+    }
+  ],
+  "description": "Ask whether an address may be tested",
+  "title": "kestiro disclose check --json",
+  "x-kestiro-output": "document"
+}

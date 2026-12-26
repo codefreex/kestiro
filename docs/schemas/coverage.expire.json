@@ -1,0 +1,103 @@
+{
+  "$defs": {
+    "dome.Record": {
+      "properties": {
+        "adapter": {
+          "type": "string"
+        },
+        "approved_by": {
+          "type": "string"
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "detail": {
+          "type": "string"
+        },
+        "dry_run": {
+          "type": "boolean"
+        },
+        "expires_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "level": {
+          "type": "string"
+        },
+        "plan": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string"
+        },
+        "target": {
+          "type": "string"
+        },
+        "undone_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "vendor_ref": {
+          "type": "string"
+        },
+        "verified_at": {
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "adapter",
+        "created_at",
+        "dry_run",
+        "id",
+        "kind",
+        "level",
+        "plan",
+        "reason",
+        "state",
+        "target"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/coverage.expire.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Remove every block whose time limit has passed (run on a schedule)",
+  "properties": {
+    "expired": {
+      "items": {
+        "$ref": "#/$defs/dome.Record"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "problems": {
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "expired",
+    "problems"
+  ],
+  "title": "kestiro coverage expire --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

@@ -1,0 +1,132 @@
+{
+  "$defs": {
+    "registry.File": {
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "size": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "path",
+        "sha256",
+        "size"
+      ],
+      "type": "object"
+    },
+    "registry.Item": {
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "digest": {
+          "type": "string"
+        },
+        "files": {
+          "items": {
+            "$ref": "#/$defs/registry.File"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "licence": {
+          "type": "string"
+        },
+        "min_level": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "tools": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "description",
+        "digest",
+        "files",
+        "id",
+        "kind",
+        "name",
+        "path",
+        "version"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/skills.browse.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "List what a signed registry offers",
+  "properties": {
+    "expires_at": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "items": {
+      "items": {
+        "$ref": "#/$defs/registry.Item"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "registry": {
+      "type": "string"
+    },
+    "signed_by": {
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "withdrawn": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "type": [
+        "object",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "expires_at",
+    "items",
+    "registry",
+    "signed_by",
+    "withdrawn"
+  ],
+  "title": "kestiro skills browse --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

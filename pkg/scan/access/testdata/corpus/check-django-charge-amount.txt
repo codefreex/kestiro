@@ -1,0 +1,49 @@
+rule: price-from-request
+kind: logic
+-- tickets/views.py --
+import stripe
+from django.conf import settings
+from django.contrib.auth.decorators import login_required
+from django.http import JsonResponse
+from django.shortcuts import get_object_or_404
+from django.views.decorators.http import require_POST
+from .models import Booking, Event
+
+stripe.api_key = settings.STRIPE_SECRET
+
+@login_required
+@require_POST
+def buy_ticket(request, event_id):
+    event = get_object_or_404(Event, pk=event_id, on_sale=True)
+-|    amount = int(float(request.POST["amount"]) * 100)
++|    amount = int(event.ticket_price * 100)
+    intent = stripe.PaymentIntent.create(
+        amount=amount,
+        currency="usd",
+        metadata={"event": event.id, "user": request.user.id},
+    )
+    Booking.objects.create(event=event, user=request.user, intent=intent.id)
+    return JsonResponse({"client_secret": intent.client_secret})
+-- tickets/models.py --
+from django.conf import settings
+from django.db import models
+
+class Event(models.Model):
+    name = models.CharField(max_length=100)
+    ticket_price = models.DecimalField(max_digits=8, decimal_places=2)
+    on_sale = models.BooleanField(default=False)
+
+class Booking(models.Model):
+    event = models.ForeignKey(Event, on_delete=models.CASCADE)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    intent = models.CharField(max_length=100)
+-- tickets/urls.py --
+from django.urls import path
+from .views import buy_ticket
+urlpatterns = [path("events/<int:event_id>/buy/", buy_ticket)]
+-- project/settings.py --
+MIDDLEWARE = [
+    "django.contrib.sessions.middleware.SessionMiddleware",
+    "django.middleware.csrf.CsrfViewMiddleware",
+    "django.contrib.auth.middleware.AuthenticationMiddleware",
+]

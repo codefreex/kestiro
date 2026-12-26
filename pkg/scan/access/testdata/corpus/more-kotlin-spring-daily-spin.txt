@@ -1,0 +1,68 @@
+rule: repeatable-benefit
+kind: logic
+-- src/main/kotlin/shop/SpinController.kt --
+package shop
+
+import org.springframework.http.HttpStatus
+import org.springframework.http.ResponseEntity
+import org.springframework.security.core.annotation.AuthenticationPrincipal
+import org.springframework.transaction.annotation.Transactional
+import org.springframework.web.bind.annotation.*
+import java.time.LocalDate
+import kotlin.random.Random
+
+@RestController
+@RequestMapping("/api/wheel")
+class SpinController(private val players: PlayerRepository) {
+
+    @PostMapping("/spin")
+    @Transactional
+    fun spin(@AuthenticationPrincipal me: ShopUser): ResponseEntity<Map<String, Int>> {
+        val player = players.findByUsername(me.username) ?: return ResponseEntity.status(HttpStatus.NOT_FOUND).build()
++|        if (player.lastSpin == LocalDate.now()) return ResponseEntity.status(HttpStatus.CONFLICT).build()
+        val reward = Random.nextInt(5, 50)
+        player.coins += reward
+        player.lastSpin = LocalDate.now()
+        players.save(player)
+        return ResponseEntity.ok(mapOf("reward" to reward, "coins" to player.coins))
+    }
+
+    @GetMapping
+    fun balance(@AuthenticationPrincipal me: ShopUser) = players.findByUsername(me.username)?.coins ?: 0
+}
+-- src/main/kotlin/shop/Player.kt --
+package shop
+
+import jakarta.persistence.*
+import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.Lock
+import java.time.LocalDate
+
+@Entity
+class Player(
+    @Id @GeneratedValue var id: Long? = null,
+    var username: String,
+    var coins: Int = 0,
+    var lastSpin: LocalDate? = null,
+)
+
+interface PlayerRepository : JpaRepository<Player, Long> {
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    fun findByUsername(username: String): Player?
+}
+-- src/main/kotlin/shop/SecurityConfig.kt --
+package shop
+
+import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Configuration
+import org.springframework.security.config.annotation.web.builders.HttpSecurity
+import org.springframework.security.web.SecurityFilterChain
+
+@Configuration
+class SecurityConfig {
+    @Bean
+    fun chain(http: HttpSecurity): SecurityFilterChain {
+        http.authorizeHttpRequests { it.anyRequest().authenticated() }.oauth2ResourceServer { it.jwt { } }.csrf { it.disable() }
+        return http.build()
+    }
+}

@@ -1,0 +1,22 @@
+rule: open-row-rules
+kind: access
+-- supabase/migrations/0001_orders.sql --
+CREATE TABLE IF NOT EXISTS "public"."orders" (
+    "id" uuid DEFAULT gen_random_uuid() PRIMARY KEY,
+    "customer_id" uuid NOT NULL,
+    "address" text,
+    "total" numeric
+);
+
++|CREATE TABLE IF NOT EXISTS "public"."countries" (
++|    "code" text PRIMARY KEY,
++|    "name" text
++|);
++|
+ALTER TABLE "public"."orders" ENABLE ROW LEVEL SECURITY;
++|ALTER TABLE "public"."countries" ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Enable read access for own orders" ON "public"."orders" FOR SELECT TO authenticated USING ((auth.uid() = customer_id));
+-|CREATE POLICY "Enable update for users" ON "public"."orders" FOR UPDATE USING (true) WITH CHECK (true);
++|CREATE POLICY "Enable update for own orders" ON "public"."orders" FOR UPDATE TO authenticated USING ((auth.uid() = customer_id)) WITH CHECK ((auth.uid() = customer_id));
++|CREATE POLICY "Everybody can read countries" ON "public"."countries" FOR SELECT USING (true);

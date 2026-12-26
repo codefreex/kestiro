@@ -1,0 +1,63 @@
+rule: missing-role-check
+kind: access
+-- src/Controller/Admin/CouponController.php --
+<?php
+
+namespace App\Controller\Admin;
+
+use App\Entity\Coupon;
+use App\Repository\CouponRepository;
+use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
+
+#[Route('/admin/coupons')]
+#[IsGranted('IS_AUTHENTICATED_FULLY')]
+class CouponController extends AbstractController
+{
+    #[Route('', name: 'admin_coupon_index', methods: ['GET'])]
+    #[IsGranted('ROLE_ADMIN')]
+    public function index(CouponRepository $coupons): Response
+    {
+        return $this->render('admin/coupon/index.html.twig', ['coupons' => $coupons->findAll()]);
+    }
+
+    #[Route('/new', name: 'admin_coupon_new', methods: ['POST'])]
+    #[IsGranted('ROLE_ADMIN')]
+    public function new(Request $request, EntityManagerInterface $em): Response
+    {
+        $coupon = new Coupon($request->request->get('code'), (int) $request->request->get('percent'));
+        $em->persist($coupon);
+        $em->flush();
+        return $this->redirectToRoute('admin_coupon_index');
+    }
+
+    #[Route('/{id}/delete', name: 'admin_coupon_delete', methods: ['POST'])]
++|    #[IsGranted('ROLE_ADMIN')]
+    public function delete(Coupon $coupon, EntityManagerInterface $em): Response
+    {
+        $em->remove($coupon);
+        $em->flush();
+        return $this->redirectToRoute('admin_coupon_index');
+    }
+}
+-- src/Entity/Coupon.php --
+<?php
+
+namespace App\Entity;
+
+use Doctrine\ORM\Mapping as ORM;
+
+#[ORM\Entity]
+class Coupon
+{
+    #[ORM\Id, ORM\GeneratedValue, ORM\Column]
+    private ?int $id = null;
+
+    public function __construct(#[ORM\Column] private string $code, #[ORM\Column] private int $percent)
+    {
+    }
+}

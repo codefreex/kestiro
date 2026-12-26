@@ -1,0 +1,45 @@
+rule: open-document-store
+kind: ai
+-- app.py --
+from fastapi import Depends, FastAPI
+from langchain_community.vectorstores import Chroma
+from langchain_openai import ChatOpenAI, OpenAIEmbeddings
+from pydantic import BaseModel
+
++|from .auth import require_editor
+
+app = FastAPI()
+store = Chroma(collection_name="help", embedding_function=OpenAIEmbeddings())
+llm = ChatOpenAI(model="gpt-4o-mini")
+
+
+class Note(BaseModel):
+    text: str
+
+
+class Question(BaseModel):
+    text: str
+
+
+@app.post("/knowledge")
+-|def add(note: Note):
++|def add(note: Note, editor=Depends(require_editor)):
+    store.add_texts([note.text])
+    return {"ok": True}
+
+
+@app.post("/ask")
+def ask(q: Question):
+    docs = store.similarity_search(q.text, k=4)
+    context = "\n".join(d.page_content for d in docs)
+    answer = llm.invoke(f"Answer from these notes:\n{context}\n\nQuestion: {q.text}")
+    return {"answer": answer.content}
+-- auth.py --
+from fastapi import Header, HTTPException
+import os
+
+
+def require_editor(authorization: str = Header()):
+    if authorization != f"Bearer {os.environ['EDITOR_KEY']}":
+        raise HTTPException(403)
+    return "editor"

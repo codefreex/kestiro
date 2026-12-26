@@ -1,0 +1,158 @@
+{
+  "$defs": {
+    "shield.SyncResult": {
+      "properties": {
+        "created": {
+          "items": {
+            "$ref": "#/$defs/shield.TempRule"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "kept": {
+          "type": "integer"
+        },
+        "removed": {
+          "items": {
+            "$ref": "#/$defs/shield.TempRule"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "skipped": {
+          "items": {
+            "$ref": "#/$defs/shield.SyncSkip"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "created",
+        "kept",
+        "removed"
+      ],
+      "type": "object"
+    },
+    "shield.SyncSkip": {
+      "properties": {
+        "finding": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "finding",
+        "reason"
+      ],
+      "type": "object"
+    },
+    "shield.TempRule": {
+      "properties": {
+        "allow_pattern": {
+          "type": "string"
+        },
+        "attack": {
+          "type": "string"
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "created_by": {
+          "type": "string"
+        },
+        "expires_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "finding": {
+          "type": "string"
+        },
+        "finding_uid": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "method": {
+          "type": "string"
+        },
+        "mode": {
+          "type": "string"
+        },
+        "param": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "path_match": {
+          "type": "string"
+        },
+        "project_id": {
+          "type": "string"
+        },
+        "removed_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "removed_reason": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "attack",
+        "created_at",
+        "id",
+        "mode",
+        "path",
+        "path_match",
+        "source",
+        "title"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/runtime.rules.sync.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/shield.SyncResult"
+    },
+    {
+      "type": "null"
+    }
+  ],
+  "description": "Add rules for confirmed findings and remove rules whose finding is fixed",
+  "title": "kestiro runtime rules sync --json",
+  "x-kestiro-output": "document"
+}

@@ -1,0 +1,83 @@
+rule: other-users-record
+kind: access
+-- Models/Policy.cs --
+namespace Insurance.Models;
+
+public class InsurancePolicy
+{
+    public int Id { get; set; }
+    public string HolderId { get; set; } = "";
+    public string Number { get; set; } = "";
+    public decimal Premium { get; set; }
+}
+-- Data/AppDb.cs --
+using Insurance.Models;
+using Microsoft.EntityFrameworkCore;
+
+namespace Insurance.Data;
+
+public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
+{
+    public DbSet<InsurancePolicy> Policies => Set<InsurancePolicy>();
+}
+-- Services/PolicyService.cs --
+using Insurance.Data;
+using Insurance.Models;
+using Microsoft.EntityFrameworkCore;
+
+namespace Insurance.Services;
+
+public interface IPolicyService
+{
+    Task<List<InsurancePolicy>> ForHolderAsync(string holderId);
+    Task<InsurancePolicy?> GetAsync(int id, string holderId);
+}
+
+public class PolicyService(AppDb db) : IPolicyService
+{
+    public Task<List<InsurancePolicy>> ForHolderAsync(string holderId) =>
+        db.Policies.Where(p => p.HolderId == holderId).ToListAsync();
+
+    public Task<InsurancePolicy?> GetAsync(int id, string holderId) =>
+-|        db.Policies.FirstOrDefaultAsync(p => p.Id == id);
++|        db.Policies.FirstOrDefaultAsync(p => p.Id == id && p.HolderId == holderId);
+}
+-- Controllers/PoliciesController.cs --
+using System.Security.Claims;
+using Insurance.Services;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Insurance.Controllers;
+
+[Authorize]
+[ApiController]
+[Route("api/[controller]")]
+public class PoliciesController(IPolicyService policies) : ControllerBase
+{
+    private string HolderId => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
+
+    [HttpGet]
+    public async Task<IActionResult> List() => Ok(await policies.ForHolderAsync(HolderId));
+
+    [HttpGet("{id:int}")]
+    public async Task<IActionResult> Get(int id)
+    {
+        var policy = await policies.GetAsync(id, HolderId);
+        return policy is null ? NotFound() : Ok(policy);
+    }
+}
+-- Program.cs --
+using Insurance.Data;
+using Insurance.Services;
+
+var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddDbContext<AppDb>();
+builder.Services.AddScoped<IPolicyService, PolicyService>();
+builder.Services.AddAuthentication().AddJwtBearer();
+builder.Services.AddControllers();
+var app = builder.Build();
+app.UseAuthentication();
+app.UseAuthorization();
+app.MapControllers();
+app.Run();

@@ -1,0 +1,109 @@
+{
+  "$defs": {
+    "rewind.SnapshotReport": {
+      "properties": {
+        "changes": {
+          "type": "integer"
+        },
+        "objects": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "removed": {
+          "type": "integer"
+        },
+        "source": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "changes",
+        "objects",
+        "removed",
+        "source"
+      ],
+      "type": "object"
+    },
+    "rewind.StoreAccess": {
+      "properties": {
+        "missing_read": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "missing_write": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "recent_orders_only": {
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/recover.store.add.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Start recording the change history of a store, website, account or storage",
+  "properties": {
+    "access": {
+      "$ref": "#/$defs/rewind.StoreAccess"
+    },
+    "currency": {
+      "type": "string"
+    },
+    "currency_assumed": {
+      "type": "boolean"
+    },
+    "key_read_only": {
+      "type": "boolean"
+    },
+    "name": {
+      "type": "string"
+    },
+    "platform": {
+      "type": "string"
+    },
+    "retention_days": {
+      "type": "integer"
+    },
+    "snapshot": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/rewind.SnapshotReport"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "webhooks": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "currency",
+    "currency_assumed",
+    "name",
+    "platform",
+    "retention_days",
+    "webhooks"
+  ],
+  "title": "kestiro recover store add --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

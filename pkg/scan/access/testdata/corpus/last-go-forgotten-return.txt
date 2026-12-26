@@ -1,0 +1,53 @@
+rule: check-without-effect
+kind: access
+-- main.go --
+package main
+
+import (
+	"database/sql"
+	"encoding/json"
+	"net/http"
+)
+
+var db *sql.DB
+
+type account struct {
+	ID    int
+	Email string
+}
+
+func isAdmin(r *http.Request) bool {
+	c, err := r.Cookie("session")
+	if err != nil {
+		return false
+	}
+	var role string
+	db.QueryRow("SELECT role FROM sessions JOIN users ON users.id = sessions.user_id WHERE token = $1", c.Value).Scan(&role)
+	return role == "admin"
+}
+
+func accounts(w http.ResponseWriter, r *http.Request) {
+	if !isAdmin(r) {
+		http.Error(w, "forbidden", http.StatusForbidden)
++|		return
+	}
+	rows, err := db.Query("SELECT id, email FROM users")
+	if err != nil {
+		http.Error(w, "something went wrong", http.StatusInternalServerError)
+		return
+	}
+	defer rows.Close()
+	var out []account
+	for rows.Next() {
+		var a account
+		if rows.Scan(&a.ID, &a.Email) == nil {
+			out = append(out, a)
+		}
+	}
+	json.NewEncoder(w).Encode(out)
+}
+
+func main() {
+	http.HandleFunc("/admin/users", accounts)
+	http.ListenAndServe(":8080", nil)
+}

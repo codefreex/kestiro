@@ -1,0 +1,84 @@
+want: GET /ping open
+want: GET /files signed in, owner
+want: GET /files/{file_id} signed in, owner
+want: DELETE /admin/files/{file_id} signed in, role
+-- requirements.txt --
+fastapi
+sqlalchemy
+-- app/deps.py --
+from fastapi import Depends, HTTPException
+from fastapi.security import OAuth2PasswordBearer
+
+from .models import User
+from .tokens import decode
+
+oauth2 = OAuth2PasswordBearer(tokenUrl="token")
+
+
+def current_user(token: str = Depends(oauth2)) -> User:
+    user = decode(token)
+    if user is None:
+        raise HTTPException(status_code=401)
+    return user
+
+
+def admin_user(user: User = Depends(current_user)) -> User:
+    if user.role != "admin":
+        raise HTTPException(status_code=403)
+    return user
+-- app/models.py --
+from sqlalchemy import Column, ForeignKey, Integer, String
+from sqlalchemy.orm import declarative_base
+
+Base = declarative_base()
+
+
+class User(Base):
+    __tablename__ = "users"
+    id = Column(Integer, primary_key=True)
+    role = Column(String)
+
+
+class StoredFile(Base):
+    __tablename__ = "files"
+    id = Column(Integer, primary_key=True)
+    owner_id = Column(Integer, ForeignKey("users.id"))
+-- app/main.py --
+from fastapi import APIRouter, Depends, FastAPI, HTTPException
+from sqlalchemy.orm import Session
+
+from .db import get_db
+from .deps import admin_user, current_user
+from .models import StoredFile, User
+
+app = FastAPI()
+files = APIRouter(prefix="/files")
+admin = APIRouter(prefix="/admin", dependencies=[Depends(admin_user)])
+
+
+@app.get("/ping")
+def ping():
+    return {"ok": True}
+
+
+@files.get("")
+def list_files(db: Session = Depends(get_db), user: User = Depends(current_user)):
+    return db.query(StoredFile).filter(StoredFile.owner_id == user.id).all()
+
+
+@files.get("/{file_id}")
+def one_file(file_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    row = db.query(StoredFile).filter(StoredFile.id == file_id).first()
+    if row is None or row.owner_id != user.id:
+        raise HTTPException(status_code=404)
+    return row
+
+
+@admin.delete("/files/{file_id}")
+def remove_file(file_id: int, db: Session = Depends(get_db)):
+    db.query(StoredFile).filter(StoredFile.id == file_id).delete()
+    db.commit()
+
+
+app.include_router(files)
+app.include_router(admin)

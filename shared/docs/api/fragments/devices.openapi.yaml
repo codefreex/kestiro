@@ -1,0 +1,180 @@
+openapi: 3.1.0
+info:
+  title: Kestiro local API, device confirmation (fragment)
+  version: "0.1.0"
+  summary: The fingerprint, face, PIN or passphrase behind the approvals that matter most.
+  description: |
+    A fragment of `docs/api/local-api.openapi.yaml`, following all of its conventions (see the
+    description of `missions.openapi.yaml` in this folder for the list). Handlers are registered in
+    `mountDevices` (`cli/internal/api/h_devices.go`).
+
+    Writing a recovery, moving money, rotating a key, merging a fix, raising what automation may do
+    and lifting a stop need the person's device. The call answers 403 with code `device_confirmation`
+    and an `approval_id`. The console reads `/approvals/{approval_id}/confirmation`, asks the browser
+    for a passkey signature over `challenge`, sends it to `/approvals/{approval_id}/decide` and
+    repeats the call with the `approval_id`. The challenge is the hash of the request, the exact
+    action, the answer and the expiry, so a signature is good for that one action, once.
+
+    The first device is taken on trust. After that, adding or removing one needs a confirmation from
+    a device that is already there.
+  license:
+    name: Apache-2.0
+    identifier: Apache-2.0
+x-kestiro-fragment:
+  work_package: w1-cloud-guard
+  mount: mountDevices
+  path_prefixes: ["/confirm-devices", "/approvals/{approval_id}/confirmation"]
+servers:
+  - url: http://127.0.0.1:7420/api/v1
+security:
+  - session: []
+    sessionSecret: []
+tags:
+  - name: device-confirmation
+
+paths:
+  /confirm-devices:
+    get:
+      tags: [device-confirmation]
+      operationId: listConfirmDevices
+      x-kestiro-status: implemented
+      summary: The devices this person can confirm with.
+      responses:
+        "200":
+          description: The devices, oldest first.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ConfirmDevices" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+    post:
+      tags: [device-confirmation]
+      operationId: addConfirmDevice
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: Add the passkey the browser made.
+      description: |
+        When the person already has a device, the first try answers 403 `device_confirmation`; send the
+        same body again with the `approval_id` once an existing device confirmed it.
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [label, challenge, attestation, client_data]
+              properties:
+                label: { type: string, maxLength: 60 }
+                challenge: { type: string, format: byte }
+                attestation: { type: string, format: byte }
+                client_data: { type: string, format: byte }
+                approval_id: { type: string }
+      responses:
+        "201":
+          description: Added.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ConfirmDevice" }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        "409": { $ref: "../local-api.openapi.yaml#/components/responses/Conflict" }
+        "422": { $ref: "../local-api.openapi.yaml#/components/responses/Invalid" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /confirm-devices/start:
+    post:
+      tags: [device-confirmation]
+      operationId: startConfirmDevice
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: What the browser needs to make a passkey. The challenge is good once, for five minutes.
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      responses:
+        "200":
+          description: Options for the browser.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ConfirmDeviceStart" }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /confirm-devices/{device_id}:
+    parameters:
+      - { name: device_id, in: path, required: true, schema: { type: string } }
+    delete:
+      tags: [device-confirmation]
+      operationId: removeConfirmDevice
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: Remove a device, after a device confirmed it.
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+        - { name: approval_id, in: query, schema: { type: string } }
+      responses:
+        "204": { description: Removed. }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /approvals/{approval_id}/confirmation:
+    parameters:
+      - $ref: "../local-api.openapi.yaml#/components/parameters/ApprovalId"
+    get:
+      tags: [device-confirmation]
+      operationId: getApprovalConfirmation
+      x-kestiro-status: implemented
+      summary: What the browser needs to confirm one request.
+      responses:
+        "200":
+          description: The request, its challenge and the devices that may answer.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApprovalConfirmation" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+
+components:
+  schemas:
+    ConfirmDevice:
+      type: object
+      required: [id, kind, label, added_at]
+      properties:
+        id: { type: string }
+        kind: { type: string, enum: [passkey, passphrase] }
+        label: { type: string }
+        added_at: { type: string, format: date-time }
+        works_from: { type: string, format: date-time, description: Later than now for a device added after a reset. }
+    ConfirmDevices:
+      type: object
+      required: [items, address]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/ConfirmDevice" }
+        address: { type: string, description: The console's address on localhost, where passkeys work. }
+    ConfirmDeviceStart:
+      type: object
+      required: [challenge, site_id, person_id, person, exclude]
+      properties:
+        challenge: { type: string, format: byte }
+        site_id: { type: string }
+        person_id: { type: string, format: byte }
+        person: { type: string }
+        exclude:
+          type: array
+          items: { type: string }
+    ApprovalConfirmation:
+      type: object
+      required: [approval_id, title, state, needed, command, challenge, site_id, address, devices, expires_at]
+      properties:
+        approval_id: { type: string }
+        title: { type: string }
+        summary: { type: string }
+        state: { type: string }
+        needed: { type: boolean }
+        command: { type: string, description: Answers the request in a terminal instead. }
+        challenge: { type: string, format: byte }
+        site_id: { type: string }
+        address: { type: string }
+        devices:
+          type: array
+          items: { $ref: "#/components/schemas/ConfirmDevice" }
+        expires_at: { type: string, format: date-time }

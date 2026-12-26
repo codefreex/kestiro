@@ -1,0 +1,43 @@
+rule: negative-amount
+kind: logic
+-- wallet/views.py --
+from decimal import Decimal
+
+from django.contrib.auth.decorators import login_required
+from django.db import transaction
+from django.http import JsonResponse
+from django.views.decorators.http import require_POST
+
+from .models import Wallet
+
+
+@login_required
+@require_POST
+def send(request):
+    amount = Decimal(request.POST["amount"])
++|    if amount <= 0:
++|        return JsonResponse({"error": "Send more than nothing"}, status=400)
+    with transaction.atomic():
+        mine = Wallet.objects.select_for_update().get(user=request.user)
+        theirs = Wallet.objects.select_for_update().get(user__username=request.POST["to"])
+        if mine.balance < amount:
+            return JsonResponse({"error": "Not enough money"}, status=400)
+        mine.balance -= amount
+        theirs.balance += amount
+        mine.save()
+        theirs.save()
+    return JsonResponse({"balance": str(mine.balance)})
+-- wallet/models.py --
+from django.conf import settings
+from django.db import models
+
+
+class Wallet(models.Model):
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    balance = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+-- wallet/urls.py --
+from django.urls import path
+
+from . import views
+
+urlpatterns = [path("send/", views.send)]

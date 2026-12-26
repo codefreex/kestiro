@@ -1,0 +1,57 @@
+{
+  "$defs": {
+    "incident.Event": {
+      "properties": {
+        "actor": {
+          "type": "string"
+        },
+        "at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "hash": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "prev_hash": {
+          "type": "string"
+        },
+        "seq": {
+          "type": "integer"
+        },
+        "source": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "actor",
+        "at",
+        "hash",
+        "kind",
+        "prev_hash",
+        "seq",
+        "source",
+        "text"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/incident.note.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/incident.Event"
+    },
+    {
+      "type": "null"
+    }
+  ],
+  "description": "Add an entry to the timeline",
+  "title": "kestiro incident note --json",
+  "x-kestiro-output": "document"
+}

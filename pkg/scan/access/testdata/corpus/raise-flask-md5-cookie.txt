@@ -1,0 +1,42 @@
+rule: session-without-proof
+kind: access
+-- app.py --
+import hashlib
+import secrets
+
+from flask import Flask, abort, make_response, redirect, render_template, request
+from werkzeug.security import check_password_hash
+
+from models import Account, db
+
+app = Flask(__name__)
+app.config.from_prefixed_env()
+db.init_app(app)
+
+
+def account_of_request():
+    token = request.cookies.get("sid")
+    if not token:
+        return None
+    return Account.query.filter_by(sid=token).first()
+
+
+@app.post("/login")
+def login():
+    account = Account.query.filter_by(email=request.form["email"]).first()
+    if account is None or not check_password_hash(account.password_hash, request.form["password"]):
+        abort(401)
+-|    account.sid = hashlib.md5(account.email.encode()).hexdigest()
++|    account.sid = secrets.token_hex(32)
+    db.session.commit()
+    resp = make_response(redirect("/account"))
+    resp.set_cookie("sid", account.sid, httponly=True, secure=True, samesite="Lax")
+    return resp
+
+
+@app.get("/account")
+def account():
+    me = account_of_request()
+    if me is None:
+        return redirect("/login")
+    return render_template("account.html", me=me)

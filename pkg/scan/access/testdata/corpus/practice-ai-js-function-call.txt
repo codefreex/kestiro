@@ -1,0 +1,42 @@
+rule: model-chooses-action
+kind: ai
+-- agent.js --
+import OpenAI from 'openai';
+import express from 'express';
+import { deleteCustomer, listCustomers, refundOrder } from './crm.js';
+
+const openai = new OpenAI();
+const app = express();
+app.use(express.json());
+
+const tools = [
+  { type: 'function', function: { name: 'listCustomers', parameters: { type: 'object', properties: {} } } },
+  { type: 'function', function: { name: 'refundOrder', parameters: { type: 'object', properties: { orderId: { type: 'string' } } } } },
+];
+const actions = { listCustomers, refundOrder, deleteCustomer };
++|const needsApproval = new Set(['refundOrder', 'deleteCustomer']);
+
+app.post('/chat', async (req, res) => {
+  const reply = await openai.chat.completions.create({
+    model: 'gpt-4o',
+    messages: [{ role: 'user', content: req.body.message }],
+    tools,
+  });
+  const call = reply.choices[0].message.tool_calls?.[0];
+  if (!call) return res.json({ text: reply.choices[0].message.content });
++|  if (needsApproval.has(call.function.name)) {
++|    return res.json({ approval: call });
++|  }
+  const result = await actions[call.function.name](JSON.parse(call.function.arguments));
+  res.json({ result });
+});
+
+app.listen(3000);
+-- crm.js --
+import { db } from './db.js';
+export const listCustomers = () => db.customer.findMany();
+export const refundOrder = ({ orderId }) => db.order.update({ where: { id: orderId }, data: { refunded: true } });
+export const deleteCustomer = ({ id }) => db.customer.delete({ where: { id } });
+-- db.js --
+import { PrismaClient } from '@prisma/client';
+export const db = new PrismaClient();

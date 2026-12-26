@@ -1,0 +1,293 @@
+{
+  "$defs": {
+    "posture.Breach": {
+      "properties": {
+        "added_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "added_by": {
+          "type": "string"
+        },
+        "closed_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "closed_by": {
+          "type": "string"
+        },
+        "detail": {
+          "type": "string"
+        },
+        "domain": {
+          "type": "string"
+        },
+        "happened": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        },
+        "supplier": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "added_at",
+        "added_by",
+        "closed_by",
+        "detail",
+        "domain",
+        "id",
+        "source",
+        "supplier",
+        "title",
+        "url"
+      ],
+      "type": "object"
+    },
+    "posture.GrantChange": {
+      "properties": {
+        "account_id": {
+          "type": "string"
+        },
+        "app": {
+          "type": "string"
+        },
+        "at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "detail": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "supplier": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "account_id",
+        "app",
+        "at",
+        "detail",
+        "kind",
+        "supplier"
+      ],
+      "type": "object"
+    },
+    "posture.GrantRow": {
+      "properties": {
+        "account_id": {
+          "type": "string"
+        },
+        "account_name": {
+          "type": "string"
+        },
+        "admin": {
+          "type": "boolean"
+        },
+        "app": {
+          "type": "string"
+        },
+        "broad": {
+          "type": "string"
+        },
+        "can_expire": {
+          "type": "boolean"
+        },
+        "created": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "domains": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "expires": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "first_seen": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "key": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "last_seen": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "last_used": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "level": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "provider": {
+          "type": "string"
+        },
+        "reaches": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "removed_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "revoke": {
+          "type": "string"
+        },
+        "scopes": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "supplier": {
+          "type": "string"
+        },
+        "verified": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "who": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "account_id",
+        "account_name",
+        "app",
+        "broad",
+        "first_seen",
+        "key",
+        "kind",
+        "last_seen",
+        "level",
+        "provider",
+        "revoke",
+        "supplier"
+      ],
+      "type": "object"
+    },
+    "posture.Supplier": {
+      "properties": {
+        "accounts": {
+          "type": "integer"
+        },
+        "breaches": {
+          "items": {
+            "$ref": "#/$defs/posture.Breach"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "grants": {
+          "items": {
+            "$ref": "#/$defs/posture.GrantRow"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "level": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "next_end": {
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "accounts",
+        "breaches",
+        "grants",
+        "level",
+        "name"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/accounts.suppliers.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Show what other companies and their apps may do in your accounts",
+  "properties": {
+    "changes": {
+      "items": {
+        "$ref": "#/$defs/posture.GrantChange"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "suppliers": {
+      "items": {
+        "$ref": "#/$defs/posture.Supplier"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "changes",
+    "suppliers"
+  ],
+  "title": "kestiro accounts suppliers --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

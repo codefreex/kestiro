@@ -1,0 +1,16 @@
+{
+  "$id": "https://kestiro.io/schemas/cli/accounts.suppliers.close.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Say that a break-in was dealt with",
+  "properties": {
+    "closed": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "closed"
+  ],
+  "title": "kestiro accounts suppliers close --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

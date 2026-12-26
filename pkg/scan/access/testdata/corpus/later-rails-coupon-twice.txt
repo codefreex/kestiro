@@ -1,0 +1,39 @@
+rule: race-on-balance
+kind: logic
+-- config/routes.rb --
+Rails.application.routes.draw do
+  post "/gift_cards/redeem", to: "gift_cards#redeem"
+end
+-- app/controllers/application_controller.rb --
+class ApplicationController < ActionController::Base
+  before_action :authenticate_user!
+end
+-- app/controllers/gift_cards_controller.rb --
+class GiftCardsController < ApplicationController
+  def redeem
+    card = GiftCard.find_by(code: params[:code])
+    return head :not_found if card.nil?
+
+-|    return head :gone if card.redeemed_at
+-|    card.update!(redeemed_at: Time.current, redeemed_by: current_user)
+-|    current_user.wallet.increment!(:balance, card.amount)
++|    card.with_lock do
++|      return head :gone if card.redeemed_at
++|      card.update!(redeemed_at: Time.current, redeemed_by: current_user)
++|      current_user.wallet.increment!(:balance, card.amount)
++|    end
+    redirect_to wallet_path
+  end
+end
+-- app/models/gift_card.rb --
+class GiftCard < ApplicationRecord
+  belongs_to :redeemed_by, class_name: "User", optional: true
+end
+-- app/models/user.rb --
+class User < ApplicationRecord
+  has_one :wallet
+end
+-- app/models/wallet.rb --
+class Wallet < ApplicationRecord
+  belongs_to :user
+end

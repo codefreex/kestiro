@@ -1,0 +1,30 @@
+rule: other-users-record
+kind: logic
+-- lib/auth.ts --
+import { betterAuth } from 'better-auth';
+export const auth = betterAuth({ emailAndPassword: { enabled: true } });
+-- db/schema.ts --
+import { integer, pgTable, serial, text } from 'drizzle-orm/pg-core';
+export const orders = pgTable('orders', {
+  id: serial('id').primaryKey(),
+  userId: text('user_id').notNull(),
+  total: integer('total').notNull(),
+  shippingAddress: text('shipping_address').notNull(),
+});
+-- app/api/orders/[id]/route.ts --
+import { and, eq } from 'drizzle-orm';
+import { headers } from 'next/headers';
+import { NextResponse } from 'next/server';
+import { db } from '@/db';
+import { orders } from '@/db/schema';
+import { auth } from '@/lib/auth';
+
+export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const { id } = await params;
+-|  const [order] = await db.select().from(orders).where(eq(orders.id, Number(id)));
++|  const [order] = await db.select().from(orders).where(and(eq(orders.id, Number(id)), eq(orders.userId, session.user.id)));
+  if (!order) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+  return NextResponse.json(order);
+}

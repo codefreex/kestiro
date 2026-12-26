@@ -1,0 +1,100 @@
+rule: missing-sign-in
+kind: access
+-- src/main/java/shop/SecurityConfig.java --
+package shop;
+
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.web.SecurityFilterChain;
+
+@Configuration
+public class SecurityConfig {
+    @Bean
+    SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+        http
+            .csrf(csrf -> csrf.disable())
+            .authorizeHttpRequests(auth -> auth
+                .requestMatchers("/api/products/**").permitAll()
+-|                .requestMatchers("/api/customers/**").permitAll()
++|                .requestMatchers("/api/customers/**").hasRole("ADMIN")
+                .anyRequest().authenticated())
+            .oauth2ResourceServer(o -> o.jwt(j -> {}));
+        return http.build();
+    }
+}
+-- src/main/java/shop/CustomerController.java --
+package shop;
+
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/api/customers")
+public class CustomerController {
+    private final CustomerRepository customers;
+
+    public CustomerController(CustomerRepository customers) {
+        this.customers = customers;
+    }
+
+    @PutMapping("/{id}/address")
+    public Customer changeAddress(@PathVariable Long id, @RequestBody AddressRequest body) {
+        Customer c = customers.findById(id).orElseThrow();
+        c.setAddress(body.address());
+        return customers.save(c);
+    }
+}
+-- src/main/java/shop/AddressRequest.java --
+package shop;
+
+public record AddressRequest(String address) {}
+-- src/main/java/shop/Customer.java --
+package shop;
+
+import jakarta.persistence.*;
+
+@Entity
+public class Customer {
+    @Id @GeneratedValue private Long id;
+    private String name;
+    private String address;
+    public void setAddress(String address) { this.address = address; }
+    public String getAddress() { return address; }
+}
+-- src/main/java/shop/CustomerRepository.java --
+package shop;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+
+public interface CustomerRepository extends JpaRepository<Customer, Long> {}
+-- src/main/java/shop/ProductController.java --
+package shop;
+
+import java.util.List;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/api/products")
+public class ProductController {
+    private final ProductRepository products;
+    public ProductController(ProductRepository products) { this.products = products; }
+
+    @GetMapping
+    public List<Product> all() { return products.findAll(); }
+}
+-- src/main/java/shop/OrderController.java --
+package shop;
+
+import java.util.List;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/api/orders")
+public class OrderController {
+    private final OrderRepository orders;
+    public OrderController(OrderRepository orders) { this.orders = orders; }
+
+    @GetMapping
+    public List<Order> mine(Authentication auth) { return orders.findByCustomerName(auth.getName()); }
+}

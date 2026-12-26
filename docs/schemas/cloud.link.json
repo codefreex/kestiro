@@ -1,0 +1,119 @@
+{
+  "$defs": {
+    "cloudclient.Machine": {
+      "properties": {
+        "enrolled_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "hostname": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "last_heartbeat_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "online": {
+          "type": "boolean"
+        },
+        "os": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "team": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "enrolled_at",
+        "hostname",
+        "id",
+        "kind",
+        "last_heartbeat_at",
+        "name",
+        "online",
+        "os",
+        "status",
+        "team",
+        "version"
+      ],
+      "type": "object"
+    },
+    "cloudclient.SigningKey": {
+      "properties": {
+        "algorithm": {
+          "type": "string"
+        },
+        "key_id": {
+          "type": "string"
+        },
+        "public_key": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "algorithm",
+        "key_id",
+        "public_key"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/cloud.link.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Link this machine's Guard to your organization",
+  "properties": {
+    "following": {
+      "type": "string"
+    },
+    "machine": {
+      "$ref": "#/$defs/cloudclient.Machine"
+    },
+    "org_id": {
+      "type": "string"
+    },
+    "org_name": {
+      "type": "string"
+    },
+    "policy_signing_key": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/cloudclient.SigningKey"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "machine",
+    "org_id",
+    "org_name",
+    "policy_signing_key"
+  ],
+  "title": "kestiro cloud link --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

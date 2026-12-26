@@ -1,0 +1,134 @@
+rule: unproven-payment
+kind: logic
+-- main.go --
+package main
+
+import (
+	"os"
+
+	"github.com/gin-gonic/gin"
+	"gorm.io/driver/postgres"
+	"gorm.io/gorm"
+)
+
+type server struct {
+	db  *gorm.DB
+	pay *payClient
+}
+
+func main() {
+	db, err := gorm.Open(postgres.Open(os.Getenv("DATABASE_URL")), &gorm.Config{})
+	if err != nil {
+		panic(err)
+	}
+	s := &server{db: db, pay: newPayClient(os.Getenv("PAYPAL_BASE"), os.Getenv("PAYPAL_TOKEN"))}
+	r := gin.Default()
+	api := r.Group("/api", signedIn(os.Getenv("JWT_SECRET")))
+	api.GET("/orders", s.listOrders)
+	api.POST("/orders/:id/complete", s.completeOrder)
+	r.Run(":8000")
+}
+-- auth.go --
+package main
+
+import (
+	"net/http"
+	"strings"
+
+	"github.com/gin-gonic/gin"
+	"github.com/golang-jwt/jwt/v5"
+)
+
+func signedIn(secret string) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		claims := jwt.MapClaims{}
+		_, err := jwt.ParseWithClaims(strings.TrimPrefix(c.GetHeader("Authorization"), "Bearer "), claims, func(*jwt.Token) (any, error) {
+			return []byte(secret), nil
+		}, jwt.WithValidMethods([]string{"HS256"}))
+		if err != nil {
+			c.AbortWithStatus(http.StatusUnauthorized)
+			return
+		}
+		c.Set("uid", uint(claims["sub"].(float64)))
+	}
+}
+-- orders.go --
+package main
+
+import (
+	"net/http"
+
+	"github.com/gin-gonic/gin"
+)
+
+type Order struct {
+	ID         uint `gorm:"primaryKey"`
+	UserID     uint
+	TotalCents int
+	Status     string
+	PaypalID   string
+}
+
+func (s *server) listOrders(c *gin.Context) {
+	var orders []Order
+	s.db.Where("user_id = ?", c.GetUint("uid")).Find(&orders)
+	c.JSON(http.StatusOK, orders)
+}
+
+// completeOrder is called by the page when the PayPal button says that the
+// payment went through.
+func (s *server) completeOrder(c *gin.Context) {
+	var body struct {
+		PaypalID string `json:"paypal_id" binding:"required"`
+	}
+	if err := c.ShouldBindJSON(&body); err != nil {
+		c.Status(http.StatusBadRequest)
+		return
+	}
+	var order Order
+	if err := s.db.Where("id = ? AND user_id = ?", c.Param("id"), c.GetUint("uid")).First(&order).Error; err != nil {
+		c.Status(http.StatusNotFound)
+		return
+	}
++|	capture, err := s.pay.capture(c.Request.Context(), body.PaypalID)
++|	if err != nil || capture.Status != "COMPLETED" || capture.CustomID != c.Param("id") || capture.AmountCents != order.TotalCents {
++|		c.Status(http.StatusPaymentRequired)
++|		return
++|	}
+	s.db.Model(&order).Updates(map[string]any{"status": "paid", "paypal_id": body.PaypalID})
+	c.JSON(http.StatusOK, order)
+}
+-- paypal.go --
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/url"
+)
+
+type payClient struct{ base, token string }
+
+type capture struct {
+	Status      string `json:"status"`
+	CustomID    string `json:"custom_id"`
+	AmountCents int    `json:"amount_cents"`
+}
+
+func newPayClient(base, token string) *payClient { return &payClient{base, token} }
+
+func (p *payClient) capture(ctx context.Context, id string) (*capture, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, p.base+"/v2/checkout/orders/"+url.PathEscape(id)+"/capture", nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Authorization", "Bearer "+p.token)
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer res.Body.Close()
+	out := &capture{}
+	return out, json.NewDecoder(res.Body).Decode(out)
+}

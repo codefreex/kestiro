@@ -1,0 +1,45 @@
+{
+  "$defs": {
+    "watchers.PolicyChoice": {
+      "properties": {
+        "about": {
+          "type": "string"
+        },
+        "digest": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "own_file": {
+          "type": "boolean"
+        },
+        "problem": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "about",
+        "id",
+        "name",
+        "own_file"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/scheduled-jobs.policies.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "List the Guard policies a job can use",
+  "items": {
+    "$ref": "#/$defs/watchers.PolicyChoice"
+  },
+  "title": "kestiro scheduled-jobs policies --json",
+  "type": [
+    "array",
+    "null"
+  ],
+  "x-kestiro-output": "document"
+}

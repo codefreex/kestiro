@@ -1,0 +1,76 @@
+{
+  "$defs": {
+    "assets.Asset": {
+      "properties": {
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "env": {
+          "type": "string"
+        },
+        "host": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "last_checked_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "last_error": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "port": {
+          "type": "integer"
+        },
+        "proof_method": {
+          "type": "string"
+        },
+        "scheme": {
+          "type": "string"
+        },
+        "token": {
+          "type": "string"
+        },
+        "value": {
+          "type": "string"
+        },
+        "verified_at": {
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "created_at",
+        "env",
+        "id",
+        "kind",
+        "token",
+        "value"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/assets.remove.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Remove an asset; it can no longer be tested",
+  "properties": {
+    "removed": {
+      "$ref": "#/$defs/assets.Asset"
+    }
+  },
+  "required": [
+    "removed"
+  ],
+  "title": "kestiro assets remove --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

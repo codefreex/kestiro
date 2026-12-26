@@ -1,0 +1,18 @@
+class Point < 
+  field x:int
+  field y:int
+class Orders < Base,Api @RestController() @RequestMapping(path: "/orders", produces: "application/json")
+  field cache:Map<String,List<Order>> = new HashMap()
+  fn one(id:Long @PathVariable(), user:User @AuthenticationPrincipal())ResponseEntity<Order> @GetMapping("/{id}")
+     (o = (Order)repo.findById(id).orElseThrow(<fn ();   return new NotFound()>))
+    if (!(o.getOwner().equals(user.getId())) || ((c = (Closed)o) && c.done()))
+      return ResponseEntity.status(403).build()
+    loop i of o.items()
+       (total += (i.price() * 2))
+    try [var, (in = open())]
+       in.read()
+      | block e
+      |   throw e
+    return (((o.kind() == A) || (o.kind() == B)) ? ok(o) : (true ? <fn ();   block;      yield(null)>() : ?))
+enum Role ADMIN="ADMIN" USER="USER"
+enum Plan FREE="FREE" PRO="PRO" cost=nil cost=nil

@@ -1,0 +1,35 @@
+{
+  "$defs": {
+    "cli.out": {
+      "properties": {
+        "crashes": {
+          "type": "integer"
+        },
+        "ids": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "new": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "crashes",
+        "ids",
+        "new"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/fuzz.kernel.import.json",
+  "$ref": "#/$defs/cli.out",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Save KASAN or syzbot crash reports as unconfirmed findings",
+  "title": "kestiro fuzz kernel import --json",
+  "x-kestiro-output": "document"
+}

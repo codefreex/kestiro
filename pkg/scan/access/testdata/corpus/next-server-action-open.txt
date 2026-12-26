@@ -1,0 +1,32 @@
+rule: missing-sign-in
+kind: access
+-- app/team/actions.ts --
+'use server';
+
+import { revalidatePath } from 'next/cache';
+import { auth } from '@/auth';
+import { db } from '@/lib/db';
+
+export async function inviteMember(formData: FormData) {
+  const session = await auth();
+  if (!session?.user) throw new Error('Not signed in');
+  await db.invite.create({ data: { email: String(formData.get('email')), invitedById: session.user.id } });
+  revalidatePath('/team');
+}
+
+export async function revokeInvite(id: string) {
+-|  await db.invite.delete({ where: { id } });
++|  const session = await auth();
++|  if (!session?.user) throw new Error('Not signed in');
++|  await db.invite.deleteMany({ where: { id, invitedById: session.user.id } });
+  revalidatePath('/team');
+}
+-- auth.ts --
+import NextAuth from 'next-auth';
+import Google from 'next-auth/providers/google';
+
+export const { handlers, auth, signIn, signOut } = NextAuth({ providers: [Google] });
+-- lib/db.ts --
+import { PrismaClient } from '@prisma/client';
+
+export const db = new PrismaClient();

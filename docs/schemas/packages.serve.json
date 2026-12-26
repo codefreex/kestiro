@@ -1,0 +1,83 @@
+{
+  "$defs": {
+    "pkgfw.Decision": {
+      "properties": {
+        "ecosystem": {
+          "type": "string"
+        },
+        "has_install_script": {
+          "type": "boolean"
+        },
+        "missing": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string"
+        },
+        "published_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reasons": {
+          "items": {
+            "$ref": "#/$defs/pkgfw.Reason"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "verdict": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "ecosystem",
+        "name",
+        "verdict"
+      ],
+      "type": "object"
+    },
+    "pkgfw.Reason": {
+      "properties": {
+        "advisory": {
+          "type": "string"
+        },
+        "blocks": {
+          "type": "boolean"
+        },
+        "code": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "blocks",
+        "code",
+        "text"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/packages.serve.json",
+  "$ref": "#/$defs/pkgfw.Decision",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Run the package firewall for npm and pip",
+  "title": "kestiro packages serve --json",
+  "x-kestiro-output": "document"
+}

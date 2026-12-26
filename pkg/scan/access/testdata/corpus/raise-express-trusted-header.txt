@@ -1,0 +1,36 @@
+rule: claimed-identity
+kind: access
+-- server.js --
+const express = require('express');
+const jwt = require('jsonwebtoken');
+const db = require('./db');
+
+const app = express();
+app.use(express.json());
+
+app.use((req, res, next) => {
+  const header = req.headers.authorization || '';
+  try {
+    req.account = jwt.verify(header.replace('Bearer ', ''), process.env.JWT_KEY, { algorithms: ['HS256'] });
+    next();
+  } catch (err) {
+    res.status(401).json({ error: 'sign in first' });
+  }
+});
+
+function staffOnly(req, res, next) {
+-|  if (req.headers['x-user-role'] === 'staff') return next();
++|  if (req.account.role === 'staff') return next();
+  res.status(403).json({ error: 'staff only' });
+}
+
+app.get('/api/me', async (req, res) => {
+  res.json(await db.one('SELECT id, email FROM accounts WHERE id = $1', [req.account.id]));
+});
+
+app.delete('/api/accounts/:id', staffOnly, async (req, res) => {
+  await db.none('DELETE FROM accounts WHERE id = $1', [req.params.id]);
+  res.sendStatus(204);
+});
+
+app.listen(process.env.PORT);

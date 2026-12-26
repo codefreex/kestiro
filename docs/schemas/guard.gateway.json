@@ -1,0 +1,36 @@
+{
+  "$id": "https://kestiro.io/schemas/cli/guard.gateway.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Serve the Guard gateway for remote agents and the Kestiro SDKs",
+  "properties": {
+    "http": {
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "mcp": {
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "url": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "http",
+    "mcp",
+    "url"
+  ],
+  "title": "kestiro guard gateway --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

@@ -1,0 +1,36 @@
+{
+    "version": "<<.Version>>",
+    "description": "<<.OneLine>>",
+    "homepage": "<<.Homepage>>",
+    "license": "Apache-2.0",
+    "architecture": {
+        "64bit": {
+            "url": "<<.URL (.Archive "windows" "amd64")>>",
+            "hash": "<<.Sum (.Archive "windows" "amd64")>>"
+        },
+        "arm64": {
+            "url": "<<.URL (.Archive "windows" "arm64")>>",
+            "hash": "<<.Sum (.Archive "windows" "arm64")>>"
+        }
+    },
+    "bin": [
+        "kestiro.exe",
+        ["kestiro.exe", "kst"]
+    ],
+    "checkver": {
+        "github": "<<.Repo>>"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "<<.Repo>>/releases/download/v$version/kestiro_$version_windows_amd64.zip"
+            },
+            "arm64": {
+                "url": "<<.Repo>>/releases/download/v$version/kestiro_$version_windows_arm64.zip"
+            }
+        },
+        "hash": {
+            "url": "$baseurl/checksums.txt"
+        }
+    }
+}

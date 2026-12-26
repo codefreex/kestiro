@@ -1,0 +1,36 @@
+rule: unsigned-webhook
+kind: logic
+-- src/webhooks.ts --
+import crypto from 'node:crypto';
+import type { FastifyInstance } from 'fastify';
+import { markPaid } from './orders';
+
+export default async function webhooks(app: FastifyInstance) {
+  app.addContentTypeParser('application/json', { parseAs: 'buffer' }, (_req, body, done) => done(null, body));
+
+  app.post('/webhooks/shopify/orders-paid', async (request, reply) => {
+    const raw = request.body as Buffer;
++|    const digest = crypto.createHmac('sha256', process.env.SHOPIFY_WEBHOOK_SECRET!).update(raw).digest();
++|    const given = Buffer.from(String(request.headers['x-shopify-hmac-sha256'] ?? ''), 'base64');
++|    if (given.length !== digest.length || !crypto.timingSafeEqual(digest, given)) {
++|      return reply.code(401).send();
++|    }
+    const event = JSON.parse(raw.toString('utf8'));
+    await markPaid(event.id);
+    return reply.code(200).send();
+  });
+}
+-- src/orders.ts --
+import { Pool } from 'pg';
+const pool = new Pool();
+
+export async function markPaid(shopifyId: number) {
+  await pool.query('UPDATE orders SET paid = true WHERE shopify_id = $1', [shopifyId]);
+}
+-- src/server.ts --
+import Fastify from 'fastify';
+import webhooks from './webhooks';
+
+const app = Fastify({ logger: true });
+app.register(webhooks);
+app.listen({ port: 3000 });

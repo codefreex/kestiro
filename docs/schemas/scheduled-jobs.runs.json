@@ -1,0 +1,61 @@
+{
+  "$defs": {
+    "watchers.Run": {
+      "properties": {
+        "cause": {
+          "type": "string"
+        },
+        "detail": {
+          "type": "string"
+        },
+        "finished_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "job_id": {
+          "type": "string"
+        },
+        "source_id": {
+          "type": "string"
+        },
+        "started_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "task_id": {
+          "type": "string"
+        },
+        "usd": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "cause",
+        "id",
+        "job_id",
+        "started_at",
+        "status",
+        "usd"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/scheduled-jobs.runs.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "List a job's runs, newest first",
+  "items": {
+    "$ref": "#/$defs/watchers.Run"
+  },
+  "title": "kestiro scheduled-jobs runs --json",
+  "type": [
+    "array",
+    "null"
+  ],
+  "x-kestiro-output": "document"
+}

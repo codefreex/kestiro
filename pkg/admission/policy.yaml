@@ -1,0 +1,94 @@
+# Policy of the Kestiro admission controller.
+#
+# watch    let everything in, and write down what would have been blocked
+# enforce  block what breaks a rule
+# off      do not look at all
+#
+# Start with watch. Read the report after some days (kestiro admission
+# report), fix or allow what it lists, then turn on enforce for one namespace
+# after the other.
+mode: watch
+
+# What to do when a workload breaks a rule: block, warn or off. In watch mode,
+# block only warns.
+rules:
+  privileged: block       # full control over the machine
+  host_access: block      # the network, programs or memory of the machine
+  host_files: block       # files and folders of the machine
+  added_rights: block     # rights that a normal container does not have
+  unconfined: block       # the limits for programs are turned off
+  host_ports: warn        # a port of the machine itself
+  root_user: warn         # runs as root inside the container
+  gain_rights: off        # programs may gain more rights than they start with
+  latest_tag: warn        # nobody can say which version runs
+  no_limits: off          # no limit for memory
+  registry: block         # not from the places in images.registries
+  signature: block        # not signed by those in images.signatures
+  # The image holds a version with a flaw that attackers use right now. That
+  # does not prove that they can reach it there, and current versions of
+  # well-known programs are among them, so this only warns at first. Set it to
+  # block when the report is empty.
+  known_exploited: warn
+  blocked_image: block    # listed in images.blocked
+  who_may_deploy: block   # deployed by somebody not listed below
+
+images:
+  # Where images may come from. Empty means anywhere.
+  registries: []
+  #  - registry.example.com/*
+
+  # Who must have signed which images. Images that match no entry need no
+  # signature. Signatures are made with cosign.
+  signatures: []
+  #  - images: ["registry.example.com/*"]
+  #    keys:
+  #      - |
+  #        -----BEGIN PUBLIC KEY-----
+  #        ...
+  #        -----END PUBLIC KEY-----
+  #  - images: ["ghcr.io/example/*"]
+  #    identities:
+  #      - issuer: https://token.actions.githubusercontent.com
+  #        subject: https://github.com/example/*/.github/workflows/release.yml@refs/tags/*
+
+  # Replace the tag of an image whose signature was checked with the exact
+  # image, so that nobody can swap it afterwards.
+  pin: true
+
+  # The kinds of machines in your cluster. An image can hold other programs for
+  # each of them. Empty means the kind that the controller itself runs on.
+  machines: []
+  #  - amd64
+  #  - arm64
+
+  # The first check of an image for known exploited flaws takes up to a few
+  # minutes. Until then: warn lets it in, block makes people try again.
+  not_checked_yet: warn
+  # An exploited flaw for which there is no fixed version yet.
+  without_fix: warn
+
+  # Images that must not run. Images built from a project with confirmed
+  # critical findings get here with: kestiro admission block
+  blocked: []
+
+# Another mode or other rules for some namespaces. Later entries win.
+# kube-system and the other namespaces of the cluster itself are only watched,
+# unless you name them here one by one.
+namespaces: []
+#  - names: [shop, "shop-*"]
+#    mode: enforce
+
+# Who may deploy into which namespaces. Namespaces that are not listed are open
+# to everyone who has the rights in Kubernetes.
+who_may_deploy: []
+#  - namespaces: [shop]
+#    groups: [shop-team]
+#    service_accounts: [argocd/argocd-application-controller]
+
+# Exceptions, each with a reason and best with an end.
+allow: []
+#  - namespaces: [monitoring]
+#    names: [node-exporter]
+#    rules: [host_access, host_files]
+#    reason: It measures the machines themselves.
+#    until: 2027-06-30

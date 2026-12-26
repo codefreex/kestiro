@@ -1,0 +1,89 @@
+rule: other-users-record
+kind: logic
+-- go.mod --
+module example.com/shop
+go 1.22
+require github.com/gin-gonic/gin v1.10.0
+-- models/order.go --
+package models
+
+import "gorm.io/gorm"
+
+type Order struct {
+	gorm.Model
+	UserID  uint   `json:"user_id"`
+	Item    string `json:"item"`
+	Address string `json:"address"`
+}
+-- middleware/auth.go --
+package middleware
+
+import (
+	"net/http"
+	"os"
+	"strings"
+
+	"github.com/gin-gonic/gin"
+	"github.com/golang-jwt/jwt/v5"
+)
+
+func Auth() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		raw := strings.TrimPrefix(c.GetHeader("Authorization"), "Bearer ")
+		token, err := jwt.Parse(raw, func(t *jwt.Token) (interface{}, error) { return []byte(os.Getenv("JWT_SECRET")), nil }, jwt.WithValidMethods([]string{"HS256"}))
+		if err != nil || !token.Valid {
+			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+			return
+		}
+		claims := token.Claims.(jwt.MapClaims)
+		c.Set("userID", uint(claims["uid"].(float64)))
+		c.Next()
+	}
+}
+-- handlers/orders.go --
+package handlers
+
+import (
+	"net/http"
+
+	"example.com/shop/models"
+	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
+)
+
+type OrderHandler struct{ DB *gorm.DB }
+
+func (h *OrderHandler) List(c *gin.Context) {
+	var orders []models.Order
+	h.DB.Where("user_id = ?", c.GetUint("userID")).Find(&orders)
+	c.JSON(http.StatusOK, orders)
+}
+
+func (h *OrderHandler) Get(c *gin.Context) {
+	var order models.Order
+-|	if err := h.DB.First(&order, c.Param("id")).Error; err != nil {
++|	if err := h.DB.Where("id = ? AND user_id = ?", c.Param("id"), c.GetUint("userID")).First(&order).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "not found"})
+		return
+	}
+	c.JSON(http.StatusOK, order)
+}
+-- main.go --
+package main
+
+import (
+	"example.com/shop/handlers"
+	"example.com/shop/middleware"
+	"github.com/gin-gonic/gin"
+)
+
+func main() {
+	r := gin.Default()
+	h := &handlers.OrderHandler{DB: connect()}
+	api := r.Group("/api", middleware.Auth())
+	{
+		api.GET("/orders", h.List)
+		api.GET("/orders/:id", h.Get)
+	}
+	r.Run()
+}

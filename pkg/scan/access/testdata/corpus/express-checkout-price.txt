@@ -1,0 +1,44 @@
+rule: price-from-request
+kind: logic
+-- checkout.js --
+const express = require('express');
+const Stripe = require('stripe');
+const { Product, Order } = require('./models');
+const { ensureAuthenticated } = require('./auth');
+
+const stripe = new Stripe(process.env.STRIPE_KEY);
+const router = express.Router();
+
+router.post('/checkout', ensureAuthenticated, async (req, res) => {
+-|  const { productId, quantity, unitPrice } = req.body;
++|  const { productId } = req.body;
++|  const quantity = Number.parseInt(req.body.quantity, 10);
++|  if (!(quantity > 0)) return res.status(400).end();
+  const product = await Product.findByPk(productId);
+  if (!product) return res.status(404).end();
+
+-|  const order = await Order.create({ userId: req.user.id, productId, quantity, total: unitPrice * quantity });
+-|  const intent = await stripe.paymentIntents.create({ amount: unitPrice * quantity * 100, currency: 'eur' });
++|  const order = await Order.create({ userId: req.user.id, productId, quantity, total: product.price * quantity });
++|  const intent = await stripe.paymentIntents.create({ amount: product.price * quantity * 100, currency: 'eur' });
+  res.json({ order: order.id, secret: intent.client_secret });
+});
+
+module.exports = router;
+-- models.js --
+const { Sequelize, DataTypes } = require('sequelize');
+const db = new Sequelize(process.env.DATABASE_URL);
+
+exports.Product = db.define('product', { name: DataTypes.STRING, price: DataTypes.DECIMAL, stock: DataTypes.INTEGER });
+exports.Order = db.define('order', { userId: DataTypes.INTEGER, productId: DataTypes.INTEGER, quantity: DataTypes.INTEGER, total: DataTypes.DECIMAL });
+-- auth.js --
+exports.ensureAuthenticated = (req, res, next) => {
+  if (req.isAuthenticated()) return next();
+  res.redirect('/login');
+};
+-- app.js --
+const express = require('express');
+const app = express();
+app.use(express.json());
+app.use(require('./checkout'));
+app.listen(3000);

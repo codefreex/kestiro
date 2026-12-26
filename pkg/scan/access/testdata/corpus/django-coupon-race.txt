@@ -1,0 +1,46 @@
+rule: race-on-balance
+kind: logic
+-- shop/views.py --
+from django.contrib.auth.decorators import login_required
++|from django.db.models import F
+from django.http import HttpResponseBadRequest
+from django.shortcuts import get_object_or_404, redirect
+from django.views.decorators.http import require_POST
+
+from .models import Cart, Voucher
+
+
+@login_required
+@require_POST
+def apply_voucher(request):
+    voucher = get_object_or_404(Voucher, code=request.POST["code"])
+-|    if voucher.times_used >= voucher.max_uses:
++|    claimed = Voucher.objects.filter(pk=voucher.pk, times_used__lt=F("max_uses")).update(times_used=F("times_used") + 1)
++|    if not claimed:
+        return HttpResponseBadRequest("This voucher has been used")
+    cart = Cart.objects.get(user=request.user)
+    cart.discount = voucher.percent
+    cart.save()
+-|    voucher.times_used += 1
+-|    voucher.save()
+    return redirect("cart")
+-- shop/models.py --
+from django.db import models
+
+
+class Voucher(models.Model):
+    code = models.CharField(max_length=20, unique=True)
+    percent = models.PositiveSmallIntegerField()
+    max_uses = models.PositiveIntegerField(default=1)
+    times_used = models.PositiveIntegerField(default=0)
+
+
+class Cart(models.Model):
+    user = models.OneToOneField("auth.User", on_delete=models.CASCADE)
+    discount = models.PositiveSmallIntegerField(default=0)
+-- shop/urls.py --
+from django.urls import path
+
+from . import views
+
+urlpatterns = [path("voucher/", views.apply_voucher)]

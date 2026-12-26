@@ -1,0 +1,38 @@
+rule: repeatable-benefit
+kind: logic
+-- app/controllers/application_controller.rb --
+class ApplicationController < ActionController::Base
+  before_action :authenticate_user!
+end
+-- app/controllers/bonuses_controller.rb --
+class BonusesController < ApplicationController
+  WELCOME = 500
+
+  def create
+-|    current_user.increment!(:credits, WELCOME)
++|    User.transaction do
++|      current_user.lock!
++|      return head :conflict if current_user.welcome_bonus_at
++|      current_user.update!(credits: current_user.credits + WELCOME, welcome_bonus_at: Time.current)
++|    end
+    render json: { credits: current_user.credits }
+  end
+end
+-- app/models/user.rb --
+class User < ApplicationRecord
+  devise :database_authenticatable, :registerable
+end
+-- config/routes.rb --
+Rails.application.routes.draw do
+  devise_for :users
+  resource :bonus, only: :create
+end
+-- db/schema.rb --
+ActiveRecord::Schema[7.1].define(version: 2024_03_01) do
+  create_table "users" do |t|
+    t.string "email"
+    t.string "encrypted_password"
+    t.integer "credits", default: 0
+    t.datetime "welcome_bonus_at"
+  end
+end

@@ -1,0 +1,119 @@
+{
+  "$defs": {
+    "cli.toolsReport": {
+      "properties": {
+        "checked_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "sandboxes": {
+          "items": {
+            "$ref": "#/$defs/sandbox.Status"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "tools": {
+          "items": {
+            "$ref": "#/$defs/toolchain.Status"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "checked_at",
+        "tools"
+      ],
+      "type": "object"
+    },
+    "sandbox.Status": {
+      "properties": {
+        "available": {
+          "type": "boolean"
+        },
+        "isolation": {
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "available",
+        "isolation",
+        "name"
+      ],
+      "type": "object"
+    },
+    "toolchain.Status": {
+      "properties": {
+        "found": {
+          "type": "boolean"
+        },
+        "id": {
+          "type": "string"
+        },
+        "install_hint": {
+          "type": "string"
+        },
+        "licence": {
+          "type": "string"
+        },
+        "min_version": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "purpose": {
+          "type": "string"
+        },
+        "runs_as": {
+          "type": "string"
+        },
+        "too_old": {
+          "type": "boolean"
+        },
+        "user_installed_only": {
+          "type": "boolean"
+        },
+        "uses": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "found",
+        "id",
+        "licence",
+        "name",
+        "purpose",
+        "runs_as",
+        "uses"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/tools.doctor.json",
+  "$ref": "#/$defs/cli.toolsReport",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Check the external tools and the isolation fuzzing needs",
+  "title": "kestiro tools doctor --json",
+  "x-kestiro-output": "document"
+}

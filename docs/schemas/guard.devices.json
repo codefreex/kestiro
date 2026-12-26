@@ -1,0 +1,59 @@
+{
+  "$defs": {
+    "approvals.Device": {
+      "properties": {
+        "added_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "works_from": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "added_at",
+        "id",
+        "kind",
+        "label"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/guard.devices.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Show and change what you confirm important approvals with",
+  "properties": {
+    "devices": {
+      "items": {
+        "$ref": "#/$defs/approvals.Device"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "devices"
+  ],
+  "title": "kestiro guard devices --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

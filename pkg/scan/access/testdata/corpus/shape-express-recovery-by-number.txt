@@ -1,0 +1,34 @@
+rule: weak-password-reset
+kind: access
+-- app.js --
+const express = require('express');
+const bcrypt = require('bcrypt');
+const { requireAuth } = require('./auth');
+const { User } = require('./models');
+
+const app = express();
+app.use(express.json());
+
+app.post('/account-recovery/reset', requireAuth, async (req, res) => {
+-|  const user = await User.findById(req.body.userId);
+-|  if (!user) return res.sendStatus(404);
++|  const user = await User.findById(req.user.id);
++|  if (!user || !(await bcrypt.compare(req.body.current, user.password))) return res.sendStatus(400);
+  user.password = await bcrypt.hash(req.body.password, 12);
+  await user.save();
+  res.json({ message: 'Your password was changed' });
+});
+
+app.listen(3000);
+-- auth.js --
+const jwt = require('jsonwebtoken');
+
+exports.requireAuth = (req, res, next) => {
+  const token = (req.headers.authorization || '').replace('Bearer ', '');
+  try {
+    req.user = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
+    next();
+  } catch (e) {
+    res.sendStatus(401);
+  }
+};

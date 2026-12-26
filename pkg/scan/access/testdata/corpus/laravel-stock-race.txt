@@ -1,0 +1,65 @@
+rule: race-on-balance
+kind: logic
+-- routes/web.php --
+<?php
+
+use App\Http\Controllers\TicketController;
+use Illuminate\Support\Facades\Route;
+
+Route::post('/events/{event}/tickets', [TicketController::class, 'store'])->middleware('auth');
+-- app/Http/Controllers/TicketController.php --
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Event;
+use App\Models\Ticket;
++|use Illuminate\Support\Facades\DB;
+
+class TicketController extends Controller
+{
+    public function store(Event $event)
+    {
+-|        if ($event->seats_left < 1) {
+-|            return back()->withErrors(['event' => 'Sold out']);
+-|        }
++|        return DB::transaction(function () use ($event) {
++|            $locked = Event::whereKey($event->id)->lockForUpdate()->first();
++|            if ($locked->seats_left < 1) {
++|                return back()->withErrors(['event' => 'Sold out']);
++|            }
+
+-|        Ticket::create(['event_id' => $event->id, 'user_id' => auth()->id()]);
+-|        $event->seats_left = $event->seats_left - 1;
+-|        $event->save();
++|            Ticket::create(['event_id' => $locked->id, 'user_id' => auth()->id()]);
++|            $locked->seats_left = $locked->seats_left - 1;
++|            $locked->save();
+
+-|        return redirect('/tickets');
++|            return redirect('/tickets');
++|        });
+    }
+}
+-- app/Models/Event.php --
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class Event extends Model
+{
+    protected $fillable = ['title', 'seats_left'];
+}
+-- app/Models/Ticket.php --
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class Ticket extends Model
+{
+    protected $fillable = ['event_id', 'user_id'];
+}

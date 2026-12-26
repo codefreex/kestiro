@@ -1,0 +1,16 @@
+{
+  "$id": "https://kestiro.io/schemas/cli/memory.restore.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Bring back a retired fix memory entry",
+  "properties": {
+    "restored": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "restored"
+  ],
+  "title": "kestiro memory restore --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

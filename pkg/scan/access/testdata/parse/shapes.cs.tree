@@ -1,0 +1,19 @@
+class OrdersController < ControllerBase @ApiController() @Route("api/[controller]")
+  field db:ShopDb
+  field Name:string = "x"
+  field Me:string = User.FindFirst("sub").Value
+  fn One(id:int, q:string=null @FromQuery())Task<ActionResult<Order>> @HttpGet("{id:int}") @Authorize(Roles: "Admin")
+     (o = await(db.Orders.Where(<fn (x);   return ((x.Id == id) && (x.Owner == Me))>).FirstOrDefaultAsync()))
+    if (o == null)
+      return NotFound()
+    loop l of o.Lines
+       (l.Total += 1)
+     (s = new Stream("c:\\a", {Mode: 1}))
+     (tx = await(db.Database.BeginTransactionAsync()))
+    loop l of Read()
+       Use(l)
+    return Ok(new ({o.Id, Text: "Order #"{o.Id}}))
+class NewOrder < 
+  field Item:string
+  field Count:int
+enum OrderStatus Pending="Pending" Paid="Paid" Shipped="Shipped"

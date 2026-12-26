@@ -1,0 +1,81 @@
+want: GET /api/news open
+want: GET /api/addresses signed in, owner
+want: DELETE /api/addresses/{address} signed in, owner
+want: DELETE /api/admin/users/{user} signed in, role
+-- routes/api.php --
+<?php
+
+use App\Http\Controllers\AddressController;
+use App\Http\Controllers\NewsController;
+use App\Http\Controllers\UserController;
+use Illuminate\Support\Facades\Route;
+
+Route::get('/news', [NewsController::class, 'index']);
+
+Route::middleware('auth:sanctum')->group(function () {
+    Route::get('/addresses', [AddressController::class, 'index']);
+    Route::delete('/addresses/{address}', [AddressController::class, 'destroy']);
+    Route::prefix('admin')->middleware('can:admin')->group(function () {
+        Route::delete('/users/{user}', [UserController::class, 'destroy']);
+    });
+});
+-- app/Http/Controllers/AddressController.php --
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Address;
+use Illuminate\Http\Request;
+
+class AddressController extends Controller
+{
+    public function index(Request $request)
+    {
+        return Address::where('user_id', $request->user()->id)->get();
+    }
+
+    public function destroy(Request $request, Address $address)
+    {
+        abort_unless($address->user_id === $request->user()->id, 404);
+        $address->delete();
+        return response()->noContent();
+    }
+}
+-- app/Http/Controllers/NewsController.php --
+<?php
+
+namespace App\Http\Controllers;
+
+class NewsController extends Controller
+{
+    public function index()
+    {
+        return ['news' => []];
+    }
+}
+-- app/Http/Controllers/UserController.php --
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\User;
+
+class UserController extends Controller
+{
+    public function destroy(User $user)
+    {
+        $user->delete();
+        return response()->noContent();
+    }
+}
+-- app/Models/Address.php --
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class Address extends Model
+{
+    protected $fillable = ['street', 'city'];
+}

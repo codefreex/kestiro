@@ -1,0 +1,65 @@
+{
+  "$defs": {
+    "cli.impactOutput": {
+      "properties": {
+        "findings_changed": {
+          "type": "integer"
+        },
+        "numbers": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/findings.Impact"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "project": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "findings_changed",
+        "numbers",
+        "project"
+      ],
+      "type": "object"
+    },
+    "findings.Impact": {
+      "properties": {
+        "cost_per_record": {
+          "type": "number"
+        },
+        "currency": {
+          "type": "string"
+        },
+        "outage_cost_per_hour": {
+          "type": "number"
+        },
+        "outage_hours": {
+          "type": "number"
+        },
+        "payments_per_day": {
+          "type": "number"
+        },
+        "records": {
+          "type": "number"
+        },
+        "serious_loss": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "currency"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/impact.json",
+  "$ref": "#/$defs/cli.impactOutput",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Enter what a loss would cost, to see money at risk on findings",
+  "title": "kestiro impact --json",
+  "x-kestiro-output": "document"
+}

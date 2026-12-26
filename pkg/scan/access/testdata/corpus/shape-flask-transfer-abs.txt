@@ -1,0 +1,29 @@
+rule: negative-amount
+kind: logic
+-- app.py --
+from flask import Flask, abort, jsonify, request, session
+
+from db import conn
+
+app = Flask(__name__)
+
+
+@app.post("/transfers")
+def transfer():
+    if "uid" not in session:
+        abort(401)
+    data = request.get_json()
+    amount = float(data["amount"])
+-|    asked = abs(amount)
++|    if amount <= 0:
++|        abort(400)
+    cur = conn.cursor()
+    cur.execute("SELECT id, balance FROM accounts WHERE user_id = %s FOR UPDATE", (session["uid"],))
+    mine = cur.fetchone()
+-|    if mine[1] < asked:
++|    if mine[1] < amount:
+        abort(400)
+    cur.execute("UPDATE accounts SET balance = balance - %s WHERE id = %s", (amount, mine[0]))
+    cur.execute("UPDATE accounts SET balance = balance + %s WHERE number = %s", (amount, data["to"]))
+    conn.commit()
+    return jsonify(ok=True)

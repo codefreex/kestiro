@@ -1,0 +1,1273 @@
+{
+  "$defs": {
+    "desk.Authorization": {
+      "properties": {
+        "approval_id": {
+          "type": "string"
+        },
+        "at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "by": {
+          "type": "string"
+        },
+        "device": {
+          "type": "string"
+        },
+        "expires_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "quote": {
+          "type": "string"
+        },
+        "safe_harbour": {
+          "type": "string"
+        },
+        "scope_digest": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "approval_id",
+        "at",
+        "by",
+        "device",
+        "expires_at",
+        "quote",
+        "safe_harbour",
+        "scope_digest"
+      ],
+      "type": "object"
+    },
+    "desk.CVE": {
+      "properties": {
+        "device": {
+          "type": "string"
+        },
+        "file": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "requested_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "requested_by": {
+          "type": "string"
+        },
+        "via": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "desk.Change": {
+      "properties": {
+        "added": {
+          "items": {
+            "$ref": "#/$defs/desk.ScopeItem"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "removed": {
+          "items": {
+            "$ref": "#/$defs/desk.ScopeItem"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "rules": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "at"
+      ],
+      "type": "object"
+    },
+    "desk.Check": {
+      "properties": {
+        "detail": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "late": {
+          "type": "boolean"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "detail",
+        "id",
+        "ok",
+        "title"
+      ],
+      "type": "object"
+    },
+    "desk.Clock": {
+      "properties": {
+        "deadline_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "extended_by": {
+          "type": "string"
+        },
+        "extended_to": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "fix_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "fix_url": {
+          "type": "string"
+        },
+        "fix_version": {
+          "type": "string"
+        },
+        "reminded": {
+          "items": {
+            "type": "integer"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "replied_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "why": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "deadline_at"
+      ],
+      "type": "object"
+    },
+    "desk.Contact": {
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        },
+        "value": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "value"
+      ],
+      "type": "object"
+    },
+    "desk.Draft": {
+      "properties": {
+        "fields": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "fix": {
+          "type": "string"
+        },
+        "impact": {
+          "type": "string"
+        },
+        "model_used": {
+          "type": "string"
+        },
+        "proof": {
+          "type": "string"
+        },
+        "references": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "steps": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "fix",
+        "impact",
+        "proof",
+        "steps",
+        "summary",
+        "title"
+      ],
+      "type": "object"
+    },
+    "desk.DupMatch": {
+      "properties": {
+        "ref": {
+          "type": "string"
+        },
+        "score": {
+          "type": "number"
+        },
+        "source": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        },
+        "why": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "ref",
+        "score",
+        "source",
+        "title",
+        "why"
+      ],
+      "type": "object"
+    },
+    "desk.Duplicate": {
+      "properties": {
+        "checked": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "checked_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "matches": {
+          "items": {
+            "$ref": "#/$defs/desk.DupMatch"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "not_checked": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "override": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/desk.Override"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "score": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "checked",
+        "checked_at",
+        "matches",
+        "score"
+      ],
+      "type": "object"
+    },
+    "desk.Evidence": {
+      "properties": {
+        "checked_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "command": {
+          "type": "string"
+        },
+        "commit": {
+          "type": "string"
+        },
+        "folder": {
+          "type": "string"
+        },
+        "key_id": {
+          "type": "string"
+        },
+        "marker": {
+          "type": "string"
+        },
+        "method": {
+          "type": "string"
+        },
+        "output": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "requests": {
+          "items": {
+            "$ref": "#/$defs/desk.LiveRequest"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "test": {
+          "type": "string"
+        },
+        "test_path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "checked_at",
+        "folder",
+        "key_id"
+      ],
+      "type": "object"
+    },
+    "desk.LiveRequest": {
+      "properties": {
+        "account": {
+          "type": "string"
+        },
+        "answer": {
+          "type": "string"
+        },
+        "method": {
+          "type": "string"
+        },
+        "status": {
+          "type": "integer"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "method",
+        "status",
+        "url"
+      ],
+      "type": "object"
+    },
+    "desk.Outgoing": {
+      "properties": {
+        "body": {
+          "type": "string"
+        },
+        "channel": {
+          "type": "string"
+        },
+        "fields": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "request": {},
+        "submit_url": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "body",
+        "channel",
+        "title",
+        "to"
+      ],
+      "type": "object"
+    },
+    "desk.Override": {
+      "properties": {
+        "at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "by": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "at",
+        "by",
+        "reason"
+      ],
+      "type": "object"
+    },
+    "desk.Package": {
+      "properties": {
+        "ecosystem": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "ecosystem",
+        "name"
+      ],
+      "type": "object"
+    },
+    "desk.Patch": {
+      "properties": {
+        "base": {
+          "type": "string"
+        },
+        "command": {
+          "type": "string"
+        },
+        "diff": {
+          "type": "string"
+        },
+        "failed_before": {
+          "type": "boolean"
+        },
+        "files": {
+          "items": {
+            "$ref": "#/$defs/desk.PatchFile"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "passed_after": {
+          "type": "boolean"
+        },
+        "proof": {
+          "type": "string"
+        },
+        "suite_passed": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "test_path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "diff",
+        "failed_before",
+        "passed_after",
+        "test_path"
+      ],
+      "type": "object"
+    },
+    "desk.PatchFile": {
+      "properties": {
+        "content": {
+          "contentEncoding": "base64",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "delete": {
+          "type": "boolean"
+        },
+        "executable": {
+          "type": "boolean"
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "type": "object"
+    },
+    "desk.Program": {
+      "properties": {
+        "authorization": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/desk.Authorization"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "change": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/desk.Change"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "contacts": {
+          "items": {
+            "$ref": "#/$defs/desk.Contact"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "created_by": {
+          "type": "string"
+        },
+        "expires_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "handle": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "platform": {
+          "type": "string"
+        },
+        "rules": {
+          "$ref": "#/$defs/desk.Rules"
+        },
+        "scope": {
+          "items": {
+            "$ref": "#/$defs/desk.ScopeItem"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "source": {
+          "type": "string"
+        },
+        "source_ref": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string"
+        },
+        "state_note": {
+          "type": "string"
+        },
+        "submit_url": {
+          "type": "string"
+        },
+        "sync_error": {
+          "type": "string"
+        },
+        "synced_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "updated_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "created_at",
+        "created_by",
+        "handle",
+        "id",
+        "name",
+        "platform",
+        "rules",
+        "scope",
+        "source",
+        "state",
+        "updated_at"
+      ],
+      "type": "object"
+    },
+    "desk.Publication": {
+      "properties": {
+        "approval_id": {
+          "type": "string"
+        },
+        "at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "by": {
+          "type": "string"
+        },
+        "device": {
+          "type": "string"
+        },
+        "digest": {
+          "type": "string"
+        },
+        "slug": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "approval_id",
+        "at",
+        "by",
+        "device",
+        "digest",
+        "slug"
+      ],
+      "type": "object"
+    },
+    "desk.PublishState": {
+      "properties": {
+        "allowed": {
+          "type": "boolean"
+        },
+        "from": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "why": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "allowed",
+        "why"
+      ],
+      "type": "object"
+    },
+    "desk.Report": {
+      "properties": {
+        "approval_id": {
+          "type": "string"
+        },
+        "bounty": {
+          "type": "string"
+        },
+        "channel": {
+          "type": "string"
+        },
+        "clock": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/desk.Clock"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "confidence": {
+          "type": "number"
+        },
+        "copy_id": {
+          "type": "string"
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "cve": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/desk.CVE"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "cvss": {
+          "type": "string"
+        },
+        "cwe": {
+          "type": "string"
+        },
+        "draft": {
+          "$ref": "#/$defs/desk.Draft"
+        },
+        "drop_reason": {
+          "type": "string"
+        },
+        "duplicate": {
+          "$ref": "#/$defs/desk.Duplicate"
+        },
+        "evidence": {
+          "$ref": "#/$defs/desk.Evidence"
+        },
+        "file": {
+          "type": "string"
+        },
+        "finding_id": {
+          "type": "string"
+        },
+        "finding_uid": {
+          "type": "string"
+        },
+        "found_severity": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "line": {
+          "type": "integer"
+        },
+        "offered": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/desk.Sent"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "opened_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "outcome": {
+          "type": "string"
+        },
+        "outcome_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "outcome_note": {
+          "type": "string"
+        },
+        "package": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/desk.Package"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "patch": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/desk.Patch"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "patch_note": {
+          "type": "string"
+        },
+        "platform": {
+          "type": "string"
+        },
+        "program_id": {
+          "type": "string"
+        },
+        "publication": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/desk.Publication"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "remote_read_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "remote_state": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "reviewed": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/desk.Reviewed"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "rule_id": {
+          "type": "string"
+        },
+        "scope_entry": {
+          "type": "string"
+        },
+        "scope_ref": {
+          "type": "string"
+        },
+        "send_note": {
+          "type": "string"
+        },
+        "sent": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/desk.Sent"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "severity": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string"
+        },
+        "target": {
+          "type": "string"
+        },
+        "triaged_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "updated_at": {
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "channel",
+        "confidence",
+        "copy_id",
+        "created_at",
+        "cvss",
+        "draft",
+        "duplicate",
+        "evidence",
+        "file",
+        "finding_id",
+        "finding_uid",
+        "found_severity",
+        "id",
+        "kind",
+        "platform",
+        "program_id",
+        "rule_id",
+        "severity",
+        "state",
+        "updated_at"
+      ],
+      "type": "object"
+    },
+    "desk.Reviewed": {
+      "properties": {
+        "at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "by": {
+          "type": "string"
+        },
+        "digest": {
+          "type": "string"
+        },
+        "seconds": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "at",
+        "by",
+        "digest"
+      ],
+      "type": "object"
+    },
+    "desk.Rule": {
+      "properties": {
+        "answer": {
+          "type": "string"
+        },
+        "by": {
+          "type": "string"
+        },
+        "quote": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "answer"
+      ],
+      "type": "object"
+    },
+    "desk.Rules": {
+      "properties": {
+        "ai_reports": {
+          "$ref": "#/$defs/desk.Rule"
+        },
+        "automation": {
+          "$ref": "#/$defs/desk.Rule"
+        },
+        "headers": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "not_accepted": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "policy": {
+          "type": "string"
+        },
+        "policy_url": {
+          "type": "string"
+        },
+        "publish": {
+          "$ref": "#/$defs/desk.Rule"
+        },
+        "rate_per_second": {
+          "type": "number"
+        },
+        "safe_harbour": {
+          "type": "string"
+        },
+        "safe_harbour_by": {
+          "type": "string"
+        },
+        "safe_harbour_quote": {
+          "type": "string"
+        },
+        "user_agent": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "ai_reports",
+        "automation",
+        "publish",
+        "safe_harbour"
+      ],
+      "type": "object"
+    },
+    "desk.ScopeItem": {
+      "properties": {
+        "bounty": {
+          "type": "boolean"
+        },
+        "in_scope": {
+          "type": "boolean"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "max_severity": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "ref": {
+          "type": "string"
+        },
+        "value": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "in_scope",
+        "kind",
+        "value"
+      ],
+      "type": "object"
+    },
+    "desk.Sent": {
+      "properties": {
+        "approval_id": {
+          "type": "string"
+        },
+        "at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "by": {
+          "type": "string"
+        },
+        "device": {
+          "type": "string"
+        },
+        "digest": {
+          "type": "string"
+        },
+        "file": {
+          "type": "string"
+        },
+        "fork": {
+          "type": "string"
+        },
+        "reference": {
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        },
+        "via": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "approval_id",
+        "at",
+        "by",
+        "device",
+        "digest",
+        "to",
+        "via"
+      ],
+      "type": "object"
+    },
+    "desk.View": {
+      "properties": {
+        "can_send": {
+          "type": "boolean"
+        },
+        "checks": {
+          "items": {
+            "$ref": "#/$defs/desk.Check"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "digest": {
+          "type": "string"
+        },
+        "outgoing": {
+          "$ref": "#/$defs/desk.Outgoing"
+        },
+        "program": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/desk.Program"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "publish": {
+          "$ref": "#/$defs/desk.PublishState"
+        },
+        "ready": {
+          "type": "boolean"
+        },
+        "report": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/desk.Report"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "send_problem": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "can_send",
+        "checks",
+        "digest",
+        "outgoing",
+        "program",
+        "publish",
+        "ready",
+        "report"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/disclose.draft.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/desk.View"
+    },
+    {
+      "type": "null"
+    }
+  ],
+  "description": "Show a draft as it would be sent, or change it",
+  "title": "kestiro disclose draft --json",
+  "x-kestiro-output": "document"
+}

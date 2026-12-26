@@ -1,0 +1,84 @@
+{
+  "$defs": {
+    "posture.Breach": {
+      "properties": {
+        "added_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "added_by": {
+          "type": "string"
+        },
+        "closed_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "closed_by": {
+          "type": "string"
+        },
+        "detail": {
+          "type": "string"
+        },
+        "domain": {
+          "type": "string"
+        },
+        "happened": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        },
+        "supplier": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "added_at",
+        "added_by",
+        "closed_by",
+        "detail",
+        "domain",
+        "id",
+        "source",
+        "supplier",
+        "title",
+        "url"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/accounts.suppliers.news.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Compare the public list of known break-ins with your suppliers",
+  "properties": {
+    "new": {
+      "items": {
+        "$ref": "#/$defs/posture.Breach"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "source": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "new",
+    "source"
+  ],
+  "title": "kestiro accounts suppliers news --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

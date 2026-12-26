@@ -1,0 +1,147 @@
+{
+  "$defs": {
+    "protection.Choice": {
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "label"
+      ],
+      "type": "object"
+    },
+    "protection.Layer": {
+      "properties": {
+        "about": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "mode": {
+          "type": "string"
+        },
+        "mode_label": {
+          "type": "string"
+        },
+        "modes": {
+          "items": {
+            "$ref": "#/$defs/protection.Choice"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "running": {
+          "items": {
+            "$ref": "#/$defs/shield.Running"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "start": {
+          "type": "string"
+        },
+        "when_away": {
+          "type": "string"
+        },
+        "when_away_choices": {
+          "items": {
+            "$ref": "#/$defs/protection.Choice"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "when_away_label": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "about",
+        "id",
+        "mode",
+        "mode_label",
+        "modes",
+        "name",
+        "running",
+        "start",
+        "when_away",
+        "when_away_choices",
+        "when_away_label"
+      ],
+      "type": "object"
+    },
+    "shield.Running": {
+      "properties": {
+        "about": {
+          "type": "string"
+        },
+        "instance": {
+          "type": "string"
+        },
+        "layer": {
+          "type": "string"
+        },
+        "seen_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "started_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "stats": {
+          "additionalProperties": {},
+          "type": [
+            "object",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "about",
+        "instance",
+        "layer",
+        "seen_at",
+        "started_at"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/runtime.layers.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Show and set how each protection layer behaves",
+  "properties": {
+    "layers": {
+      "items": {
+        "$ref": "#/$defs/protection.Layer"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "layers"
+  ],
+  "title": "kestiro runtime layers --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

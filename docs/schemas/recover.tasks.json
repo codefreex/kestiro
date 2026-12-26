@@ -1,0 +1,85 @@
+{
+  "$defs": {
+    "rewind.StoredTask": {
+      "properties": {
+        "amount_minor": {
+          "type": "integer"
+        },
+        "closed_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "closed_by": {
+          "type": "string"
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "currency": {
+          "type": "string"
+        },
+        "customer": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "recovery_id": {
+          "type": "string"
+        },
+        "ref": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "table": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "amount_minor",
+        "created_at",
+        "currency",
+        "id",
+        "kind",
+        "recovery_id",
+        "ref",
+        "source",
+        "status",
+        "table",
+        "text"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/recover.tasks.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Refunds, charges and reviews a recovery left for you",
+  "items": {
+    "$ref": "#/$defs/rewind.StoredTask"
+  },
+  "title": "kestiro recover tasks --json",
+  "type": [
+    "array",
+    "null"
+  ],
+  "x-kestiro-output": "document"
+}

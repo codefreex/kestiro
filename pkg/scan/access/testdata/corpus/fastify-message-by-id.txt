@@ -1,0 +1,53 @@
+rule: other-users-record
+kind: logic
+-- app.ts --
+import Fastify, { FastifyRequest } from 'fastify';
+import { PrismaClient } from '@prisma/client';
+
+const prisma = new PrismaClient();
+const app = Fastify();
+
+app.addHook('preHandler', async (request, reply) => {
+  const session = await prisma.session.findUnique({ where: { token: request.cookies.sid } });
+  if (!session) {
+    return reply.code(401).send({ error: 'unauthenticated' });
+  }
+  request.userId = session.userId;
+});
+
+-|app.put('/messages/:id', async (request: FastifyRequest<{ Params: { id: string }; Body: { text: string } }>) => {
+-|  return prisma.message.update({
+-|    where: { id: Number(request.params.id) },
+-|    data: { text: request.body.text },
++|app.put('/messages/:id', async (request: FastifyRequest<{ Params: { id: string }; Body: { text: string } }>, reply) => {
++|  const message = await prisma.message.findFirst({
++|    where: { id: Number(request.params.id), authorId: request.userId },
+  });
++|  if (!message) return reply.code(404).send();
++|  return prisma.message.update({ where: { id: message.id }, data: { text: request.body.text } });
+});
+
+app.get('/messages', async (request) => {
+  return prisma.message.findMany({ where: { authorId: request.userId } });
+});
+
+app.listen({ port: 3000 });
+-- prisma/schema.prisma --
+model User {
+  id       Int       @id @default(autoincrement())
+  email    String    @unique
+  messages Message[]
+}
+
+model Session {
+  id     Int    @id
+  token  String @unique
+  userId Int
+}
+
+model Message {
+  id       Int    @id @default(autoincrement())
+  text     String
+  authorId Int
+  author   User   @relation(fields: [authorId], references: [id])
+}

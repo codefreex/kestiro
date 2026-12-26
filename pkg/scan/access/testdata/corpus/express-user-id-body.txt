@@ -1,0 +1,37 @@
+rule: other-users-record
+kind: logic
+-- cart.js --
+const router = require('express').Router();
+const { Cart } = require('./db');
+const auth = require('./auth');
+
+router.post('/cart/clear', auth, async (req, res) => {
+-|  await Cart.destroy({ where: { userId: req.body.userId } });
++|  await Cart.destroy({ where: { userId: req.user.id } });
+  res.json({ ok: true });
+});
+
+router.get('/cart', auth, async (req, res) => {
+  res.json(await Cart.findAll({ where: { userId: req.user.id } }));
+});
+
+module.exports = router;
+-- auth.js --
+const jwt = require('jsonwebtoken');
+module.exports = (req, res, next) => {
+  jwt.verify(req.get('x-access-token'), process.env.SECRET, (err, decoded) => {
+    if (err) return res.status(401).json({ message: 'Unauthorized!' });
+    req.user = decoded;
+    next();
+  });
+};
+-- db.js --
+const { Sequelize, DataTypes } = require('sequelize');
+const sequelize = new Sequelize(process.env.DB);
+exports.Cart = sequelize.define('Cart', { userId: DataTypes.INTEGER, sku: DataTypes.STRING });
+-- app.js --
+const express = require('express');
+const app = express();
+app.use(express.json());
+app.use('/api', require('./cart'));
+app.listen(3000);

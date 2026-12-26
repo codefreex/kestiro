@@ -1,0 +1,51 @@
+{
+  "$defs": {
+    "shield.App": {
+      "properties": {
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "created_by": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "mode": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "revoked_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "created_at",
+        "id",
+        "kind",
+        "name"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/runtime.apps.remove.json",
+  "$ref": "#/$defs/shield.App",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Disconnect an app or a log source",
+  "title": "kestiro runtime apps remove --json",
+  "x-kestiro-output": "document"
+}

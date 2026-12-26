@@ -1,0 +1,5 @@
+asyncmy>=0.2.9
+asyncpg>=0.29
+Django>=5.0
+PyMySQL[rsa]>=1.1
+SQLAlchemy[asyncio]>=2.0

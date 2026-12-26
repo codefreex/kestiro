@@ -1,0 +1,349 @@
+openapi: 3.1.0
+info:
+  title: Kestiro local API, deeper findings and scan profiles (fragment)
+  version: "0.1.0"
+  summary: Endpoints for what a leaked key opens, money at risk, scan profiles and searches over all projects.
+  description: |
+    A fragment of `docs/api/local-api.openapi.yaml`, following all of its conventions. Handlers are
+    registered in `mountScanDepth` (`cli/internal/api/routes_scan_depth.go`).
+
+    Asking what a leaked key opens (DET-035) sends the key to the service that issued it and to no
+    one else, so it needs a person at the console and `send_key: true`. Only requests that read are
+    made; the answer lists every one of them and never holds the key. Money at risk (CMP-004) is
+    worked out only from numbers the customer entered. A scan profile (CMP-003) is a file in the
+    project's folder, `.kestiro/profiles/<name>.yaml`; the command line, CI and this API make the
+    same plan from it. A search over all projects (CMP-017) starts from a confirmed finding, or from
+    one a person says is real; what it finds is saved as unconfirmed.
+  license:
+    name: Apache-2.0
+    identifier: Apache-2.0
+x-kestiro-fragment:
+  work_package: w2-scan-depth
+  mount: mountScanDepth
+  path_prefixes: [/findings, /hunts, /projects]
+servers:
+  - url: http://127.0.0.1:7420/api/v1
+security:
+  - session: []
+    sessionSecret: []
+tags:
+  - name: scan-depth
+
+paths:
+  /findings/{finding_id}/key-reach:
+    get:
+      tags: [scan-depth]
+      operationId: getKeyReach
+      x-kestiro-status: implemented
+      summary: What a leaked key was last found to open, and the steps to replace it.
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/FindingId"
+      responses:
+        "200":
+          description: The last answer, or null when nobody asked yet.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/KeyReach" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+    post:
+      tags: [scan-depth]
+      operationId: askKeyReach
+      x-kestiro-status: implemented
+      summary: Ask the service that issued the key what it opens. Only reading requests are made.
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+        - $ref: "../local-api.openapi.yaml#/components/parameters/FindingId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [send_key]
+              properties:
+                send_key: { type: boolean, const: true, description: "The person agrees that the key is sent to the service that issued it." }
+      responses:
+        "200":
+          description: The answer.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/KeyReach" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /findings/{finding_id}/hunt:
+    post:
+      tags: [scan-depth]
+      operationId: huntFlaw
+      x-kestiro-status: implemented
+      summary: Search every project for the flaw of this finding, and keep the search for later scans.
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+        - $ref: "../local-api.openapi.yaml#/components/parameters/FindingId"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                real: { type: boolean, description: "The person knows the flaw is real although it is not confirmed here." }
+      responses:
+        "200":
+          description: What was found in each project.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/HuntResult" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /hunts:
+    get:
+      tags: [scan-depth]
+      operationId: listHunts
+      x-kestiro-status: implemented
+      summary: The kept searches, newest first.
+      responses:
+        "200":
+          description: The searches.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/HuntRule" } }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /hunts/{hunt_id}:
+    delete:
+      tags: [scan-depth]
+      operationId: removeHunt
+      x-kestiro-status: implemented
+      summary: Stop running a kept search. The findings it gave stay.
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+        - { name: hunt_id, in: path, required: true, schema: { type: string } }
+      responses:
+        "204": { description: Removed. }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /projects/{project_id}/impact:
+    get:
+      tags: [scan-depth]
+      operationId: getProjectImpact
+      x-kestiro-status: implemented
+      summary: The numbers a customer entered about what a loss would cost.
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/ProjectId"
+      responses:
+        "200":
+          description: The numbers, or null.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectImpact" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+    put:
+      tags: [scan-depth]
+      operationId: setProjectImpact
+      x-kestiro-status: implemented
+      summary: Replace the numbers (null removes them) and bring the scores up to date.
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+        - $ref: "../local-api.openapi.yaml#/components/parameters/ProjectId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [numbers]
+              properties:
+                numbers: { oneOf: [{ $ref: "#/components/schemas/ImpactNumbers" }, { type: "null" }] }
+      responses:
+        "200":
+          description: The numbers now, and how many findings changed.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectImpact" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /projects/{project_id}/scan-profiles:
+    get:
+      tags: [scan-depth]
+      operationId: listScanProfiles
+      x-kestiro-status: implemented
+      summary: The project's own scan profiles, then the built-in ones, each with its plan.
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/ProjectId"
+      responses:
+        "200":
+          description: The profiles.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, notes]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/ScanProfile" } }
+                  notes: { type: array, items: { type: string }, description: "Files that cannot be used, and why." }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /projects/{project_id}/scan-profiles/{profile}:
+    parameters:
+      - $ref: "../local-api.openapi.yaml#/components/parameters/ProjectId"
+      - { name: profile, in: path, required: true, schema: { type: string, pattern: "^[a-z0-9][a-z0-9-]{0,39}$" } }
+    put:
+      tags: [scan-depth]
+      operationId: saveScanProfile
+      x-kestiro-status: implemented
+      summary: Write a profile file into the project's folder.
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                description: { type: string, maxLength: 300 }
+                checks: { type: array, items: { type: string }, description: "In the order they run; omit for all." }
+                depth: { type: string, enum: [quick, standard, deep] }
+                budget_usd: { type: number, minimum: 0 }
+                exclude: { type: array, items: { type: string } }
+                instructions: { type: string, maxLength: 4000 }
+      responses:
+        "200":
+          description: The saved profile.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ScanProfile" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+    delete:
+      tags: [scan-depth]
+      operationId: deleteScanProfile
+      x-kestiro-status: implemented
+      summary: Delete one of the project's own profiles.
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      responses:
+        "204": { description: Deleted. }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+
+components:
+  schemas:
+    KeyReach:
+      type: object
+      required: [answer, guide]
+      properties:
+        answer: { oneOf: [{ $ref: "#/components/schemas/KeyReachAnswer" }, { type: "null" }] }
+        guide:
+          type: object
+          required: [what, automatic, steps]
+          properties:
+            service: { type: string }
+            what: { type: string }
+            automatic: { type: string, enum: [all, revoke, check, none], description: "What Kestiro does itself when the key is replaced." }
+            page: { type: string, description: "Where a person does the rest." }
+            steps: { type: array, items: { type: string } }
+    KeyReachAnswer:
+      type: object
+      required: [provider, kind, credential, live, summary, access, total, calls, checked_at]
+      properties:
+        provider: { type: string }
+        kind: { type: string }
+        credential: { type: string, description: "The key's public id or its prefix; never a part of the secret." }
+        live: { type: boolean, description: "The service accepts the key." }
+        account: { type: string }
+        summary: { type: string }
+        data: { type: string, description: "The class of what is at stake." }
+        level: { type: string, enum: [read, write, admin] }
+        access:
+          type: array
+          items:
+            type: object
+            required: [kind, name]
+            properties:
+              kind: { type: string }
+              name: { type: string }
+              level: { type: string }
+              private: { type: boolean }
+        total: { type: integer }
+        limits: { type: array, items: { type: string }, description: "What could not be looked up, and why." }
+        calls: { type: array, items: { type: string }, description: "Every request that was made." }
+        checked_at: { type: string, format: date-time }
+    HuntRule:
+      type: object
+      required: [id, title, kind, severity, created_at]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        call: { type: string }
+        language: { type: string }
+        cwe: { type: string }
+        kind: { type: string }
+        severity: { type: string }
+        advice: { type: string }
+        check: { type: string }
+        from_uid: { type: string }
+        from_id: { type: string }
+        from_project: { type: string }
+        created_by: { type: string }
+        created_at: { type: string, format: date-time }
+    HuntResult:
+      type: object
+      required: [rule, projects, found, new]
+      properties:
+        rule: { $ref: "#/components/schemas/HuntRule" }
+        projects:
+          type: array
+          items:
+            type: object
+            required: [id, name, files_searched, found, new]
+            properties:
+              id: { type: string }
+              name: { type: string }
+              files_searched: { type: integer }
+              found: { type: integer }
+              new: { type: integer }
+              problem: { type: string }
+        found:
+          type: array
+          items:
+            type: object
+            required: [project_id, project, uid, id, file, line, snippet, label, new]
+            properties:
+              project_id: { type: string }
+              project: { type: string }
+              uid: { type: string }
+              id: { type: string }
+              file: { type: string }
+              line: { type: integer }
+              snippet: { type: string }
+              label: { type: string }
+              new: { type: boolean }
+        new: { type: integer }
+    ImpactNumbers:
+      type: object
+      required: [currency]
+      properties:
+        currency: { type: string, pattern: "^[A-Z]{3}$" }
+        records: { type: number, minimum: 0 }
+        cost_per_record: { type: number, minimum: 0 }
+        outage_hours: { type: number, minimum: 0 }
+        outage_cost_per_hour: { type: number, minimum: 0 }
+        payments_per_day: { type: number, minimum: 0 }
+        serious_loss: { type: number, minimum: 0, description: "A loss of at least this much raises the priority." }
+    ProjectImpact:
+      type: object
+      required: [numbers, findings_changed]
+      properties:
+        numbers: { oneOf: [{ $ref: "#/components/schemas/ImpactNumbers" }, { type: "null" }] }
+        findings_changed: { type: integer }
+    ScanProfile:
+      type: object
+      required: [name, checks, depth, source, plan]
+      properties:
+        name: { type: string }
+        description: { type: string }
+        checks: { type: array, items: { type: string } }
+        depth: { type: string, enum: [quick, standard, deep] }
+        budget_usd: { type: number }
+        exclude: { type: array, items: { type: string } }
+        instructions: { type: string }
+        source: { type: string, enum: [built-in, project] }
+        file: { type: string }
+        digest: { type: string, description: "SHA-256 of the file." }
+        plan: { $ref: "../local-api.openapi.yaml#/components/schemas/ScanProfilePlan" }

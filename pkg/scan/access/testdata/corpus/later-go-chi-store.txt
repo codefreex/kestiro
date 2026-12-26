@@ -1,0 +1,114 @@
+rule: other-users-record
+kind: access
+-- internal/store/store.go --
+package store
+
+import (
+	"context"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+type Recipe struct {
+	ID     int64
+	ChefID int64
+	Secret string
+}
+
+type Store struct{ db *pgxpool.Pool }
+
+func New(db *pgxpool.Pool) *Store { return &Store{db: db} }
+
+func (s *Store) RecipesByChef(ctx context.Context, chef int64) ([]Recipe, error) {
+	rows, err := s.db.Query(ctx, `SELECT id, chef_id, secret FROM recipes WHERE chef_id = $1`, chef)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Recipe
+	for rows.Next() {
+		var r Recipe
+		if err := rows.Scan(&r.ID, &r.ChefID, &r.Secret); err != nil {
+			return nil, err
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
+-|func (s *Store) DeleteRecipe(ctx context.Context, id int64) error {
+-|	_, err := s.db.Exec(ctx, `DELETE FROM recipes WHERE id = $1`, id)
++|func (s *Store) DeleteRecipe(ctx context.Context, id, chef int64) error {
++|	_, err := s.db.Exec(ctx, `DELETE FROM recipes WHERE id = $1 AND chef_id = $2`, id, chef)
+	return err
+}
+-- internal/api/server.go --
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"strconv"
+	"strings"
+
+	"example.com/kitchen/internal/store"
+	"github.com/go-chi/chi/v5"
+	"github.com/golang-jwt/jwt/v5"
+)
+
+type ctxKey struct{}
+
+type Server struct {
+	store  *store.Store
+	secret []byte
+}
+
+func (s *Server) Routes() http.Handler {
+	r := chi.NewRouter()
+	r.Get("/healthz", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(200) })
+	r.Route("/recipes", func(r chi.Router) {
+		r.Use(s.authenticate)
+		r.Get("/", s.list)
+		r.Delete("/{id}", s.remove)
+	})
+	return r
+}
+
+func (s *Server) authenticate(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
+		claims := &jwt.RegisteredClaims{}
+		if _, err := jwt.ParseWithClaims(raw, claims, func(*jwt.Token) (any, error) { return s.secret, nil }); err != nil {
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			return
+		}
+		chef, _ := strconv.ParseInt(claims.Subject, 10, 64)
+		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), ctxKey{}, chef)))
+	})
+}
+
+func chefID(r *http.Request) int64 { return r.Context().Value(ctxKey{}).(int64) }
+
+func (s *Server) list(w http.ResponseWriter, r *http.Request) {
+	recipes, err := s.store.RecipesByChef(r.Context(), chefID(r))
+	if err != nil {
+		http.Error(w, "error", 500)
+		return
+	}
+	json.NewEncoder(w).Encode(recipes)
+}
+
+func (s *Server) remove(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil {
+		http.Error(w, "bad id", 400)
+		return
+	}
+-|	if err := s.store.DeleteRecipe(r.Context(), id); err != nil {
++|	if err := s.store.DeleteRecipe(r.Context(), id, chefID(r)); err != nil {
+		http.Error(w, "error", 500)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}

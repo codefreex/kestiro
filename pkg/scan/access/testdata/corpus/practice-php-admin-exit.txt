@@ -1,0 +1,39 @@
+rule: missing-role-check
+kind: access
+-- admin/header.php --
+<?php
+session_start();
+require __DIR__ . '/../db.php';
+if (!isset($_SESSION['uid'])) {
+    header('Location: ../login.php');
+    exit();
+}
+-- admin/users.php --
+<?php
+require 'header.php';
+if ($_SESSION['role'] !== 'admin') {
+    http_response_code(403);
+    exit('Forbidden');
+}
+$users = mysqli_query($conn, 'SELECT id, email, role FROM users');
+while ($u = mysqli_fetch_assoc($users)) {
+    echo '<tr><td>' . htmlspecialchars($u['email']) . '</td></tr>';
+}
+-- admin/delete_user.php --
+<?php
+require 'header.php';
++|if ($_SESSION['role'] !== 'admin') {
++|    http_response_code(403);
++|    exit('Forbidden');
++|}
+if (!hash_equals($_SESSION['csrf'] ?? '', $_POST['csrf'] ?? '')) {
+    http_response_code(400);
+    exit('Expired');
+}
+$stmt = mysqli_prepare($conn, 'DELETE FROM users WHERE id = ?');
+mysqli_stmt_bind_param($stmt, 'i', $_POST['id']);
+mysqli_stmt_execute($stmt);
+header('Location: users.php');
+-- db.php --
+<?php
+$conn = mysqli_connect('localhost', getenv('DB_USER'), getenv('DB_PASS'), 'shop');

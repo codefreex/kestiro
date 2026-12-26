@@ -1,0 +1,36 @@
+rule: missing-sign-in
+kind: access
+-- wp-content/plugins/bookings/bookings.php --
+<?php
+/**
+ * Plugin Name: Bookings
+ */
+
+add_action('rest_api_init', function () {
+    register_rest_route('bookings/v1', '/bookings', array(
+        'methods' => 'GET',
+        'callback' => 'bookings_list',
+        'permission_callback' => 'bookings_can_manage',
+    ));
+    register_rest_route('bookings/v1', '/bookings/(?P<id>\d+)', array(
+        'methods' => 'DELETE',
+        'callback' => 'bookings_delete',
+-|        'permission_callback' => '__return_true',
++|        'permission_callback' => 'bookings_can_manage',
+    ));
+});
+
+function bookings_can_manage() {
+    return current_user_can('manage_options');
+}
+
+function bookings_list($request) {
+    global $wpdb;
+    return $wpdb->get_results("SELECT * FROM {$wpdb->prefix}bookings ORDER BY start_date");
+}
+
+function bookings_delete($request) {
+    global $wpdb;
+    $wpdb->delete($wpdb->prefix . 'bookings', array('id' => (int) $request['id']));
+    return new WP_REST_Response(null, 204);
+}

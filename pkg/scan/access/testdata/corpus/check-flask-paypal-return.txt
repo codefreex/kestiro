@@ -1,0 +1,36 @@
+rule: unsigned-webhook
+kind: logic
+-- app.py --
+import os
+
+import requests
+from flask import Flask, abort, jsonify, request
+from flask_sqlalchemy import SQLAlchemy
+
+app = Flask(__name__)
+app.config["SQLALCHEMY_DATABASE_URI"] = os.environ["DATABASE_URL"]
+db = SQLAlchemy(app)
+
+
+class Order(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    total = db.Column(db.Integer, nullable=False)
+    status = db.Column(db.String(20), default="open")
+
+
+@app.post("/ipn/paypal")
+def ipn():
+    form = request.form.to_dict()
++|    check = requests.post("https://ipnpb.paypal.com/cgi-bin/webscr", data={"cmd": "_notify-validate", **form}, timeout=10)
++|    if check.text != "VERIFIED":
++|        abort(400)
+    if form.get("payment_status") != "Completed":
+        return "", 200
+    order = db.session.get(Order, int(form["custom"]))
+    if order is None:
+        abort(404)
++|    if int(float(form["mc_gross"]) * 100) != order.total:
++|        abort(400)
+    order.status = "paid"
+    db.session.commit()
+    return "", 200

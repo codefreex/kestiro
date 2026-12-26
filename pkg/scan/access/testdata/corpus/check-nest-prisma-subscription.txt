@@ -1,0 +1,62 @@
+rule: other-users-record
+kind: logic
+-- src/subscriptions/subscriptions.controller.ts --
+import { Controller, Get, Param, Patch, Body, Request, UseGuards } from '@nestjs/common';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { SubscriptionsService } from './subscriptions.service';
+import { PauseDto } from './dto/pause.dto';
+
+@UseGuards(JwtAuthGuard)
+@Controller('subscriptions')
+export class SubscriptionsController {
+  constructor(private readonly subscriptions: SubscriptionsService) {}
+
+  @Get()
+  findMine(@Request() req) {
+    return this.subscriptions.findForUser(req.user.id);
+  }
+
+  @Patch(':id/pause')
+  pause(@Param('id') id: string, @Body() dto: PauseDto, @Request() req) {
+-|    return this.subscriptions.pause(id, dto.until);
++|    return this.subscriptions.pause(id, dto.until, req.user.id);
+  }
+}
+-- src/subscriptions/subscriptions.service.ts --
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { PrismaService } from '../prisma/prisma.service';
+
+@Injectable()
+export class SubscriptionsService {
+  constructor(private prisma: PrismaService) {}
+
+  findForUser(userId: string) {
+    return this.prisma.subscription.findMany({ where: { userId } });
+  }
+
+-|  async pause(id: string, until: Date) {
+-|    const sub = await this.prisma.subscription.findUnique({ where: { id } });
++|  async pause(id: string, until: Date, userId: string) {
++|    const sub = await this.prisma.subscription.findFirst({ where: { id, userId } });
+    if (!sub) throw new NotFoundException();
+    return this.prisma.subscription.update({ where: { id: sub.id }, data: { pausedUntil: until } });
+  }
+}
+-- src/subscriptions/dto/pause.dto.ts --
+import { Type } from 'class-transformer';
+import { IsDate } from 'class-validator';
+export class PauseDto {
+  @Type(() => Date) @IsDate() until: Date;
+}
+-- src/auth/jwt-auth.guard.ts --
+import { Injectable } from '@nestjs/common';
+import { AuthGuard } from '@nestjs/passport';
+@Injectable()
+export class JwtAuthGuard extends AuthGuard('jwt') {}
+-- prisma/schema.prisma --
+model Subscription {
+  id          String    @id @default(uuid())
+  userId      String
+  plan        String
+  pausedUntil DateTime?
+}

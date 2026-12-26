@@ -1,0 +1,384 @@
+{
+  "$defs": {
+    "cli.acctChecked": {
+      "properties": {
+        "failed": {
+          "items": {
+            "$ref": "#/$defs/cli.acctFailure"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "results": {
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/posture.Result"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "failed",
+        "results"
+      ],
+      "type": "object"
+    },
+    "cli.acctFailure": {
+      "properties": {
+        "account": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "account",
+        "reason"
+      ],
+      "type": "object"
+    },
+    "posture.Account": {
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "config": {
+          "$ref": "#/$defs/posture.Config"
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "every_hours": {
+          "type": "integer"
+        },
+        "id": {
+          "type": "string"
+        },
+        "last_check_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "last_error": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "open": {
+          "type": "integer"
+        },
+        "owner": {
+          "type": "string"
+        },
+        "project_id": {
+          "type": "string"
+        },
+        "provider": {
+          "type": "string"
+        },
+        "ref": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "config",
+        "created_at",
+        "every_hours",
+        "id",
+        "last_error",
+        "name",
+        "open",
+        "owner",
+        "project_id",
+        "provider",
+        "ref",
+        "status"
+      ],
+      "type": "object"
+    },
+    "posture.Check": {
+      "properties": {
+        "account_id": {
+          "type": "string"
+        },
+        "calls": {
+          "type": "integer"
+        },
+        "created": {
+          "type": "integer"
+        },
+        "finished_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "fixed": {
+          "type": "integer"
+        },
+        "found": {
+          "type": "integer"
+        },
+        "id": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "started_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "account_id",
+        "calls",
+        "created",
+        "finished_at",
+        "fixed",
+        "found",
+        "id",
+        "note",
+        "started_at",
+        "status"
+      ],
+      "type": "object"
+    },
+    "posture.Config": {
+      "properties": {
+        "admin_email": {
+          "type": "string"
+        },
+        "agent_hosts": {
+          "additionalProperties": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "agents": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "base_url": {
+          "type": "string"
+        },
+        "change_window": {
+          "type": "string"
+        },
+        "client_id": {
+          "type": "string"
+        },
+        "critical": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "directory": {
+          "type": "string"
+        },
+        "external_id": {
+          "type": "string"
+        },
+        "impersonate": {
+          "type": "string"
+        },
+        "profile": {
+          "type": "string"
+        },
+        "regions": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "role_arn": {
+          "type": "string"
+        },
+        "sample_data": {
+          "type": "boolean"
+        },
+        "use_cli": {
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "posture.Gap": {
+      "properties": {
+        "what": {
+          "type": "string"
+        },
+        "why": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "what",
+        "why"
+      ],
+      "type": "object"
+    },
+    "posture.Issue": {
+      "properties": {
+        "across": {
+          "type": "boolean"
+        },
+        "area": {
+          "type": "string"
+        },
+        "at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "check": {
+          "type": "string"
+        },
+        "cwe": {
+          "type": "string"
+        },
+        "facts": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "finding": {
+          "type": "string"
+        },
+        "finding_uid": {
+          "type": "string"
+        },
+        "fix": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "lead": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string"
+        },
+        "on": {
+          "type": "string"
+        },
+        "owner": {
+          "type": "string"
+        },
+        "rule": {
+          "type": "string"
+        },
+        "severity": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "why": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "area",
+        "check",
+        "cwe",
+        "facts",
+        "fix",
+        "name",
+        "on",
+        "rule",
+        "severity",
+        "title",
+        "why"
+      ],
+      "type": "object"
+    },
+    "posture.Result": {
+      "properties": {
+        "account": {
+          "$ref": "#/$defs/posture.Account"
+        },
+        "check": {
+          "$ref": "#/$defs/posture.Check"
+        },
+        "gaps": {
+          "items": {
+            "$ref": "#/$defs/posture.Gap"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "issues": {
+          "items": {
+            "$ref": "#/$defs/posture.Issue"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "account",
+        "check",
+        "gaps",
+        "issues"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/accounts.check.json",
+  "$ref": "#/$defs/cli.acctChecked",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Check connected accounts now",
+  "title": "kestiro accounts check --json",
+  "x-kestiro-output": "document"
+}

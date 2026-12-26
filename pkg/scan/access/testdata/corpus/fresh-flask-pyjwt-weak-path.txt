@@ -1,0 +1,36 @@
+rule: other-users-record
+kind: access
+-- api.py --
+import os
+from functools import wraps
+
+import jwt
+from flask import Flask, g, jsonify, request
+
+from database import connect
+
+app = Flask(__name__)
+
+
+def needs_token(view):
+    @wraps(view)
+    def inner(*args, **kwargs):
+        header = request.headers.get("Authorization", "")
+        try:
+            g.claims = jwt.decode(header.removeprefix("Bearer "), os.environ["JWT_KEY"], algorithms=["HS256"])
+        except jwt.PyJWTError:
+            return jsonify(error="sign in first"), 401
+        return view(*args, **kwargs)
+
+    return inner
+
+
+@app.get("/api/v1/users/<int:user_id>/prescriptions")
+@needs_token
+def prescriptions(user_id):
++|    if user_id != int(g.claims["sub"]):
++|        return jsonify(error="not allowed"), 403
+    with connect() as con, con.cursor() as cur:
+        cur.execute("SELECT id, drug, dose, issued_on FROM prescriptions WHERE user_id = %s ORDER BY issued_on DESC", (user_id,))
+        rows = cur.fetchall()
+    return jsonify([dict(zip(("id", "drug", "dose", "issued_on"), r)) for r in rows])

@@ -1,0 +1,92 @@
+rule: negative-amount
+kind: logic
+-- main.go --
+package main
+
+import (
+	"net/http"
+	"os"
+
+	"github.com/gin-gonic/gin"
+	"gorm.io/driver/postgres"
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
+)
+
+type Wallet struct {
+	ID     uint
+	UserID uint
+	Cents  int64
+}
+
+type sendBody struct {
+	To    uint  `json:"to" binding:"required"`
+-|	Cents int64 `json:"cents" binding:"required"`
++|	Cents int64 `json:"cents" binding:"required,gt=0"`
+}
+
+func main() {
+	db, err := gorm.Open(postgres.Open(os.Getenv("DATABASE_URL")))
+	if err != nil {
+		panic(err)
+	}
+	r := gin.Default()
+	r.Use(signedIn(db))
+	r.POST("/send", func(c *gin.Context) {
+		var body sendBody
+		if err := c.ShouldBindJSON(&body); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
+		err := db.Transaction(func(tx *gorm.DB) error {
+			var from, to Wallet
+			if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&from, "user_id = ?", c.GetUint("user")).Error; err != nil {
+				return err
+			}
+			if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&to, "user_id = ?", body.To).Error; err != nil {
+				return err
+			}
+			if from.Cents < body.Cents {
+				return gorm.ErrInvalidData
+			}
+			if err := tx.Model(&from).Update("cents", from.Cents-body.Cents).Error; err != nil {
+				return err
+			}
+			return tx.Model(&to).Update("cents", to.Cents+body.Cents).Error
+		})
+		if err != nil {
+			c.Status(http.StatusConflict)
+			return
+		}
+		c.Status(http.StatusNoContent)
+	})
+	r.Run()
+}
+-- auth.go --
+package main
+
+import (
+	"net/http"
+	"strings"
+
+	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
+)
+
+type Session struct {
+	Token  string
+	UserID uint
+}
+
+func signedIn(db *gorm.DB) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		token := strings.TrimPrefix(c.GetHeader("Authorization"), "Bearer ")
+		var s Session
+		if token == "" || db.First(&s, "token = ?", token).Error != nil {
+			c.AbortWithStatus(http.StatusUnauthorized)
+			return
+		}
+		c.Set("user", s.UserID)
+		c.Next()
+	}
+}

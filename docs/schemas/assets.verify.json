@@ -1,0 +1,72 @@
+{
+  "$defs": {
+    "cli.assetVerifyOutput": {
+      "properties": {
+        "error": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "method": {
+          "type": "string"
+        },
+        "problems": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "proof_withdrawn": {
+          "type": "boolean"
+        },
+        "tried": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "valid_until": {
+          "type": "string"
+        },
+        "value": {
+          "type": "string"
+        },
+        "verified": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "value",
+        "verified"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/assets.verify.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "items": {
+        "$ref": "#/$defs/cli.assetVerifyOutput"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    {
+      "$ref": "#/$defs/cli.assetVerifyOutput"
+    }
+  ],
+  "description": "Prove ownership of an asset (DNS record, website file or cloud role)",
+  "title": "kestiro assets verify --json",
+  "x-kestiro-output": "document"
+}

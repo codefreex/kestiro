@@ -1,0 +1,85 @@
+{
+  "$defs": {
+    "cli.commandHelp": {
+      "properties": {
+        "command": {
+          "type": "string"
+        },
+        "commands": {
+          "items": {
+            "$ref": "#/$defs/cli.helpCommand"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "description": {
+          "type": "string"
+        },
+        "flags": {
+          "items": {
+            "$ref": "#/$defs/cli.helpFlag"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "summary": {
+          "type": "string"
+        },
+        "usage": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "command",
+        "commands",
+        "flags",
+        "summary",
+        "usage"
+      ],
+      "type": "object"
+    },
+    "cli.helpCommand": {
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "summary"
+      ],
+      "type": "object"
+    },
+    "cli.helpFlag": {
+      "properties": {
+        "default": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "summary"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/runtime.sensor.json",
+  "$ref": "#/$defs/cli.commandHelp",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Watch a Linux host for shells, miners, privilege changes and escapes",
+  "title": "kestiro runtime sensor --json",
+  "x-kestiro-output": "document"
+}

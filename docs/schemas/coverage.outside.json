@@ -1,0 +1,104 @@
+{
+  "$defs": {
+    "outside.Check": {
+      "properties": {
+        "detail": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "skipped": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "detail",
+        "name",
+        "ok"
+      ],
+      "type": "object"
+    },
+    "outside.Result": {
+      "properties": {
+        "asset_id": {
+          "type": "string"
+        },
+        "at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "checks": {
+          "items": {
+            "$ref": "#/$defs/outside.Check"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "grade": {
+          "type": "string"
+        },
+        "host": {
+          "type": "string"
+        },
+        "reasons": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "score": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "asset_id",
+        "at",
+        "checks",
+        "grade",
+        "host",
+        "reasons",
+        "score"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/coverage.outside.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Check registered assets from the outside and give a grade",
+  "properties": {
+    "results": {
+      "items": {
+        "$ref": "#/$defs/outside.Result"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "skipped": {
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "results",
+    "skipped"
+  ],
+  "title": "kestiro coverage outside --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

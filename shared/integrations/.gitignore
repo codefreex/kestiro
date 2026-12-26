@@ -1,0 +1,13 @@
+# what the tools of each language put here
+bin/
+obj/
+out/
+target/
+vendor/
+generated/
+__pycache__/
+*.egg-info/
+build/
+composer.lock
+Gemfile.lock
+package-lock.json

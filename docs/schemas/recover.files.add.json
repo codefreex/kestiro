@@ -1,0 +1,63 @@
+{
+  "$defs": {
+    "rewind.StoreSource": {
+      "properties": {
+        "api_version": {
+          "type": "string"
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "currency": {
+          "type": "string"
+        },
+        "environment": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "options": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "retention_days": {
+          "type": "integer"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "created_at",
+        "currency",
+        "environment",
+        "kind",
+        "name",
+        "retention_days",
+        "updated_at",
+        "url"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/recover.files.add.json",
+  "$ref": "#/$defs/rewind.StoreSource",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Record a folder",
+  "title": "kestiro recover files add --json",
+  "x-kestiro-output": "document"
+}

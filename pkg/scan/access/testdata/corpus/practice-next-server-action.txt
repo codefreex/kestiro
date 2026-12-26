@@ -1,0 +1,37 @@
+rule: missing-sign-in
+kind: access
+-- app/projects/actions.ts --
+'use server';
+
+import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';
+import { auth } from '@/auth';
+import { db } from '@/lib/db';
+import { projects } from '@/lib/schema';
+import { eq } from 'drizzle-orm';
+
+export async function createProject(formData: FormData) {
+  const session = await auth();
+  if (!session?.user?.id) redirect('/login');
+  await db.insert(projects).values({ name: String(formData.get('name')), ownerId: session.user.id });
+  revalidatePath('/projects');
+}
+
+export async function archiveProject(id: string) {
++|  const session = await auth();
++|  if (!session?.user?.id) redirect('/login');
+-|  await db.update(projects).set({ archived: true }).where(eq(projects.id, id));
++|  await db.update(projects).set({ archived: true }).where(and(eq(projects.id, id), eq(projects.ownerId, session.user.id)));
+  revalidatePath('/projects');
+}
+-- lib/db.ts --
+import { drizzle } from 'drizzle-orm/node-postgres';
+export const db = drizzle(process.env.DATABASE_URL!);
+-- lib/schema.ts --
+import { boolean, pgTable, text, uuid } from 'drizzle-orm/pg-core';
+export const projects = pgTable('projects', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  name: text('name').notNull(),
+  ownerId: text('owner_id').notNull(),
+  archived: boolean('archived').default(false),
+});

@@ -1,0 +1,26 @@
+{
+  "$id": "https://kestiro.io/schemas/cli/models.set.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Choose the model for a task",
+  "properties": {
+    "setting": {
+      "type": "string"
+    },
+    "value": {
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "setting",
+    "value"
+  ],
+  "title": "kestiro models set --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

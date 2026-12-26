@@ -1,0 +1,732 @@
+{
+  "$defs": {
+    "rewind.BulkPart": {
+      "properties": {
+        "fields": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "fingerprint": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "rows": {
+          "type": "integer"
+        },
+        "sample": {
+          "items": {
+            "$ref": "#/$defs/rewind.Step"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "table": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "fingerprint",
+        "kind",
+        "note",
+        "rows",
+        "table"
+      ],
+      "type": "object"
+    },
+    "rewind.CheckResult": {
+      "properties": {
+        "breaking_rows": {
+          "type": "integer"
+        },
+        "error": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "passed": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "breaking_rows",
+        "name",
+        "passed"
+      ],
+      "type": "object"
+    },
+    "rewind.FieldView": {
+      "properties": {
+        "agent": {},
+        "choice": {
+          "type": "string"
+        },
+        "current": {},
+        "field": {
+          "type": "string"
+        },
+        "later": {
+          "type": "boolean"
+        },
+        "original": {}
+      },
+      "required": [
+        "agent",
+        "choice",
+        "current",
+        "field",
+        "later",
+        "original"
+      ],
+      "type": "object"
+    },
+    "rewind.Impact": {
+      "properties": {
+        "customers": {
+          "type": "integer"
+        },
+        "money": {
+          "items": {
+            "$ref": "#/$defs/rewind.MoneyImpact"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "orders": {
+          "type": "integer"
+        },
+        "tables": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "customers",
+        "orders",
+        "tables"
+      ],
+      "type": "object"
+    },
+    "rewind.MoneyImpact": {
+      "properties": {
+        "agent_minor": {
+          "type": "integer"
+        },
+        "changed_minor": {
+          "type": "integer"
+        },
+        "currency": {
+          "type": "string"
+        },
+        "net_minor": {
+          "type": "integer"
+        },
+        "rows": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "agent_minor",
+        "changed_minor",
+        "currency",
+        "net_minor",
+        "rows"
+      ],
+      "type": "object"
+    },
+    "rewind.OwnerTask": {
+      "properties": {
+        "amount_minor": {
+          "type": "integer"
+        },
+        "currency": {
+          "type": "string"
+        },
+        "customer": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "ref": {
+          "type": "string"
+        },
+        "table": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "amount_minor",
+        "currency",
+        "kind",
+        "ref",
+        "table",
+        "text"
+      ],
+      "type": "object"
+    },
+    "rewind.Plan": {
+      "properties": {
+        "activity": {
+          "items": {
+            "$ref": "#/$defs/rewind.TableActivity"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "block_reasons": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "blocked": {
+          "type": "boolean"
+        },
+        "bulk": {
+          "items": {
+            "$ref": "#/$defs/rewind.BulkPart"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "cannot_undo": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "digest": {
+          "type": "string"
+        },
+        "engine": {
+          "type": "string"
+        },
+        "generated_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "impact": {
+          "$ref": "#/$defs/rewind.Impact"
+        },
+        "owner_tasks": {
+          "items": {
+            "$ref": "#/$defs/rewind.OwnerTask"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "schema_changes": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "schema_steps": {
+          "items": {
+            "$ref": "#/$defs/rewind.SchemaStep"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "sessions": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "source": {
+          "type": "string"
+        },
+        "steps": {
+          "items": {
+            "$ref": "#/$defs/rewind.Step"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "summary": {
+          "$ref": "#/$defs/rewind.Summary"
+        },
+        "touches_money": {
+          "type": "boolean"
+        },
+        "touches_personal_data": {
+          "type": "boolean"
+        },
+        "version": {
+          "type": "integer"
+        },
+        "warnings": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "activity",
+        "blocked",
+        "digest",
+        "engine",
+        "generated_at",
+        "impact",
+        "sessions",
+        "source",
+        "steps",
+        "summary",
+        "touches_money",
+        "touches_personal_data",
+        "version"
+      ],
+      "type": "object"
+    },
+    "rewind.Recovery": {
+      "properties": {
+        "applied_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "approval_ref": {
+          "type": "string"
+        },
+        "approved_by": {
+          "type": "string"
+        },
+        "checks": {
+          "items": {
+            "$ref": "#/$defs/rewind.CheckResult"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "checksum": {
+          "type": "string"
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "digest": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "incomplete": {
+          "type": "boolean"
+        },
+        "notes": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "plan": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/rewind.Plan"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reasons": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "rule_proposal": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/rewind.RuleProposal"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sessions": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "source": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "undone_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "created_at",
+        "digest",
+        "id",
+        "sessions",
+        "source",
+        "status"
+      ],
+      "type": "object"
+    },
+    "rewind.RuleProposal": {
+      "properties": {
+        "agent": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "recovery_id": {
+          "type": "string"
+        },
+        "yaml": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "reason",
+        "recovery_id",
+        "yaml"
+      ],
+      "type": "object"
+    },
+    "rewind.SchemaStep": {
+      "properties": {
+        "actions": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "blocking": {
+          "type": "boolean"
+        },
+        "cause": {
+          "type": "string"
+        },
+        "fingerprint": {
+          "type": "string"
+        },
+        "kept": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "kind": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "ref": {
+          "type": "string"
+        },
+        "resolution": {
+          "type": "string"
+        },
+        "rows_back": {
+          "type": "integer"
+        },
+        "statement": {
+          "type": "string"
+        },
+        "table": {
+          "type": "string"
+        },
+        "write": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "at",
+        "cause",
+        "fingerprint",
+        "kind",
+        "note",
+        "ref",
+        "rows_back",
+        "table",
+        "write"
+      ],
+      "type": "object"
+    },
+    "rewind.Step": {
+      "properties": {
+        "blocking": {
+          "type": "boolean"
+        },
+        "changes": {
+          "items": {
+            "type": "integer"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "current": {
+          "additionalProperties": {},
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "fields": {
+          "items": {
+            "$ref": "#/$defs/rewind.FieldView"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "flags": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "key": {
+          "additionalProperties": {},
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "kind": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "original": {
+          "additionalProperties": {},
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "ref": {
+          "type": "string"
+        },
+        "resolution": {
+          "type": "string"
+        },
+        "result": {
+          "additionalProperties": {},
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "seq": {
+          "type": "integer"
+        },
+        "set": {
+          "additionalProperties": {},
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "table": {
+          "type": "string"
+        },
+        "write": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "changes",
+        "key",
+        "kind",
+        "note",
+        "ref",
+        "seq",
+        "table",
+        "write"
+      ],
+      "type": "object"
+    },
+    "rewind.Summary": {
+      "properties": {
+        "conflicts": {
+          "type": "integer"
+        },
+        "deletes": {
+          "type": "integer"
+        },
+        "kept": {
+          "type": "integer"
+        },
+        "merge": {
+          "type": "integer"
+        },
+        "reinserts": {
+          "type": "integer"
+        },
+        "restore": {
+          "type": "integer"
+        },
+        "rows_touched": {
+          "type": "integer"
+        },
+        "rows_written": {
+          "type": "integer"
+        },
+        "voids": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "conflicts",
+        "deletes",
+        "kept",
+        "merge",
+        "reinserts",
+        "restore",
+        "rows_touched",
+        "rows_written",
+        "voids"
+      ],
+      "type": "object"
+    },
+    "rewind.TableActivity": {
+      "properties": {
+        "deletes": {
+          "type": "integer"
+        },
+        "inserts": {
+          "type": "integer"
+        },
+        "max_rows_one_transaction": {
+          "type": "integer"
+        },
+        "table": {
+          "type": "string"
+        },
+        "updates": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "deletes",
+        "inserts",
+        "max_rows_one_transaction",
+        "table",
+        "updates"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/recover.store.resume.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/rewind.Recovery"
+    },
+    {
+      "type": "null"
+    }
+  ],
+  "description": "Continue a store recovery that stopped because the store did not answer",
+  "title": "kestiro recover store resume --json",
+  "x-kestiro-output": "document"
+}

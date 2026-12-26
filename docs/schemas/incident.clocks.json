@@ -1,0 +1,343 @@
+{
+  "$defs": {
+    "incident.Bound": {
+      "properties": {
+        "after": {
+          "$ref": "#/$defs/incident.Offset"
+        },
+        "anchor": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "after",
+        "anchor"
+      ],
+      "type": "object"
+    },
+    "incident.Clock": {
+      "properties": {
+        "content": {
+          "type": "string"
+        },
+        "due_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "filed": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/incident.Filing"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "legal_reference": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "recipient": {
+          "type": "string"
+        },
+        "regime": {
+          "type": "string"
+        },
+        "regime_name": {
+          "type": "string"
+        },
+        "remaining_ns": {
+          "description": "nanoseconds",
+          "type": "integer"
+        },
+        "report": {
+          "type": "string"
+        },
+        "started_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "state": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "waiting_for": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "content",
+        "legal_reference",
+        "recipient",
+        "regime",
+        "regime_name",
+        "report",
+        "state",
+        "title"
+      ],
+      "type": "object"
+    },
+    "incident.Deadline": {
+      "properties": {
+        "bounds": {
+          "items": {
+            "$ref": "#/$defs/incident.Bound"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "content": {
+          "type": "string"
+        },
+        "cutoff_local": {
+          "type": "string"
+        },
+        "key": {
+          "type": "string"
+        },
+        "recipient": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "bounds",
+        "content",
+        "key",
+        "recipient",
+        "title"
+      ],
+      "type": "object"
+    },
+    "incident.Filing": {
+      "properties": {
+        "filed_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "filed_by": {
+          "type": "string"
+        },
+        "recorded_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "reference": {
+          "type": "string"
+        },
+        "regime": {
+          "type": "string"
+        },
+        "report": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "filed_at",
+        "filed_by",
+        "recorded_at",
+        "reference",
+        "regime",
+        "report"
+      ],
+      "type": "object"
+    },
+    "incident.Incident": {
+      "properties": {
+        "closed_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "milestones": {
+          "additionalProperties": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "number": {
+          "type": "integer"
+        },
+        "opened_by": {
+          "type": "string"
+        },
+        "regimes": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "rules_version": {
+          "type": "string"
+        },
+        "severity": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "created_at",
+        "id",
+        "milestones",
+        "number",
+        "opened_by",
+        "regimes",
+        "rules_version",
+        "severity",
+        "status",
+        "title"
+      ],
+      "type": "object"
+    },
+    "incident.Offset": {
+      "properties": {
+        "business_days": {
+          "type": "integer"
+        },
+        "days": {
+          "type": "integer"
+        },
+        "hours": {
+          "type": "integer"
+        },
+        "months": {
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "incident.Regime": {
+      "properties": {
+        "applies_to": {
+          "type": "string"
+        },
+        "deadlines": {
+          "items": {
+            "$ref": "#/$defs/incident.Deadline"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "holidays": {
+          "type": "string"
+        },
+        "jurisdiction": {
+          "type": "string"
+        },
+        "key": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "reference": {
+          "type": "string"
+        },
+        "time_zone": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "applies_to",
+        "deadlines",
+        "jurisdiction",
+        "key",
+        "name",
+        "reference"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/incident.clocks.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "properties": {
+        "rules": {
+          "items": {
+            "$ref": "#/$defs/incident.Regime"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "rules_version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "rules",
+        "rules_version"
+      ],
+      "type": "object"
+    },
+    {
+      "properties": {
+        "clocks": {
+          "items": {
+            "$ref": "#/$defs/incident.Clock"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "incident": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/incident.Incident"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "notice": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "clocks",
+        "incident",
+        "notice"
+      ],
+      "type": "object"
+    }
+  ],
+  "description": "Show reporting deadlines (or the list of rules, with no incident)",
+  "title": "kestiro incident clocks --json",
+  "x-kestiro-output": "document"
+}

@@ -1,0 +1,23 @@
+rule: missing-role-check
+kind: access
+-- app/admin/users/actions.ts --
+'use server';
+
+import { revalidatePath } from 'next/cache';
+import { auth } from '@/lib/auth';
+import { prisma } from '@/lib/prisma';
+
+export async function setBanned(userId: string, banned: boolean) {
+  const session = await auth();
+  if (session?.user?.role !== 'ADMIN') throw new Error('Forbidden');
+  await prisma.user.update({ where: { id: userId }, data: { banned } });
+  revalidatePath('/admin/users');
+}
+
+export async function makeAdmin(userId: string) {
+  const session = await auth();
+-|  if (!session?.user) throw new Error('Unauthorized');
++|  if (session?.user?.role !== 'ADMIN') throw new Error('Forbidden');
+  await prisma.user.update({ where: { id: userId }, data: { role: 'ADMIN' } });
+  revalidatePath('/admin/users');
+}

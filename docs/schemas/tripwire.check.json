@@ -1,0 +1,102 @@
+{
+  "$defs": {
+    "canary.Canary": {
+      "properties": {
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "created_file": {
+          "type": "boolean"
+        },
+        "details": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "last_triggered_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "listener_url": {
+          "type": "string"
+        },
+        "location": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "removed_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "route": {
+          "type": "string"
+        },
+        "triggers": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "created_at",
+        "id",
+        "kind",
+        "name",
+        "triggers"
+      ],
+      "type": "object"
+    },
+    "canary.Match": {
+      "properties": {
+        "how": {
+          "type": "string"
+        },
+        "tripwire": {
+          "$ref": "#/$defs/canary.Canary"
+        }
+      },
+      "required": [
+        "how",
+        "tripwire"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/tripwire.check.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Look for planted decoy values in a file, paste or log",
+  "items": {
+    "$ref": "#/$defs/canary.Match"
+  },
+  "title": "kestiro tripwire check --json",
+  "type": [
+    "array",
+    "null"
+  ],
+  "x-kestiro-output": "document"
+}

@@ -1,0 +1,59 @@
+rule: missing-role-check
+kind: access
+-- server.js --
+import express from 'express'
+import session from 'express-session'
+import { tickets } from './tickets.js'
+import { staff } from './staff.js'
+
+const app = express()
+app.use(express.json())
+app.use(session({ secret: process.env.SESSION_SECRET, resave: false, saveUninitialized: false, cookie: { sameSite: 'strict', secure: true } }))
+app.use('/tickets', tickets)
+app.use('/staff', staff)
+app.listen(3000)
+-- guards.js --
+import { db } from './db.js'
+
+export function signedIn(req, res, next) {
+  if (!req.session.userId) return res.status(401).json({ error: 'Sign in first.' })
+  next()
+}
+
+export async function staffOnly(req, res, next) {
+  const user = await db('users').where({ id: req.session.userId }).first()
+  if (user?.role !== 'staff') return res.status(403).json({ error: 'Staff only.' })
+  next()
+}
+-- db.js --
+import knex from 'knex'
+
+export const db = knex({ client: 'pg', connection: process.env.DATABASE_URL })
+-- tickets.js --
+import { Router } from 'express'
+import { db } from './db.js'
+import { signedIn } from './guards.js'
+
+export const tickets = Router()
+tickets.use(signedIn)
+
+tickets.get('/', async (req, res) => {
+  res.json(await db('tickets').where({ user_id: req.session.userId }))
+})
+-- staff.js --
+import { Router } from 'express'
+import { db } from './db.js'
+import { signedIn, staffOnly } from './guards.js'
+
+export const staff = Router()
+-|staff.use(signedIn)
++|staff.use(signedIn, staffOnly)
+
+staff.get('/tickets', async (req, res) => {
+  res.json(await db('tickets').orderBy('id', 'desc').limit(200))
+})
+
+staff.post('/tickets/:id/refund', async (req, res) => {
+  const n = await db('tickets').where({ id: req.params.id, status: 'paid' }).update({ status: 'refunded' })
+  res.status(n ? 204 : 404).end()
+})

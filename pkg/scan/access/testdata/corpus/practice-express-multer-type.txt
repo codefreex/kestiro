@@ -1,0 +1,28 @@
+rule: unsafe-upload
+kind: logic
+-- server.js --
+const path = require('path');
+const express = require('express');
+const multer = require('multer');
++|const crypto = require('crypto');
+
+const app = express();
+app.use('/files', express.static(path.join(__dirname, 'files')));
+
+const storage = multer.diskStorage({
+  destination: (req, file, cb) => cb(null, path.join(__dirname, 'files')),
+-|  filename: (req, file, cb) => cb(null, `${Date.now()}-${file.originalname}`),
++|  filename: (req, file, cb) => cb(null, crypto.randomUUID() + path.extname(file.originalname).toLowerCase()),
+});
+-|const upload = multer({ storage, limits: { fileSize: 5e6 } });
++|const upload = multer({
++|  storage,
++|  limits: { fileSize: 5e6 },
++|  fileFilter: (req, file, cb) => cb(null, ['.png', '.jpg', '.gif'].includes(path.extname(file.originalname).toLowerCase())),
++|});
+
+app.post('/upload', upload.single('picture'), (req, res) => {
+  res.json({ url: `/files/${req.file.filename}` });
+});
+
+app.listen(4000);

@@ -1,0 +1,235 @@
+{
+  "$defs": {
+    "rewind.Check": {
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "sql": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "sql"
+      ],
+      "type": "object"
+    },
+    "rewind.CheckResult": {
+      "properties": {
+        "breaking_rows": {
+          "type": "integer"
+        },
+        "error": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "passed": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "breaking_rows",
+        "name",
+        "passed"
+      ],
+      "type": "object"
+    },
+    "rewind.Health": {
+      "properties": {
+        "changes": {
+          "type": "integer"
+        },
+        "checks": {
+          "items": {
+            "$ref": "#/$defs/rewind.Check"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "engine": {
+          "type": "string"
+        },
+        "hold_schema_changes": {
+          "type": "string"
+        },
+        "log": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/rewind.LogState"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "method": {
+          "type": "string"
+        },
+        "method_note": {
+          "type": "string"
+        },
+        "oldest": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "problems": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "retention": {
+          "description": "nanoseconds",
+          "type": "integer"
+        },
+        "schema_changes_held": {
+          "type": "boolean"
+        },
+        "source": {
+          "type": "string"
+        },
+        "tables": {
+          "items": {
+            "$ref": "#/$defs/rewind.TableHealth"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "changes",
+        "engine",
+        "hold_schema_changes",
+        "method",
+        "method_note",
+        "retention",
+        "schema_changes_held",
+        "source",
+        "tables"
+      ],
+      "type": "object"
+    },
+    "rewind.LogState": {
+      "properties": {
+        "behind_bytes": {
+          "type": "integer"
+        },
+        "lost": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "behind_bytes"
+      ],
+      "type": "object"
+    },
+    "rewind.TableHealth": {
+      "properties": {
+        "missing": {
+          "type": "boolean"
+        },
+        "recording": {
+          "type": "boolean"
+        },
+        "shape_changed": {
+          "type": "boolean"
+        },
+        "table": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "recording",
+        "table"
+      ],
+      "type": "object"
+    },
+    "rewind.VerifyReport": {
+      "properties": {
+        "changed_since": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "checks": {
+          "items": {
+            "$ref": "#/$defs/rewind.CheckResult"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "checksum_matches": {
+          "type": "boolean"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "recovery_id": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "checksum_matches",
+        "ok",
+        "recovery_id",
+        "status"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/recover.verify.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/rewind.VerifyReport"
+    },
+    {
+      "type": "null"
+    },
+    {
+      "items": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/rewind.Health"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    }
+  ],
+  "description": "Check that change recording works, or that a recovery still holds",
+  "title": "kestiro recover verify --json",
+  "x-kestiro-output": "document"
+}

@@ -1,0 +1,34 @@
+class Box < Base
+  field secret: = 1
+  field save: = <fn save();   try;      await(this.put());   else;      done();     | block;     |   return null>
+  fn of(x)
+    return new Box(x)
+  fn size()
+    return this.secret
+  fn save()
+    try
+       await(this.put())
+    else
+       done()
+      | block
+      |   return null
+ ({auth: {check: check, always}} = require("./auth"))
+ (total = (items.map(<fn ({price: price, qty: qty, 1});   return (price * qty)>) ?? []))
+ (text = "Hello #, you owe #"{user.name, total})
+ (re = ("/[/\\]]+/g".test(path) ? "a" : "b"))
+fn list(a, rest)
+  loop x of rest
+     yield(x)
+  loop [(i = 0), (i < 3), (i += 1)]
+    if i
+      break
+    else
+      break
+  loop (a > 0)
+     (a -= 1)
+  switch a
+    | block (1 || 2)
+    |   return a
+    | block
+    |   throw new Error("no")
+ (el = <markup Row.key: id, props, Row.onClick: <fn ();   return go(id)>, (name && <markup name, get>)>)

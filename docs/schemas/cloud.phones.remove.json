@@ -1,0 +1,57 @@
+{
+  "$defs": {
+    "gateway.CloudPhone": {
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "first_seen": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "last_seen": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "person": {
+          "type": "string"
+        },
+        "trusted_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "trusted_by": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "first_seen",
+        "id",
+        "last_seen",
+        "name",
+        "person"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/cloud.phones.remove.json",
+  "$ref": "#/$defs/gateway.CloudPhone",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Stop trusting a phone",
+  "title": "kestiro cloud phones remove --json",
+  "x-kestiro-output": "document"
+}

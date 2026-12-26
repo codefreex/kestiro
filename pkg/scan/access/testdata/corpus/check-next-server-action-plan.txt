@@ -1,0 +1,38 @@
+rule: price-from-request
+kind: logic
+-- app/billing/actions.ts --
+'use server'
+
+import Stripe from 'stripe'
+import { redirect } from 'next/navigation'
+import { auth } from '@/lib/auth'
+import { PLANS } from '@/lib/plans'
+
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!)
+
+export async function startCheckout(formData: FormData) {
+  const session = await auth()
+  if (!session?.user) redirect('/login')
+-|  const amount = Number(formData.get('amount'))
+-|  const name = String(formData.get('plan'))
++|  const plan = PLANS[String(formData.get('plan')) as keyof typeof PLANS]
++|  if (!plan) throw new Error('Unknown plan')
++|  const { amount, name } = plan
+  const checkout = await stripe.checkout.sessions.create({
+    mode: 'payment',
+    customer_email: session.user.email!,
+    line_items: [{ quantity: 1, price_data: { currency: 'usd', unit_amount: amount, product_data: { name } } }],
+    success_url: process.env.APP_URL + '/billing?ok=1',
+  })
+  redirect(checkout.url!)
+}
+-- lib/plans.ts --
+export const PLANS = {
+  basic: { name: 'Basic', amount: 900 },
+  team: { name: 'Team', amount: 4900 },
+}
+-- lib/auth.ts --
+import NextAuth from 'next-auth'
+import GitHub from 'next-auth/providers/github'
+
+export const { auth, handlers } = NextAuth({ providers: [GitHub] })

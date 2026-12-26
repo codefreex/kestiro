@@ -1,0 +1,70 @@
+{
+  "$defs": {
+    "cli.fndVerifyOut": {
+      "properties": {
+        "commit": {
+          "type": "string"
+        },
+        "counts": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "files": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "key_id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "reasons": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "result": {
+          "type": "string"
+        },
+        "signed_at": {
+          "type": "string"
+        },
+        "tool": {
+          "type": "string"
+        },
+        "tool_version": {
+          "type": "string"
+        },
+        "valid": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "result",
+        "valid"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/evidence.verify.json",
+  "$ref": "#/$defs/cli.fndVerifyOut",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Check signed proof offline (exit 0 valid, 1 invalid, 2 cannot decide)",
+  "title": "kestiro evidence verify --json",
+  "x-kestiro-output": "document"
+}

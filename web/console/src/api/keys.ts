@@ -1,0 +1,103 @@
+// Query keys, one factory per resource. Invalidate by prefix: qk.findings.all() covers every
+// findings query. Feature code must use these, never hand-written arrays.
+export const qk = {
+  status: () => ["status"] as const,
+  projects: {
+    all: () => ["projects"] as const,
+    list: (p?: object) => ["projects", "list", p ?? {}] as const,
+    detail: (id: string) => ["projects", "detail", id] as const,
+  },
+  scans: {
+    all: () => ["scans"] as const,
+    list: (p?: object) => ["scans", "list", p ?? {}] as const,
+    detail: (id: string) => ["scans", "detail", id] as const,
+    plan: (projectId: string, p?: object) => ["scans", "plan", projectId, p ?? {}] as const,
+  },
+  findings: {
+    all: () => ["findings"] as const,
+    list: (p?: object) => ["findings", "list", p ?? {}] as const,
+    detail: (id: string) => ["findings", "detail", id] as const,
+    views: () => ["findings", "views"] as const,
+  },
+  fixes: {
+    all: () => ["fixes"] as const,
+    list: (p?: object) => ["fixes", "list", p ?? {}] as const,
+    detail: (id: string) => ["fixes", "detail", id] as const,
+    diff: (id: string, no: number) => ["fixes", "diff", id, no] as const,
+    tests: (id: string, no: number) => ["fixes", "tests", id, no] as const,
+    proposal: (id: string) => ["fixes", "proposal", id] as const,
+    rules: (projectId: string) => ["fixes", "rules", projectId] as const,
+    deployChecks: (p?: object) => ["fixes", "deploy-checks", p ?? {}] as const,
+  },
+  guard: {
+    all: () => ["guard"] as const,
+    agents: (p?: object) => ["guard", "agents", p ?? {}] as const,
+    agent: (id: string) => ["guard", "agent", id] as const,
+    policies: () => ["guard", "policies"] as const,
+    policy: (id: string) => ["guard", "policy", id] as const,
+    sessions: (p?: object) => ["guard", "sessions", p ?? {}] as const,
+    session: (id: string) => ["guard", "session", id] as const,
+    calls: (id: string, p?: object) => ["guard", "calls", id, p ?? {}] as const,
+    steps: (id: string) => ["guard", "steps", id] as const,
+    kill: () => ["guard", "kill"] as const,
+    killHistory: (p?: object) => ["guard", "kill-history", p ?? {}] as const,
+  },
+  approvals: {
+    all: () => ["approvals"] as const,
+    list: (p?: object) => ["approvals", "list", p ?? {}] as const,
+    detail: (id: string) => ["approvals", "detail", id] as const,
+  },
+  recovery: {
+    all: () => ["recovery"] as const,
+    sources: () => ["recovery", "sources"] as const,
+    sessions: (p?: object) => ["recovery", "sessions", p ?? {}] as const,
+    list: (p?: object) => ["recovery", "list", p ?? {}] as const,
+    detail: (id: string) => ["recovery", "detail", id] as const,
+    preview: (id: string, p?: object) => ["recovery", "preview", id, p ?? {}] as const,
+  },
+  events: {
+    all: () => ["events"] as const,
+    list: (p?: object) => ["events", "list", p ?? {}] as const,
+  },
+  runtime: {
+    all: () => ["runtime"] as const,
+    blockRules: (p?: object) => ["runtime", "block-rules", p ?? {}] as const,
+  },
+  assets: {
+    all: () => ["assets"] as const,
+    list: (p?: object) => ["assets", "list", p ?? {}] as const,
+    detail: (id: string) => ["assets", "detail", id] as const,
+  },
+  reports: {
+    all: () => ["reports"] as const,
+    list: (p?: object) => ["reports", "list", p ?? {}] as const,
+    detail: (id: string) => ["reports", "detail", id] as const,
+  },
+  settings: {
+    all: () => ["settings"] as const,
+    models: () => ["settings", "models"] as const,
+    budget: () => ["settings", "budget"] as const,
+    guard: () => ["settings", "guard"] as const,
+    automation: () => ["settings", "automation"] as const,
+    notifications: () => ["settings", "notifications"] as const,
+    preferences: () => ["settings", "preferences"] as const,
+  },
+  coverage: {
+    all: () => ["coverage"] as const,
+    map: () => ["coverage", "map"] as const,
+    controls: (p?: object) => ["coverage", "controls", p ?? {}] as const,
+    playbooks: () => ["coverage", "playbooks"] as const,
+    intelAlerts: (p?: object) => ["coverage", "intel-alerts", p ?? {}] as const,
+  },
+  incidents: {
+    all: () => ["incidents"] as const,
+    list: (p?: object) => ["incidents", "list", p ?? {}] as const,
+    detail: (id: string) => ["incidents", "detail", id] as const,
+    timeline: (id: string) => ["incidents", "timeline", id] as const,
+    deadlines: (id: string) => ["incidents", "deadlines", id] as const,
+    draft: (id: string, deadlineId: string) => ["incidents", "draft", id, deadlineId] as const,
+  },
+  jobs: {
+    detail: (id: string) => ["jobs", id] as const,
+  },
+};

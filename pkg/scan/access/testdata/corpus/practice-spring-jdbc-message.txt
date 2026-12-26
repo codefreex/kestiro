@@ -1,0 +1,40 @@
+rule: other-users-record
+kind: logic
+-- src/main/java/mail/MessageController.java --
+package mail;
+
+import java.util.List;
+import java.util.Map;
+import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/api/messages")
+public class MessageController {
+
+    private final JdbcTemplate jdbc;
+
+    public MessageController(JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    @GetMapping
+    public List<Map<String, Object>> inbox(@AuthenticationPrincipal UserDetails user) {
+        return jdbc.queryForList("SELECT id, subject FROM messages WHERE recipient = ?", user.getUsername());
+    }
+
+    @GetMapping("/{id}")
+    public Map<String, Object> read(@PathVariable long id, @AuthenticationPrincipal UserDetails user) {
+-|        return jdbc.queryForMap("SELECT * FROM messages WHERE id = ?", id);
++|        return jdbc.queryForMap("SELECT * FROM messages WHERE id = ? AND recipient = ?", id, user.getUsername());
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> delete(@PathVariable long id, @AuthenticationPrincipal UserDetails user) {
+        jdbc.update("DELETE FROM messages WHERE id = ? AND recipient = ?", id, user.getUsername());
+        return ResponseEntity.noContent().build();
+    }
+}

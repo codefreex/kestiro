@@ -1,0 +1,62 @@
+rule: missing-role-check
+kind: access
+-- src/app.js --
+const express = require('express')
+const auth = require('./middleware/auth')
+const app = express()
+
+app.use(express.json())
+app.use('/workspaces', auth, require('./routes/workspaces'))
+app.listen(process.env.PORT)
+-- src/middleware/auth.js --
+const jwt = require('jsonwebtoken')
+
+module.exports = (req, res, next) => {
+  try {
+    req.user = jwt.verify((req.get('authorization') || '').replace('Bearer ', ''), process.env.JWT_SECRET, { algorithms: ['HS256'] })
+    next()
+  } catch {
+    res.sendStatus(401)
+  }
+}
+-- src/models/Workspace.js --
+const { Schema, model, Types } = require('mongoose')
+
+module.exports = model('Workspace', new Schema({
+  name: String,
+  owner: { type: Types.ObjectId, ref: 'User' },
+  members: [{ type: Types.ObjectId, ref: 'User' }],
+  inviteToken: String,
+}))
+-- src/models/Page.js --
+const { Schema, model, Types } = require('mongoose')
+
+module.exports = model('Page', new Schema({
+  workspace: { type: Types.ObjectId, ref: 'Workspace' },
+  title: String,
+  body: String,
+}))
+-- src/routes/workspaces.js --
+const router = require('express').Router()
+const Workspace = require('../models/Workspace')
+const Page = require('../models/Page')
+
+router.post('/', async (req, res) => {
+  const { name } = req.body
+  res.status(201).json(await Workspace.create({ name, owner: req.user.id, members: [req.user.id] }))
+})
+
+router.post('/:id/join', async (req, res) => {
+-|  const ws = await Workspace.findByIdAndUpdate(req.params.id, { $addToSet: { members: req.user.id } }, { new: true })
++|  const ws = await Workspace.findOneAndUpdate({ _id: req.params.id, inviteToken: String(req.body.token) }, { $addToSet: { members: req.user.id } }, { new: true })
+  if (!ws) return res.sendStatus(404)
+  res.json({ id: ws.id, name: ws.name })
+})
+
+router.get('/:id/pages', async (req, res) => {
+  const ws = await Workspace.findOne({ _id: req.params.id, members: req.user.id })
+  if (!ws) return res.sendStatus(404)
+  res.json(await Page.find({ workspace: ws._id }))
+})
+
+module.exports = router

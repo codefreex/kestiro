@@ -1,0 +1,46 @@
+rule: price-from-request
+kind: logic
+-- server.js --
+import express from 'express'
+import Stripe from 'stripe'
+import { requireAuth } from './auth.js'
+import { products } from './catalog.js'
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY)
+const app = express()
+app.use(express.json())
+
+app.post('/create-checkout-session', requireAuth, async (req, res) => {
+  const { items } = req.body
+  const session = await stripe.checkout.sessions.create({
+    mode: 'payment',
+    line_items: items.map((item) => ({
+      price_data: {
+        currency: 'eur',
+-|        product_data: { name: item.name },
+-|        unit_amount: Math.round(item.price * 100),
++|        product_data: { name: products.get(item.id).name },
++|        unit_amount: products.get(item.id).cents,
+      },
+      quantity: Math.max(1, Math.floor(item.quantity)),
+    })),
+    success_url: `${process.env.SITE}/thanks`,
+    cancel_url: `${process.env.SITE}/cart`,
+  })
+  res.json({ url: session.url })
+})
+app.listen(4242)
+-- catalog.js --
+export const products = new Map([
+  ['mug', { name: 'Mug', cents: 1200 }],
+  ['shirt', { name: 'Shirt', cents: 2500 }],
+])
+-- auth.js --
+import jwt from 'jsonwebtoken'
+export function requireAuth (req, res, next) {
+  try {
+    req.user = jwt.verify(req.headers.authorization?.split(' ')[1], process.env.JWT_SECRET)
+    next()
+  } catch {
+    res.status(401).json({ error: 'unauthorized' })
+  }
+}

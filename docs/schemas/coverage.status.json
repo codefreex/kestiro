@@ -1,0 +1,73 @@
+{
+  "$defs": {
+    "dome.CriticalCover": {
+      "properties": {
+        "covered": {
+          "type": "boolean"
+        },
+        "gaps": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "covered",
+        "name"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/coverage.status.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Summary: coverage, playbooks and active response actions",
+  "properties": {
+    "active_actions": {
+      "type": "integer"
+    },
+    "coverage": {
+      "additionalProperties": {
+        "type": "integer"
+      },
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "critical_systems": {
+      "items": {
+        "$ref": "#/$defs/dome.CriticalCover"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "playbook_error": {
+      "type": "string"
+    },
+    "playbooks": {
+      "type": "integer"
+    },
+    "unconfirmed_actions": {
+      "type": "integer"
+    }
+  },
+  "required": [
+    "active_actions",
+    "coverage",
+    "critical_systems",
+    "playbooks",
+    "unconfirmed_actions"
+  ],
+  "title": "kestiro coverage status --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

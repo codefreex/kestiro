@@ -1,0 +1,347 @@
+{
+  "$defs": {
+    "desk.Authorization": {
+      "properties": {
+        "approval_id": {
+          "type": "string"
+        },
+        "at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "by": {
+          "type": "string"
+        },
+        "device": {
+          "type": "string"
+        },
+        "expires_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "quote": {
+          "type": "string"
+        },
+        "safe_harbour": {
+          "type": "string"
+        },
+        "scope_digest": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "approval_id",
+        "at",
+        "by",
+        "device",
+        "expires_at",
+        "quote",
+        "safe_harbour",
+        "scope_digest"
+      ],
+      "type": "object"
+    },
+    "desk.Change": {
+      "properties": {
+        "added": {
+          "items": {
+            "$ref": "#/$defs/desk.ScopeItem"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "removed": {
+          "items": {
+            "$ref": "#/$defs/desk.ScopeItem"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "rules": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "at"
+      ],
+      "type": "object"
+    },
+    "desk.Contact": {
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        },
+        "value": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "value"
+      ],
+      "type": "object"
+    },
+    "desk.Program": {
+      "properties": {
+        "authorization": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/desk.Authorization"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "change": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/desk.Change"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "contacts": {
+          "items": {
+            "$ref": "#/$defs/desk.Contact"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "created_by": {
+          "type": "string"
+        },
+        "expires_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "handle": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "platform": {
+          "type": "string"
+        },
+        "rules": {
+          "$ref": "#/$defs/desk.Rules"
+        },
+        "scope": {
+          "items": {
+            "$ref": "#/$defs/desk.ScopeItem"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "source": {
+          "type": "string"
+        },
+        "source_ref": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string"
+        },
+        "state_note": {
+          "type": "string"
+        },
+        "submit_url": {
+          "type": "string"
+        },
+        "sync_error": {
+          "type": "string"
+        },
+        "synced_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "updated_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "created_at",
+        "created_by",
+        "handle",
+        "id",
+        "name",
+        "platform",
+        "rules",
+        "scope",
+        "source",
+        "state",
+        "updated_at"
+      ],
+      "type": "object"
+    },
+    "desk.Rule": {
+      "properties": {
+        "answer": {
+          "type": "string"
+        },
+        "by": {
+          "type": "string"
+        },
+        "quote": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "answer"
+      ],
+      "type": "object"
+    },
+    "desk.Rules": {
+      "properties": {
+        "ai_reports": {
+          "$ref": "#/$defs/desk.Rule"
+        },
+        "automation": {
+          "$ref": "#/$defs/desk.Rule"
+        },
+        "headers": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "not_accepted": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "policy": {
+          "type": "string"
+        },
+        "policy_url": {
+          "type": "string"
+        },
+        "publish": {
+          "$ref": "#/$defs/desk.Rule"
+        },
+        "rate_per_second": {
+          "type": "number"
+        },
+        "safe_harbour": {
+          "type": "string"
+        },
+        "safe_harbour_by": {
+          "type": "string"
+        },
+        "safe_harbour_quote": {
+          "type": "string"
+        },
+        "user_agent": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "ai_reports",
+        "automation",
+        "publish",
+        "safe_harbour"
+      ],
+      "type": "object"
+    },
+    "desk.ScopeItem": {
+      "properties": {
+        "bounty": {
+          "type": "boolean"
+        },
+        "in_scope": {
+          "type": "boolean"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "max_severity": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "ref": {
+          "type": "string"
+        },
+        "value": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "in_scope",
+        "kind",
+        "value"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/disclose.programs.rules.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/desk.Program"
+    },
+    {
+      "type": "null"
+    }
+  ],
+  "description": "Write down what a programme allows",
+  "title": "kestiro disclose programs rules --json",
+  "x-kestiro-output": "document"
+}

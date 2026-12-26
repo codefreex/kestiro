@@ -1,0 +1,42 @@
+{
+  "$defs": {
+    "cli.admissionPolicyOK": {
+      "properties": {
+        "file": {
+          "type": "string"
+        },
+        "mode": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "file",
+        "mode",
+        "ok"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/admission.policy.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    {
+      "$ref": "#/$defs/cli.admissionPolicyOK"
+    }
+  ],
+  "description": "Print the policy to start with, or check your own policy file",
+  "title": "kestiro admission policy --json",
+  "x-kestiro-output": "document"
+}

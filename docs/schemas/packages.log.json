@@ -1,0 +1,57 @@
+{
+  "$defs": {
+    "pkgfw.LogEntry": {
+      "properties": {
+        "advisory": {
+          "type": "string"
+        },
+        "at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "client_ip": {
+          "type": "string"
+        },
+        "ecosystem": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "reasons": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        },
+        "verdict": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "at",
+        "ecosystem",
+        "name",
+        "reasons",
+        "source",
+        "verdict"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/packages.log.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Show packages the firewall refused or warned about",
+  "items": {
+    "$ref": "#/$defs/pkgfw.LogEntry"
+  },
+  "title": "kestiro packages log --json",
+  "type": [
+    "array",
+    "null"
+  ],
+  "x-kestiro-output": "document"
+}

@@ -1,0 +1,74 @@
+rule: negative-amount
+kind: logic
+-- main.go --
+package main
+
+import (
+	"net/http"
+
+	"github.com/labstack/echo-jwt/v4"
+	"github.com/labstack/echo/v4"
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
+)
+
+type Account struct {
+	ID      uint
+	UserID  uint
+	Balance int64
+}
+
+type transferForm struct {
+	To     uint  `json:"to"`
+	Amount int64 `json:"amount"`
+}
+
+var db *gorm.DB
+
+func transfer(c echo.Context) error {
+	form := new(transferForm)
+	if err := c.Bind(form); err != nil {
+		return echo.ErrBadRequest
+	}
++|	if form.Amount <= 0 {
++|		return echo.NewHTTPError(http.StatusBadRequest, "amount must be positive")
++|	}
+	uid := currentUser(c)
+	err := db.Transaction(func(tx *gorm.DB) error {
+		var from Account
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("user_id = ?", uid).First(&from).Error; err != nil {
+			return err
+		}
+		if from.Balance < form.Amount {
+			return echo.NewHTTPError(http.StatusConflict, "not enough money")
+		}
+		if err := tx.Model(&from).Update("balance", from.Balance-form.Amount).Error; err != nil {
+			return err
+		}
+		return tx.Model(&Account{}).Where("user_id = ?", form.To).Update("balance", gorm.Expr("balance + ?", form.Amount)).Error
+	})
+	if err != nil {
+		return err
+	}
+	return c.NoContent(http.StatusNoContent)
+}
+
+func main() {
+	e := echo.New()
+	g := e.Group("/api", echojwt.JWT([]byte("from-config")))
+	g.POST("/transfers", transfer)
+	e.Logger.Fatal(e.Start(":1323"))
+}
+-- auth.go --
+package main
+
+import (
+	"github.com/golang-jwt/jwt/v5"
+	"github.com/labstack/echo/v4"
+)
+
+func currentUser(c echo.Context) uint {
+	token := c.Get("user").(*jwt.Token)
+	claims := token.Claims.(jwt.MapClaims)
+	return uint(claims["uid"].(float64))
+}

@@ -1,0 +1,47 @@
+want: GET /a signed in
+want: GET /b open
+-- app.py --
+from functools import wraps
+
+from flask import Flask, abort, g, request
+
+app = Flask(__name__)
+
+
+def token_required(view):
+    @wraps(view)
+    def inner(*args, **kwargs):
+        token = request.headers.get("Authorization")
+        if not token:
+            abort(401)
+        g.user = tokens.lookup(token)
+        if not g.user:
+            abort(401)
+        return view(*args, **kwargs)
+
+    return inner
+
+
+def token_seen(view):
+    @wraps(view)
+    def inner(*args, **kwargs):
+        token = request.headers.get("Authorization")
+        if token:
+            g.user = tokens.lookup(token)
+            if not g.user:
+                abort(401)
+        return view(*args, **kwargs)
+
+    return inner
+
+
+@app.route("/a")
+@token_required
+def a():
+    return "x"
+
+
+@app.route("/b")
+@token_seen
+def b():
+    return "x"

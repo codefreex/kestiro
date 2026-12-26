@@ -1,0 +1,1659 @@
+openapi: 3.1.0
+info:
+  title: Kestiro local API, Disclosure (fragment)
+  version: "0.1.0"
+  summary: Endpoints the Disclosure pages (w3-desk) add to the local API.
+  description: |
+    A fragment of `docs/api/local-api.openapi.yaml`, following all of its conventions (see the
+    description of `missions.openapi.yaml` in this folder for the list). Handlers are registered in
+    `mountDesk` (`cli/internal/api/h_desk.go`); `cli/internal/api/fragments_test.go` checks both.
+
+    Disclosure has a database and a folder of its own. It cannot read the findings of the person's
+    own projects, and a repository that is one of them is refused (GAP-049).
+
+    Four routes let something out: `submit`, `cve`, `offer-fix` and `publish`. Each takes one report,
+    needs a request from the console page of a console that a person started, and needs that person's
+    device to confirm exactly this item: the first call is answered with 403 `device_confirmation`
+    and the request to confirm, the second carries its id. A report that was read also waits on the
+    Approvals page, where the same confirmation sends it. Requests nobody answers are denied. There
+    is no route for several items, no scheduled job and no key that opens one of these routes
+    (DSK-005, GAP-047). Every other attempt is written to the log and to the person's alerts. So is a
+    request for another address than the one this console serves, and a change from another site or
+    without the sign-in, at most once a minute each (DSK-001).
+  license:
+    name: Apache-2.0
+    identifier: Apache-2.0
+x-kestiro-fragment:
+  work_package: w3-desk
+  mount: mountDesk
+  path_prefixes: [/disclosure]
+servers:
+  - url: http://127.0.0.1:7420/api/v1
+security:
+  - session: []
+    sessionSecret: []
+tags:
+  - name: disclosure
+
+paths:
+  /disclosure:
+    get:
+      tags: [disclosure]
+      operationId: getDisclosure
+      x-kestiro-status: implemented
+      summary: "The state of Disclosure: on or off, reports by state, limits, pauses, acceptance and the next deadlines."
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DisclosureOverview" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /disclosure/on:
+    post:
+      tags: [disclosure]
+      operationId: turnDisclosureOn
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: "Turns Disclosure on. It is off after installation."
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DisclosureOverview" }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /disclosure/off:
+    post:
+      tags: [disclosure]
+      operationId: turnDisclosureOff
+      x-kestiro-status: implemented
+      summary: "Turns Disclosure off and ends what runs."
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DisclosureOverview" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /disclosure/log:
+    get:
+      tags: [disclosure]
+      operationId: getDisclosureLog
+      x-kestiro-status: implemented
+      summary: "The latest entries of the log, and whether any entry was changed or removed."
+      parameters:
+        - { name: subject, in: query, description: "Only entries about this report, programme or copy.", schema: { type: string } }
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DisclosureLog" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /disclosure/pages:
+    get:
+      tags: [disclosure]
+      operationId: getDisclosurePages
+      x-kestiro-status: implemented
+      summary: "The public pages that a person released, with the CVE list."
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DisclosureLedger" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /disclosure/mail:
+    put:
+      tags: [disclosure]
+      operationId: setDisclosureMail
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: "Chooses the mail channel for reports to vendors; empty means a message file."
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DisclosureMailRequest" }
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DisclosureOverview" }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /disclosure/pauses:
+    post:
+      tags: [disclosure]
+      operationId: pauseDisclosure
+      x-kestiro-status: implemented
+      summary: "Pauses drafting and sending, for one platform or for all."
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DisclosurePauseRequest" }
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DisclosurePause" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /disclosure/pauses/{pause_id}/lift:
+    post:
+      tags: [disclosure]
+      operationId: liftDisclosurePause
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: "Ends a pause. A pause by the acceptance brake holds for a day and needs the person's device."
+      parameters:
+        - { name: pause_id, in: path, required: true, schema: { type: string } }
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DisclosureReasonRequest" }
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DisclosurePause" }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /disclosure/platforms/{platform}/limit:
+    put:
+      tags: [disclosure]
+      operationId: setDisclosureLimit
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: "Changes a daily limit, up to what good reports have earned."
+      parameters:
+        - { name: platform, in: path, required: true, schema: { type: string } }
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DisclosureLimitRequest" }
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DisclosureCap" }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /disclosure/platforms/{platform}/key:
+    put:
+      tags: [disclosure]
+      operationId: setDisclosureKey
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: "Stores the person's own key of a platform in the system keychain. It is never sent back."
+      parameters:
+        - { name: platform, in: path, required: true, schema: { type: string } }
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DisclosureKeyRequest" }
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DisclosureOverview" }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /disclosure/programmes:
+    get:
+      tags: [disclosure]
+      operationId: listDisclosureProgrammes
+      x-kestiro-status: implemented
+      summary: "Programmes with their rules, scope and permission."
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/Cursor"
+        - $ref: "../local-api.openapi.yaml#/components/parameters/Limit"
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DisclosureProgrammePage" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+    post:
+      tags: [disclosure]
+      operationId: addDisclosureProgramme
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: "Adds a programme from its platform, a saved file, a security.txt or by hand."
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AddProgrammeRequest" }
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DisclosureProgram" }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /disclosure/programmes/{programme_id}:
+    get:
+      tags: [disclosure]
+      operationId: getDisclosureProgramme
+      x-kestiro-status: implemented
+      summary: "One programme."
+      parameters:
+        - { name: programme_id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DisclosureProgram" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+    delete:
+      tags: [disclosure]
+      operationId: removeDisclosureProgramme
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: "Removes a programme that no report uses."
+      parameters:
+        - { name: programme_id, in: path, required: true, schema: { type: string } }
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      responses:
+        "204": { description: Done. }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /disclosure/programmes/{programme_id}/rules:
+    put:
+      tags: [disclosure]
+      operationId: setDisclosureRules
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: "Writes down what a person read in the policy. A yes needs the sentence that says so."
+      parameters:
+        - { name: programme_id, in: path, required: true, schema: { type: string } }
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DisclosureRulesEdit" }
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DisclosureProgram" }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /disclosure/programmes/{programme_id}/allow:
+    post:
+      tags: [disclosure]
+      operationId: allowDisclosureTesting
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: "Records that the written permission covers testing with Kestiro (GAP-048). Needs the person's device."
+      parameters:
+        - { name: programme_id, in: path, required: true, schema: { type: string } }
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AllowTestingRequest" }
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DisclosureProgram" }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /disclosure/programmes/{programme_id}/revoke:
+    post:
+      tags: [disclosure]
+      operationId: revokeDisclosureTesting
+      x-kestiro-status: implemented
+      summary: "Takes the permission back. A running test ends within a second."
+      parameters:
+        - { name: programme_id, in: path, required: true, schema: { type: string } }
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DisclosureProgram" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /disclosure/programmes/{programme_id}/accept-change:
+    post:
+      tags: [disclosure]
+      operationId: acceptDisclosureChange
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: "Accepts a changed scope or changed rules after looking at them."
+      parameters:
+        - { name: programme_id, in: path, required: true, schema: { type: string } }
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DisclosureProgram" }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /disclosure/programmes/{programme_id}/sync:
+    post:
+      tags: [disclosure]
+      operationId: syncDisclosureProgramme
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: "Reads the programme again, or notes that a person compared one that Kestiro cannot read itself."
+      parameters:
+        - { name: programme_id, in: path, required: true, schema: { type: string } }
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SyncProgrammeRequest" }
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DisclosureProgram" }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /disclosure/programmes/{programme_id}/check:
+    post:
+      tags: [disclosure]
+      operationId: checkDisclosureTarget
+      x-kestiro-status: implemented
+      summary: "Says whether an address may be tested, and why. Sends nothing to it."
+      parameters:
+        - { name: programme_id, in: path, required: true, schema: { type: string } }
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CheckTargetRequest" }
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DisclosureScopeAnswer" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /disclosure/research:
+    get:
+      tags: [disclosure]
+      operationId: listDisclosureResearch
+      x-kestiro-status: implemented
+      summary: "Research on local copies and live tests, newest first."
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/Cursor"
+        - $ref: "../local-api.openapi.yaml#/components/parameters/Limit"
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DisclosureResearchPage" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+    post:
+      tags: [disclosure]
+      operationId: startDisclosureResearch
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: "Copies an open-source project to this computer and looks for flaws there."
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StartResearchRequest" }
+      responses:
+        "202":
+          description: Started; the list shows how it goes.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DisclosureCopy" }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /disclosure/tests:
+    post:
+      tags: [disclosure]
+      operationId: startDisclosureTest
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: "Runs harmless checks on one address that a programme allows."
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StartTestRequest" }
+      responses:
+        "202":
+          description: Started; the list shows how it goes.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DisclosureCopy" }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /disclosure/research/{copy_id}/stop:
+    post:
+      tags: [disclosure]
+      operationId: stopDisclosureResearch
+      x-kestiro-status: implemented
+      summary: "Ends research that runs in this console."
+      parameters:
+        - { name: copy_id, in: path, required: true, schema: { type: string } }
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      responses:
+        "202":
+          description: Started; the list shows how it goes.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DisclosureCopy" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /disclosure/research/{copy_id}:
+    delete:
+      tags: [disclosure]
+      operationId: removeDisclosureCopy
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: "Deletes a local copy. Its reports and proofs stay."
+      parameters:
+        - { name: copy_id, in: path, required: true, schema: { type: string } }
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      responses:
+        "204": { description: Done. }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /disclosure/reports:
+    get:
+      tags: [disclosure]
+      operationId: listDisclosureReports
+      x-kestiro-status: implemented
+      summary: "Reports, newest first."
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/Cursor"
+        - $ref: "../local-api.openapi.yaml#/components/parameters/Limit"
+        - { name: state, in: query, schema: { type: string, enum: ["review", "ready", "handed", "sent", "closed", "dropped"] } }
+        - { name: platform, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DisclosureReportPage" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /disclosure/reports/{report_id}:
+    get:
+      tags: [disclosure]
+      operationId: getDisclosureReport
+      x-kestiro-status: implemented
+      summary: "One report with everything a decision needs: the exact text, the checks, the scope and what may be done."
+      parameters:
+        - { name: report_id, in: path, required: true, schema: { type: string } }
+        - { name: open, in: query, description: "true when a person opens it to review it.", schema: { type: boolean } }
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DisclosureView" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+    patch:
+      tags: [disclosure]
+      operationId: editDisclosureReport
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: "Changes a draft. It has to be read again, and a waiting request to send it is withdrawn."
+      parameters:
+        - { name: report_id, in: path, required: true, schema: { type: string } }
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DisclosureReportEdit" }
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DisclosureView" }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /disclosure/reports/{report_id}/proof:
+    get:
+      tags: [disclosure]
+      operationId: getDisclosureProof
+      x-kestiro-status: implemented
+      summary: "The signed proof of a report, step by step, checked again."
+      parameters:
+        - { name: report_id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DisclosureProof" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /disclosure/reports/{report_id}/preview:
+    get:
+      tags: [disclosure]
+      operationId: previewDisclosurePage
+      x-kestiro-status: implemented
+      summary: "The public page as it would be now. Nothing is published."
+      parameters:
+        - { name: report_id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DisclosurePreview" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /disclosure/reports/{report_id}/read:
+    post:
+      tags: [disclosure]
+      operationId: readDisclosureReport
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: "A person says that they read exactly this text. It then waits for one click, here or on the Approvals page."
+      parameters:
+        - { name: report_id, in: path, required: true, schema: { type: string } }
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReportReadRequest" }
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DisclosureView" }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /disclosure/reports/{report_id}/submit:
+    post:
+      tags: [disclosure]
+      operationId: submitDisclosureReport
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: "Sends one report after the person confirmed exactly this text on their device. There is no route for several."
+      parameters:
+        - { name: report_id, in: path, required: true, schema: { type: string } }
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReleaseRequest" }
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DisclosureView" }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /disclosure/reports/{report_id}/drop:
+    post:
+      tags: [disclosure]
+      operationId: dropDisclosureReport
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: "Puts a report away."
+      parameters:
+        - { name: report_id, in: path, required: true, schema: { type: string } }
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DisclosureReasonRequest" }
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DisclosureView" }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /disclosure/reports/{report_id}/restore:
+    post:
+      tags: [disclosure]
+      operationId: restoreDisclosureReport
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: "Takes a report back that was put away."
+      parameters:
+        - { name: report_id, in: path, required: true, schema: { type: string } }
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DisclosureView" }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /disclosure/reports/{report_id}/not-duplicate:
+    post:
+      tags: [disclosure]
+      operationId: overrideDisclosureDuplicate
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: "Says in a sentence why a report that looks known is new."
+      parameters:
+        - { name: report_id, in: path, required: true, schema: { type: string } }
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DisclosureReasonRequest" }
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DisclosureView" }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /disclosure/reports/{report_id}/duplicate-check:
+    post:
+      tags: [disclosure]
+      operationId: recheckDisclosureDuplicate
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: "Looks for duplicates again."
+      parameters:
+        - { name: report_id, in: path, required: true, schema: { type: string } }
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DisclosureView" }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /disclosure/reports/{report_id}/submitted:
+    post:
+      tags: [disclosure]
+      operationId: noteDisclosureSubmitted
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: "Notes that the person submitted a prepared report. The clock starts."
+      parameters:
+        - { name: report_id, in: path, required: true, schema: { type: string } }
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReportSubmittedRequest" }
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DisclosureView" }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /disclosure/reports/{report_id}/not-submitted:
+    post:
+      tags: [disclosure]
+      operationId: noteDisclosureNotSubmitted
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: "Puts a prepared report back that the person did not submit."
+      parameters:
+        - { name: report_id, in: path, required: true, schema: { type: string } }
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DisclosureView" }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /disclosure/reports/{report_id}/outcome:
+    post:
+      tags: [disclosure]
+      operationId: setDisclosureOutcome
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: "Writes down the answer of a platform or a vendor."
+      parameters:
+        - { name: report_id, in: path, required: true, schema: { type: string } }
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DisclosureOutcomeEdit" }
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DisclosureView" }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /disclosure/reports/{report_id}/answer:
+    post:
+      tags: [disclosure]
+      operationId: readDisclosureAnswer
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: "Reads the answer from the platform now."
+      parameters:
+        - { name: report_id, in: path, required: true, schema: { type: string } }
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DisclosureView" }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /disclosure/reports/{report_id}/fixed:
+    post:
+      tags: [disclosure]
+      operationId: setDisclosureFix
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: "Writes down that a fix is out."
+      parameters:
+        - { name: report_id, in: path, required: true, schema: { type: string } }
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DisclosureFixEdit" }
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DisclosureView" }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /disclosure/reports/{report_id}/extend:
+    post:
+      tags: [disclosure]
+      operationId: extendDisclosureDeadline
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: "Moves the disclosure date later, with a reason."
+      parameters:
+        - { name: report_id, in: path, required: true, schema: { type: string } }
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ExtendDeadlineRequest" }
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DisclosureView" }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /disclosure/reports/{report_id}/cve:
+    post:
+      tags: [disclosure]
+      operationId: requestDisclosureCve
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: "Prepares a CVE request, or asks GitHub through the advisory, after the person confirmed it on their device."
+      parameters:
+        - { name: report_id, in: path, required: true, schema: { type: string } }
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReleaseRequest" }
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DisclosureView" }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /disclosure/reports/{report_id}/offer-fix:
+    post:
+      tags: [disclosure]
+      operationId: offerDisclosureFix
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: "Puts the tested fix into the private fork of the advisory, after the person confirmed it on their device. A second try goes on where a failed one stopped; a branch with other content is never overwritten."
+      parameters:
+        - { name: report_id, in: path, required: true, schema: { type: string } }
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReleaseRequest" }
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DisclosureView" }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /disclosure/reports/{report_id}/publish:
+    post:
+      tags: [disclosure]
+      operationId: publishDisclosurePage
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: "Makes the public page of one report as files, after the fix or the date, once the person confirmed it."
+      parameters:
+        - { name: report_id, in: path, required: true, schema: { type: string } }
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReleaseRequest" }
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DisclosureView" }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+    delete:
+      tags: [disclosure]
+      operationId: unpublishDisclosurePage
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: "Takes the page out of the prepared files."
+      parameters:
+        - { name: report_id, in: path, required: true, schema: { type: string } }
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DisclosureView" }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+
+components:
+  schemas:
+    AddProgrammeRequest:
+      type: object
+      required: [from]
+      properties:
+        from: { type: string, enum: ["platform", "file", "security_txt", "manual"] }
+        platform: { type: string }
+        handle: { type: string }
+        file: { type: string }
+        host: { type: string }
+        name: { type: string }
+        url: { type: string }
+        email: { type: string }
+        in_scope: { type: array, items: { type: string } }
+        out_of_scope: { type: array, items: { type: string } }
+    AllowTestingRequest:
+      type: object
+      required: [quote, safe_harbour, days]
+      properties:
+        quote: { type: string }
+        safe_harbour: { type: string }
+        days: { type: integer }
+        approval_id: { type: string }
+    CheckTargetRequest:
+      type: object
+      required: [target]
+      properties:
+        target: { type: string }
+    DisclosureAcceptance:
+      type: object
+      required: [since, counted, accepted, rate, enough]
+      properties:
+        platform: { type: string, enum: ["hackerone", "bugcrowd", "intigriti", "yeswehack", "huntr", "immunefi", "hackenproof", "github", "vendor"] }
+        since: { type: string }
+        counted: { type: integer }
+        accepted: { type: integer }
+        rate: { type: number }
+        enough: { type: boolean }
+    DisclosureAuthorization:
+      type: object
+      required: [by, at, expires_at, quote, safe_harbour, scope_digest, approval_id, device]
+      properties:
+        by: { type: string }
+        at: { type: string, format: date-time }
+        expires_at: { type: string, format: date-time }
+        quote: { type: string }
+        safe_harbour: { type: string }
+        scope_digest: { type: string }
+        approval_id: { type: string }
+        device: { type: string }
+    DisclosureCVE:
+      type: object
+      properties:
+        id: { type: string }
+        requested_at: { type: string, format: date-time }
+        requested_by: { type: string }
+        via: { type: string }
+        device: { type: string }
+        file: { type: string }
+    DisclosureCap:
+      type: object
+      required: [platform, limit, earned, used]
+      properties:
+        platform: { type: string, enum: ["hackerone", "bugcrowd", "intigriti", "yeswehack", "huntr", "immunefi", "hackenproof", "github", "vendor"] }
+        limit: { type: integer }
+        earned: { type: integer }
+        used:
+          type: integer
+          description: "Reports of the last 24 hours that were sent, and those that may have arrived."
+        unclear:
+          type: integer
+          description: "How many of the used ones ended without a clear answer, so they may have arrived."
+        next: { type: string }
+    DisclosureChange:
+      type: object
+      required: [at]
+      properties:
+        at: { type: string, format: date-time }
+        added: { type: array, items: { $ref: "#/components/schemas/DisclosureScopeItem" } }
+        removed: { type: array, items: { $ref: "#/components/schemas/DisclosureScopeItem" } }
+        rules: { type: array, items: { type: string } }
+    DisclosureCheck:
+      type: object
+      required: [id, title, ok, detail]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        ok: { type: boolean }
+        detail: { type: string }
+        late: { type: boolean }
+    DisclosureClock:
+      type: object
+      required: [deadline_at]
+      properties:
+        deadline_at: { type: string, format: date-time }
+        extended_to: { type: string, format: date-time }
+        extended_by: { type: string }
+        why: { type: string }
+        fix_at: { type: string, format: date-time }
+        fix_version: { type: string }
+        fix_url: { type: string }
+        replied_at: { type: string, format: date-time }
+        reminded: { type: array, items: { type: integer } }
+    DisclosureContact:
+      type: object
+      required: [kind, value]
+      properties:
+        kind: { type: string }
+        value: { type: string }
+        source: { type: string }
+    DisclosureCopy:
+      type: object
+      required: [id, kind, repo, key, state, max_prove, found, tried, proven, reports, started_by, created_at, updated_at]
+      properties:
+        id: { type: string }
+        kind: { type: string, enum: ["code", "live"] }
+        target: { type: string }
+        scope_entry: { type: string }
+        scope_ref: { type: string }
+        repo: { type: string }
+        key: { type: string }
+        ref: { type: string }
+        commit: { type: string }
+        licence: { type: string }
+        program_id: { type: string }
+        state: { type: string, enum: ["fetching", "ready", "scanning", "proving", "fixing", "done", "stopped", "not_allowed", "failed"] }
+        note: { type: string }
+        bytes: { type: integer }
+        files: { type: integer }
+        package: { $ref: "#/components/schemas/DisclosurePackage" }
+        private_reports: { type: boolean }
+        max_prove: { type: integer }
+        found: { type: integer }
+        tried: { type: integer }
+        proven: { type: integer }
+        not_tried:
+          type: integer
+          description: "Flaws that came after the max_prove worst ones. held names them, up to 200 entries in all."
+        reports: { type: array, items: { type: string } }
+        held: { type: array, items: { $ref: "#/components/schemas/DisclosureHeld" } }
+        started_by: { type: string }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    DisclosureDraft:
+      type: object
+      required: [title, summary, impact, steps, proof, fix]
+      properties:
+        title: { type: string }
+        summary: { type: string }
+        impact: { type: string }
+        steps: { type: string }
+        proof: { type: string }
+        fix: { type: string }
+        references: { type: array, items: { type: string } }
+        fields: { type: object, additionalProperties: { type: string } }
+        model_used: { type: string }
+    DisclosureDue:
+      type: object
+      required: [report, title, at, days]
+      properties:
+        report: { type: string }
+        title: { type: string }
+        at: { type: string, format: date-time }
+        days: { type: integer }
+    DisclosureDupMatch:
+      type: object
+      required: [source, ref, title, score, why]
+      properties:
+        source: { type: string }
+        ref: { type: string }
+        title: { type: string }
+        url: { type: string }
+        score: { type: number }
+        why: { type: string }
+    DisclosureDuplicate:
+      type: object
+      required: [checked_at, score, matches, checked]
+      properties:
+        checked_at: { type: string, format: date-time }
+        score: { type: number }
+        matches: { type: array, items: { $ref: "#/components/schemas/DisclosureDupMatch" } }
+        checked: { type: array, items: { type: string } }
+        not_checked: { type: array, items: { type: string } }
+        override: { $ref: "#/components/schemas/DisclosureOverride" }
+    DisclosureEvidence:
+      type: object
+      required: [folder, key_id, checked_at]
+      properties:
+        folder: { type: string }
+        key_id: { type: string }
+        commit: { type: string }
+        method: { type: string }
+        reason: { type: string }
+        checked_at: { type: string, format: date-time }
+        test_path: { type: string }
+        command: { type: string }
+        marker: { type: string }
+        test: { type: string }
+        output: { type: string }
+        requests:
+          type: array
+          description: What a live test sent and what came back.
+          items:
+            type: object
+            required: [method, url, status]
+            properties:
+              method: { type: string }
+              url: { type: string }
+              status: { type: integer }
+              account: { type: string }
+              answer: { type: string }
+    DisclosureFixEdit:
+      type: object
+      required: [at]
+      properties:
+        at: { type: string, format: date-time }
+        version: { type: string }
+        url: { type: string }
+    DisclosureHeld:
+      type: object
+      required: [finding, title, severity, why]
+      properties:
+        finding: { type: string }
+        title: { type: string }
+        severity: { $ref: "../local-api.openapi.yaml#/components/schemas/Severity" }
+        why: { type: string }
+    DisclosureKeyRequest:
+      type: object
+      required: [key]
+      properties:
+        key: { type: string }
+    DisclosureLedger:
+      type: object
+      required: [findings, cves, projects, fixes_sent, fixed]
+      properties:
+        findings: { type: array, items: { $ref: "#/components/schemas/DisclosurePage" } }
+        cves: { type: integer }
+        projects: { type: integer }
+        fixes_sent: { type: integer }
+        fixed: { type: integer }
+        median_days_to_fix: { type: integer }
+    DisclosureLimitRequest:
+      type: object
+      required: [limit]
+      properties:
+        limit: { type: integer }
+    DisclosureLog:
+      type: object
+      required: [entries, checked, broken]
+      properties:
+        entries: { type: array, items: { $ref: "#/components/schemas/DisclosureLogEntry" } }
+        checked: { type: integer }
+        broken: { type: integer }
+    DisclosureLogEntry:
+      type: object
+      required: [seq, at, actor, kind, subject, hash]
+      properties:
+        seq: { type: integer }
+        at: { type: string, format: date-time }
+        actor: { type: string }
+        kind: { type: string }
+        subject: { type: string }
+        detail: { type: object, additionalProperties: true }
+        hash: { type: string }
+    DisclosureMailRequest:
+      type: object
+      required: [channel_id]
+      properties:
+        channel_id: { type: string }
+    DisclosureOutcomeEdit:
+      type: object
+      required: [outcome]
+      properties:
+        outcome: { type: string }
+        note: { type: string }
+        bounty: { type: string }
+        cve: { type: string }
+    DisclosureOutgoing:
+      type: object
+      required: [channel, to, title, body]
+      properties:
+        channel: { type: string, enum: ["api", "advisory", "email", "form"] }
+        to: { type: string }
+        title: { type: string }
+        body: { type: string }
+        request: { type: object, additionalProperties: true, description: "The body of the request, when it goes to an interface." }
+        fields: { type: object, additionalProperties: { type: string } }
+        submit_url: { type: string }
+    DisclosureOverride:
+      type: object
+      required: [by, at, reason]
+      properties:
+        by: { type: string }
+        at: { type: string, format: date-time }
+        reason: { type: string }
+    DisclosureOverview:
+      type: object
+      required: [on, programmes, programmes_changed, reports, acceptance, platforms, pauses, next, ledger, mail_channel, mail_channels, public_folder]
+      properties:
+        on: { type: boolean }
+        stopped: { type: string }
+        programmes: { type: integer }
+        programmes_changed: { type: integer }
+        reports: { type: object, additionalProperties: { type: integer } }
+        acceptance: { $ref: "#/components/schemas/DisclosureAcceptance" }
+        platforms: { type: array, items: { $ref: "#/components/schemas/DisclosurePlatformLine" } }
+        pauses: { type: array, items: { $ref: "#/components/schemas/DisclosurePause" } }
+        median_review_seconds: { type: integer }
+        next: { type: array, items: { $ref: "#/components/schemas/DisclosureDue" } }
+        ledger: { $ref: "#/components/schemas/DisclosureLedger" }
+        mail_channel: { type: string }
+        mail_channels:
+          type: array
+          items:
+            type: object
+            required: [id, name]
+            properties:
+              id: { type: string }
+              name: { type: string }
+        public_folder: { type: string }
+    DisclosurePackage:
+      type: object
+      required: [ecosystem, name]
+      properties:
+        ecosystem: { type: string }
+        name: { type: string }
+        version: { type: string }
+    DisclosurePage:
+      type: object
+      required: [slug, title, severity, cvss, cvss_score, project, file, summary, impact, steps, fix, reported_at, published_at, we_sent_a_fix, proof_key, credit]
+      properties:
+        slug: { type: string }
+        title: { type: string }
+        severity: { type: string }
+        cvss: { type: string }
+        cvss_score: { type: number }
+        cwe: { type: string }
+        cve: { type: string }
+        project: { type: string }
+        repository: { type: string }
+        package: { $ref: "#/components/schemas/DisclosurePackage" }
+        file: { type: string }
+        summary: { type: string }
+        impact: { type: string }
+        steps: { type: string }
+        fix: { type: string }
+        fixed_in: { type: string }
+        fix_url: { type: string }
+        reported_at: { type: string, format: date-time }
+        fixed_at: { type: string, format: date-time }
+        published_at: { type: string, format: date-time }
+        days_to_fix: { type: integer }
+        we_sent_a_fix: { type: boolean }
+        commit: { type: string }
+        proof_key: { type: string }
+        credit: { type: string }
+    DisclosurePatch:
+      type: object
+      required: [diff, test_path, failed_before, passed_after]
+      properties:
+        diff: { type: string }
+        test_path: { type: string }
+        command: { type: string }
+        failed_before: { type: boolean }
+        passed_after: { type: boolean }
+        suite_passed: { type: boolean }
+        proof: { type: string }
+        base: { type: string }
+    DisclosurePause:
+      type: object
+      required: [id, scope, kind, reason, paused_at, paused_by, liftable_at]
+      properties:
+        id: { type: string }
+        scope: { type: string }
+        kind: { type: string, enum: ["brake", "manual"] }
+        reason: { type: string }
+        paused_at: { type: string, format: date-time }
+        paused_by: { type: string }
+        liftable_at: { type: string, format: date-time }
+        lifted_at: { type: string, format: date-time }
+        lifted_by: { type: string }
+        lift_reason: { type: string }
+    DisclosurePauseRequest:
+      type: object
+      required: [platform, reason]
+      properties:
+        platform: { type: string }
+        reason: { type: string }
+    DisclosurePlatformLine:
+      type: object
+      required: [id, name, import, import_note, channel, submit_note, outcomes_read, needs_key, connected, bounty, severity_scale, cap, acceptance, sent]
+      properties:
+        id: { type: string, enum: ["hackerone", "bugcrowd", "intigriti", "yeswehack", "huntr", "immunefi", "hackenproof", "github", "vendor"] }
+        name: { type: string }
+        import: { type: string }
+        import_note: { type: string }
+        channel: { type: string, enum: ["api", "advisory", "email", "form"] }
+        submit_note: { type: string }
+        outcomes_read: { type: boolean }
+        needs_key: { type: boolean }
+        key_help: { type: string }
+        connected: { type: boolean }
+        bounty: { type: boolean }
+        severity_scale: { type: string }
+        cap: { $ref: "#/components/schemas/DisclosureCap" }
+        acceptance: { $ref: "#/components/schemas/DisclosureAcceptance" }
+        paused: { type: string }
+        sent: { type: integer }
+    DisclosurePreview:
+      type: object
+      required: [html]
+      properties:
+        html: { type: string }
+    DisclosureProgram:
+      type: object
+      required: [id, platform, handle, name, state, rules, scope, source, created_at, created_by, updated_at]
+      properties:
+        id: { type: string }
+        platform: { type: string, enum: ["hackerone", "bugcrowd", "intigriti", "yeswehack", "huntr", "immunefi", "hackenproof", "github", "vendor"] }
+        handle: { type: string }
+        name: { type: string }
+        url: { type: string }
+        submit_url: { type: string }
+        state: { type: string, enum: ["active", "closed"] }
+        state_note: { type: string }
+        rules: { $ref: "#/components/schemas/DisclosureRules" }
+        scope: { type: array, items: { $ref: "#/components/schemas/DisclosureScopeItem" } }
+        contacts: { type: array, items: { $ref: "#/components/schemas/DisclosureContact" } }
+        source: { type: string }
+        source_ref: { type: string }
+        synced_at: { type: string, format: date-time }
+        sync_error: { type: string }
+        expires_at: { type: string, format: date-time }
+        change: { $ref: "#/components/schemas/DisclosureChange" }
+        authorization: { $ref: "#/components/schemas/DisclosureAuthorization" }
+        created_at: { type: string, format: date-time }
+        created_by: { type: string }
+        updated_at: { type: string, format: date-time }
+    DisclosurePublication:
+      type: object
+      required: [at, by, slug, approval_id, device, digest]
+      properties:
+        at: { type: string, format: date-time }
+        by: { type: string }
+        slug: { type: string }
+        approval_id: { type: string }
+        device: { type: string }
+        digest: { type: string }
+    DisclosurePublishState:
+      type: object
+      required: [allowed, why]
+      properties:
+        allowed: { type: boolean }
+        why: { type: string }
+        from: { type: string, format: date-time }
+    DisclosureReasonRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string }
+        approval_id: { type: string }
+    DisclosureReport:
+      type: object
+      required: [id, copy_id, program_id, finding_id, finding_uid, platform, channel, state, kind, severity, found_severity, confidence, cvss, rule_id, file, draft, evidence, duplicate, created_at, updated_at]
+      properties:
+        id: { type: string }
+        copy_id: { type: string }
+        program_id: { type: string }
+        finding_id: { type: string }
+        finding_uid: { type: string }
+        platform: { type: string, enum: ["hackerone", "bugcrowd", "intigriti", "yeswehack", "huntr", "immunefi", "hackenproof", "github", "vendor"] }
+        channel: { type: string, enum: ["api", "advisory", "email", "form"] }
+        state: { type: string, enum: ["review", "ready", "handed", "sent", "closed", "dropped"] }
+        kind: { type: string, enum: ["code", "live"] }
+        severity: { $ref: "../local-api.openapi.yaml#/components/schemas/Severity" }
+        found_severity: { $ref: "../local-api.openapi.yaml#/components/schemas/Severity" }
+        confidence: { type: number }
+        cvss: { type: string }
+        cwe: { type: string }
+        rule_id: { type: string }
+        file: { type: string }
+        line: { type: integer }
+        repo: { type: string }
+        target: { type: string }
+        scope_entry: { type: string }
+        scope_ref: { type: string }
+        package: { $ref: "#/components/schemas/DisclosurePackage" }
+        draft: { $ref: "#/components/schemas/DisclosureDraft" }
+        evidence: { $ref: "#/components/schemas/DisclosureEvidence" }
+        patch: { $ref: "#/components/schemas/DisclosurePatch" }
+        patch_note: { type: string }
+        duplicate: { $ref: "#/components/schemas/DisclosureDuplicate" }
+        reviewed: { $ref: "#/components/schemas/DisclosureReviewed" }
+        opened_at: { type: string, format: date-time }
+        approval_id: { type: string }
+        send_note: { type: string }
+        sent: { $ref: "#/components/schemas/DisclosureSent" }
+        outcome: { type: string }
+        outcome_at: { type: string, format: date-time }
+        outcome_note: { type: string }
+        remote_state: { type: string }
+        remote_read_at: { type: string, format: date-time }
+        triaged_at: { type: string, format: date-time }
+        bounty: { type: string }
+        clock: { $ref: "#/components/schemas/DisclosureClock" }
+        cve: { $ref: "#/components/schemas/DisclosureCVE" }
+        offered: { $ref: "#/components/schemas/DisclosureSent" }
+        publication: { $ref: "#/components/schemas/DisclosurePublication" }
+        drop_reason: { type: string }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    DisclosureReportEdit:
+      type: object
+      properties:
+        title: { type: string }
+        summary: { type: string }
+        impact: { type: string }
+        steps: { type: string }
+        proof: { type: string }
+        fix: { type: string }
+        references: { type: array, items: { type: string } }
+        fields: { type: object, additionalProperties: { type: string } }
+        severity: { type: string }
+        cvss: { type: string }
+        channel: { type: string }
+    DisclosureReviewed:
+      type: object
+      required: [by, at, digest]
+      properties:
+        by: { type: string }
+        at: { type: string, format: date-time }
+        digest: { type: string }
+        seconds: { type: integer }
+    DisclosureRule:
+      type: object
+      required: [answer]
+      properties:
+        answer: { type: string, enum: ["yes", "no", "unknown"] }
+        quote: { type: string }
+        by: { type: string }
+    DisclosureRules:
+      type: object
+      required: [automation, ai_reports, safe_harbour, publish]
+      properties:
+        automation: { $ref: "#/components/schemas/DisclosureRule" }
+        ai_reports: { $ref: "#/components/schemas/DisclosureRule" }
+        safe_harbour: { type: string, enum: ["full", "partial", "none", "unknown"] }
+        safe_harbour_quote: { type: string }
+        safe_harbour_by: { type: string }
+        publish: { $ref: "#/components/schemas/DisclosureRule" }
+        rate_per_second: { type: number }
+        user_agent: { type: string }
+        headers: { type: object, additionalProperties: { type: string } }
+        not_accepted: { type: array, items: { type: string } }
+        policy_url: { type: string }
+        policy: { type: string }
+    DisclosureRulesEdit:
+      type: object
+      properties:
+        automation: { $ref: "#/components/schemas/DisclosureRule" }
+        ai_reports: { $ref: "#/components/schemas/DisclosureRule" }
+        publish: { $ref: "#/components/schemas/DisclosureRule" }
+        safe_harbour: { type: string }
+        safe_harbour_quote: { type: string }
+        rate_per_second: { type: number }
+        user_agent: { type: string }
+        headers: { type: object, additionalProperties: { type: string } }
+    DisclosureScopeAnswer:
+      type: object
+      required: [target, allowed, why]
+      properties:
+        target: { type: string }
+        allowed: { type: boolean }
+        why: { type: string }
+        match: { $ref: "#/components/schemas/DisclosureScopeItem" }
+    DisclosureScopeItem:
+      type: object
+      required: [kind, value, in_scope]
+      properties:
+        kind: { type: string }
+        value: { type: string }
+        in_scope: { type: boolean }
+        bounty: { type: boolean }
+        max_severity: { type: string }
+        note: { type: string }
+        ref: { type: string }
+    DisclosureSent:
+      type: object
+      required: [at, by, via, to, approval_id, device, digest]
+      properties:
+        at: { type: string, format: date-time }
+        by: { type: string }
+        via: { type: string }
+        to: { type: string }
+        reference: { type: string }
+        url: { type: string }
+        fork: { type: string }
+        approval_id: { type: string }
+        device: { type: string }
+        digest: { type: string }
+        file: { type: string }
+    DisclosureView:
+      type: object
+      required: [report, program, outgoing, digest, checks, ready, can_send, publish]
+      properties:
+        report: { $ref: "#/components/schemas/DisclosureReport" }
+        program: { $ref: "#/components/schemas/DisclosureProgram" }
+        outgoing: { $ref: "#/components/schemas/DisclosureOutgoing" }
+        digest: { type: string }
+        checks: { type: array, items: { $ref: "#/components/schemas/DisclosureCheck" } }
+        ready: { type: boolean }
+        can_send: { type: boolean }
+        send_problem: { type: string }
+        publish: { $ref: "#/components/schemas/DisclosurePublishState" }
+    ExtendDeadlineRequest:
+      type: object
+      required: [until, reason]
+      properties:
+        until: { type: string, format: date-time }
+        reason: { type: string }
+    ReleaseRequest:
+      type: object
+      properties:
+        approval_id: { type: string }
+        via_github: { type: boolean }
+    ReportReadRequest:
+      type: object
+      required: [digest]
+      properties:
+        digest: { type: string }
+    ReportSubmittedRequest:
+      type: object
+      properties:
+        reference: { type: string }
+        url: { type: string }
+    SyncProgrammeRequest:
+      type: object
+      properties:
+        still_holds: { type: boolean }
+    StartResearchRequest:
+      type: object
+      required: [repo]
+      properties:
+        repo: { type: string }
+        ref: { type: string }
+        program_id: { type: string }
+        max_prove: { type: integer, minimum: 1, maximum: 100, default: 10, description: "How many flaws to reproduce, the worst first." }
+        budget_usd: { type: number }
+    StartTestRequest:
+      type: object
+      required: [programme_id, target]
+      properties:
+        programme_id: { type: string }
+        target: { type: string }
+    DisclosureProof:
+      type: object
+      description: The same form as PentestProof of the Live tests pages, so the same player shows it.
+      required: [rule_id, title, label, proof, steps]
+      properties:
+        rule_id: { type: string }
+        title: { type: string }
+        label: { $ref: "../local-api.openapi.yaml#/components/schemas/ProofLabel" }
+        proof: { type: string, enum: ["valid", "invalid", "inconclusive"] }
+        steps: { type: array, items: { $ref: "#/components/schemas/DisclosureProofStep" } }
+    DisclosureProofStep:
+      type: object
+      required: [n, title]
+      properties:
+        n: { type: integer }
+        title: { type: string }
+        method: { type: string }
+        url: { type: string }
+        status: { type: integer }
+        account: { type: string }
+        response_excerpt: { type: string }
+    DisclosureProgrammePage:
+      allOf:
+        - $ref: "../local-api.openapi.yaml#/components/schemas/PageMeta"
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: "#/components/schemas/DisclosureProgram" } }
+    DisclosureResearchPage:
+      allOf:
+        - $ref: "../local-api.openapi.yaml#/components/schemas/PageMeta"
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: "#/components/schemas/DisclosureCopy" } }
+    DisclosureReportPage:
+      allOf:
+        - $ref: "../local-api.openapi.yaml#/components/schemas/PageMeta"
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: "#/components/schemas/DisclosureReport" } }

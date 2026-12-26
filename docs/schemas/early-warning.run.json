@@ -1,0 +1,151 @@
+{
+  "$defs": {
+    "resilience.Burst": {
+      "properties": {
+        "answered": {
+          "type": "boolean"
+        },
+        "approval_id": {
+          "type": "string"
+        },
+        "asked_ms": {
+          "type": "integer"
+        },
+        "device": {
+          "type": "string"
+        },
+        "examples": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "files": {
+          "type": "integer"
+        },
+        "first_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "found_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "handled_by": {
+          "type": "string"
+        },
+        "host": {
+          "type": "string"
+        },
+        "incident_id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "last_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "of": {
+          "type": "integer"
+        },
+        "place": {
+          "type": "string"
+        },
+        "recorded": {
+          "type": "integer"
+        },
+        "safe_ms": {
+          "type": "integer"
+        },
+        "session": {
+          "type": "string"
+        },
+        "steps": {
+          "items": {
+            "$ref": "#/$defs/resilience.Step"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "suffix": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "asked_ms",
+        "examples",
+        "files",
+        "first_at",
+        "found_at",
+        "host",
+        "kind",
+        "last_at",
+        "of",
+        "place",
+        "recorded",
+        "safe_ms",
+        "session",
+        "steps"
+      ],
+      "type": "object"
+    },
+    "resilience.Step": {
+      "properties": {
+        "at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "detail": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string"
+        },
+        "what": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "at",
+        "detail",
+        "state",
+        "what"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/early-warning.run.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/resilience.Burst"
+    },
+    {
+      "type": "null"
+    },
+    {
+      "properties": {
+        "warnings": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "warnings"
+      ],
+      "type": "object"
+    }
+  ],
+  "description": "Look now, and keep looking until you stop it",
+  "title": "kestiro early-warning run --json",
+  "x-kestiro-output": "document"
+}

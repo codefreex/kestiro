@@ -1,0 +1,57 @@
+rule: missing-role-check
+kind: access
+-- app.js --
+const express = require('express')
+const { requireUser } = require('./auth')
+const Expense = require('./expense')
+
+const app = express()
+app.use(express.json())
+app.use(requireUser)
+
+app.get('/expenses', async (req, res) => {
+  const filter = req.user.role === 'finance' ? {} : { employee: req.user.id }
+  res.json(await Expense.find(filter))
+})
+
+app.post('/expenses', async (req, res) => {
+  const { amount, reason } = req.body
+  const expense = await Expense.create({ amount, reason, employee: req.user.id, state: 'submitted' })
+  res.status(201).json(expense)
+})
+
+app.put('/expenses/:id/approve', async (req, res) => {
++|  if (req.user.role !== 'finance') return res.sendStatus(403)
+  const expense = await Expense.findById(req.params.id)
+  if (!expense) return res.sendStatus(404)
++|  if (String(expense.employee) === req.user.id) return res.status(403).json({ error: 'Somebody else has to approve this.' })
+  expense.state = 'approved'
+  expense.approvedBy = req.user.id
+  await expense.save()
+  res.json(expense)
+})
+
+module.exports = app
+-- auth.js --
+const jwt = require('jsonwebtoken')
+
+exports.requireUser = (req, res, next) => {
+  const token = (req.get('authorization') || '').replace('Bearer ', '')
+  try {
+    const { sub, role } = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] })
+    req.user = { id: sub, role }
+    next()
+  } catch {
+    res.sendStatus(401)
+  }
+}
+-- expense.js --
+const { Schema, model } = require('mongoose')
+
+module.exports = model('Expense', new Schema({
+  employee: { type: Schema.Types.ObjectId, ref: 'User' },
+  amount: Number,
+  reason: String,
+  state: String,
+  approvedBy: { type: Schema.Types.ObjectId, ref: 'User' },
+}))

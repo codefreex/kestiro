@@ -1,0 +1,39 @@
+rule: missing-sign-in
+kind: access
+-- server.js --
+const { ApolloServer } = require('@apollo/server');
+const { startStandaloneServer } = require('@apollo/server/standalone');
+const jwt = require('jsonwebtoken');
+const { typeDefs } = require('./types');
+const { Letter } = require('./models');
+
+const resolvers = {
+  Query: {
+    letters: async (parent, args, context) => {
+      if (typeof context.user == 'undefined') {
+        throw new Error('Not signed in');
+      }
+      return Letter.find({ user: context.user });
+    },
+    letter: async (parent, args, context) => {
+-|      return Letter.findById(args.id);
++|      if (typeof context.user == 'undefined') {
++|        throw new Error('Not signed in');
++|      }
++|      return Letter.findOne({ _id: args.id, user: context.user });
+    },
+  },
+};
+
+const server = new ApolloServer({ typeDefs, resolvers });
+
+startStandaloneServer(server, {
+  context: async ({ req }) => {
+    try {
+      const token = req.headers.authorization.split(' ')[1];
+      return jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
+    } catch (e) {
+      return {};
+    }
+  },
+});

@@ -1,0 +1,31 @@
+{
+  "$defs": {
+    "cli.commandDone": {
+      "properties": {
+        "messages": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "ok": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "messages",
+        "ok"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/guard.devices.add.json",
+  "$ref": "#/$defs/cli.commandDone",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Set a passphrase for this terminal",
+  "title": "kestiro guard devices add --json",
+  "x-kestiro-output": "document"
+}

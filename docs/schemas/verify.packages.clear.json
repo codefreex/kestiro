@@ -1,0 +1,14 @@
+{
+  "$id": "https://kestiro.io/schemas/cli/verify.packages.clear.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": {
+    "type": "integer"
+  },
+  "description": "Delete them, so they are installed again next time",
+  "title": "kestiro verify packages clear --json",
+  "type": [
+    "object",
+    "null"
+  ],
+  "x-kestiro-output": "document"
+}

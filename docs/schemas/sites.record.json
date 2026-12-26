@@ -1,0 +1,16 @@
+{
+  "$id": "https://kestiro.io/schemas/cli/sites.record.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Record changes from now on, so they can be undone",
+  "properties": {
+    "recorded": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "recorded"
+  ],
+  "title": "kestiro sites record --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

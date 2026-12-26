@@ -1,0 +1,88 @@
+rule: other-users-record
+kind: logic
+-- src/Controller/CommentController.php --
+<?php
+
+namespace App\Controller;
+
+use App\Entity\Comment;
+use App\Repository\CommentRepository;
+use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
+
+#[Route('/api/comments')]
+#[IsGranted('ROLE_USER')]
+class CommentController extends AbstractController
+{
+    #[Route('', methods: ['GET'])]
+    public function mine(CommentRepository $comments): JsonResponse
+    {
+        return $this->json($comments->findBy(['author' => $this->getUser()]));
+    }
+
+    #[Route('/{id}', methods: ['PATCH'])]
+    public function edit(int $id, Request $request, CommentRepository $comments, EntityManagerInterface $em): JsonResponse
+    {
+        $comment = $comments->find($id);
+        if (!$comment) {
+            throw $this->createNotFoundException();
+        }
++|        if ($comment->getAuthor() !== $this->getUser()) {
++|            throw $this->createAccessDeniedException();
++|        }
+        $comment->setText($request->toArray()['text']);
+        $em->flush();
+
+        return $this->json($comment);
+    }
+}
+-- src/Entity/Comment.php --
+<?php
+
+namespace App\Entity;
+
+use App\Repository\CommentRepository;
+use Doctrine\ORM\Mapping as ORM;
+
+#[ORM\Entity(repositoryClass: CommentRepository::class)]
+class Comment
+{
+    #[ORM\Id, ORM\GeneratedValue, ORM\Column]
+    private ?int $id = null;
+
+    #[ORM\Column(type: 'text')]
+    private string $text = '';
+
+    #[ORM\ManyToOne(targetEntity: User::class)]
+    private ?User $author = null;
+
+    public function getAuthor(): ?User
+    {
+        return $this->author;
+    }
+
+    public function setText(string $text): void
+    {
+        $this->text = $text;
+    }
+}
+-- src/Repository/CommentRepository.php --
+<?php
+
+namespace App\Repository;
+
+use App\Entity\Comment;
+use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\Persistence\ManagerRegistry;
+
+class CommentRepository extends ServiceEntityRepository
+{
+    public function __construct(ManagerRegistry $registry)
+    {
+        parent::__construct($registry, Comment::class);
+    }
+}

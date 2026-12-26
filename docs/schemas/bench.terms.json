@@ -1,0 +1,58 @@
+{
+  "$defs": {
+    "bench.Terms": {
+      "properties": {
+        "checked": {
+          "type": "string"
+        },
+        "licence": {
+          "type": "string"
+        },
+        "publish": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "tool": {
+          "type": "string"
+        },
+        "why": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "licence",
+        "publish",
+        "source",
+        "title",
+        "tool",
+        "why"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/bench.terms.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Show which tools allow measurements of them to be published",
+  "properties": {
+    "tools": {
+      "items": {
+        "$ref": "#/$defs/bench.Terms"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "tools"
+  ],
+  "title": "kestiro bench terms --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

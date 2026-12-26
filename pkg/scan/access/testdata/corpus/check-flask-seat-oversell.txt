@@ -1,0 +1,39 @@
+rule: race-on-balance
+kind: logic
+-- app.py --
+from flask import Flask, abort, jsonify, session
+from flask_sqlalchemy import SQLAlchemy
+from flask_wtf.csrf import CSRFProtect
+
+app = Flask(__name__)
+app.config.from_prefixed_env()
+db = SQLAlchemy(app)
+CSRFProtect(app)
+
+
+class Concert(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    title = db.Column(db.String(200))
+    seats_left = db.Column(db.Integer)
+
+
+class Booking(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer)
+    concert_id = db.Column(db.Integer)
+
+
+@app.post("/concerts/<int:concert_id>/book")
+def book(concert_id):
+    if "user_id" not in session:
+        abort(401)
+-|    concert = db.get_or_404(Concert, concert_id)
+-|    if concert.seats_left < 1:
+-|        abort(409)
+-|    concert.seats_left -= 1
++|    done = Concert.query.filter(Concert.id == concert_id, Concert.seats_left > 0).update({"seats_left": Concert.seats_left - 1})
++|    if not done:
++|        abort(409)
+    db.session.add(Booking(user_id=session["user_id"], concert_id=concert_id))
+    db.session.commit()
+    return jsonify(ok=True), 201

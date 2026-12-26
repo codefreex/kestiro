@@ -1,0 +1,101 @@
+{
+  "$defs": {
+    "offline.Coverage": {
+      "properties": {
+        "as_of": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "records": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "as_of",
+        "name",
+        "records"
+      ],
+      "type": "object"
+    },
+    "ti.BundleManifest": {
+      "properties": {
+        "advisories": {
+          "type": "integer"
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "format": {
+          "type": "string"
+        },
+        "known_exploited": {
+          "type": "integer"
+        },
+        "scores": {
+          "type": "integer"
+        },
+        "sources": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "advisories",
+        "created_at",
+        "format",
+        "known_exploited",
+        "scores",
+        "sources"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/coverage.intel.export.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Write every stored advisory to a signed offline bundle",
+  "properties": {
+    "bundle": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ti.BundleManifest"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "complete_ecosystems": {
+      "items": {
+        "$ref": "#/$defs/offline.Coverage"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "folder": {
+      "type": "string"
+    },
+    "key_id": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "bundle",
+    "complete_ecosystems",
+    "folder",
+    "key_id"
+  ],
+  "title": "kestiro coverage intel export --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

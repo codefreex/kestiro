@@ -1,0 +1,1301 @@
+{
+ "format": "kestiro-app-rules/1",
+ "version": 1,
+ "published": "2026-12-24",
+ "limits": {
+  "value": 8192,
+  "total": 131072,
+  "inputs": 1000,
+  "depth": 32
+ },
+ "entities": {
+  "lt": "<",
+  "gt": ">",
+  "quot": "\"",
+  "amp": "&",
+  "apos": "'",
+  "colon": ":",
+  "lpar": "(",
+  "rpar": ")",
+  "sol": "/",
+  "bsol": "\\",
+  "newline": "\n",
+  "tab": "\t",
+  "nbsp": " ",
+  "equals": "=",
+  "grave": "`",
+  "lbrace": "{",
+  "rbrace": "}",
+  "period": ".",
+  "comma": ",",
+  "semi": ";"
+ },
+ "request": [
+  {
+   "id": "sqli.union",
+   "category": "sql_injection",
+   "severity": "high",
+   "title": "SQL injection: UNION SELECT",
+   "in": [
+    "path",
+    "query",
+    "query_name",
+    "form",
+    "json",
+    "multipart",
+    "cookie",
+    "body"
+   ],
+   "headers": [
+    "user-agent",
+    "referer"
+   ],
+   "form": "sql",
+   "re": [
+    "\\bunion(?:\\s+(?:all|distinct))?\\s*\\(?\\s*select\\b"
+   ],
+   "needs": [
+    "union"
+   ],
+   "monitor_only": true
+  },
+  {
+   "id": "sqli.quote_logic",
+   "category": "sql_injection",
+   "severity": "high",
+   "title": "SQL injection: quote break-out with a condition",
+   "in": [
+    "path",
+    "query",
+    "query_name",
+    "form",
+    "json",
+    "multipart",
+    "cookie",
+    "body"
+   ],
+   "headers": [
+    "user-agent",
+    "referer"
+   ],
+   "form": "sql",
+   "re": [
+    "['\"\\x60]\\s*\\)*\\s*(?:\\b(?:or|and|xor)\\b|\\|\\||&&)\\s*\\(*\\s*(?:(?:'[^']{0,40}'|\"[^\"]{0,40}\"|[\\w.]+)\\s*(?:=|<>|!=|<=|>=|<|>|\\blike\\b|\\bregexp\\b|\\bin\\s*\\(|\\bis\\s+(?:not\\s+)?null\\b|\\bbetween\\b)|(?:true|false)\\b|not\\s+)"
+   ],
+   "needs": [
+    "'",
+    "\"",
+    "`"
+   ],
+   "monitor_only": true
+  },
+  {
+   "id": "sqli.tautology",
+   "category": "sql_injection",
+   "severity": "high",
+   "title": "SQL injection: always-true condition",
+   "in": [
+    "path",
+    "query",
+    "query_name",
+    "form",
+    "json",
+    "multipart",
+    "cookie",
+    "body"
+   ],
+   "headers": [
+    "user-agent",
+    "referer"
+   ],
+   "check": "sql_tautology",
+   "needs": [
+    "=",
+    "<",
+    ">",
+    "like"
+   ],
+   "form": "sql",
+   "monitor_only": true
+  },
+  {
+   "id": "sqli.comment",
+   "category": "sql_injection",
+   "severity": "high",
+   "title": "SQL injection: quote followed by a comment",
+   "in": [
+    "path",
+    "query",
+    "query_name",
+    "form",
+    "json",
+    "multipart",
+    "cookie",
+    "body"
+   ],
+   "headers": [
+    "user-agent",
+    "referer"
+   ],
+   "form": "lower",
+   "re": [
+    "['\"\\x60]\\s*\\)*\\s*(?:--\\s*-?|#|;\\s*--|/\\*)\\s*$"
+   ],
+   "needs": [
+    "'",
+    "\"",
+    "`"
+   ],
+   "monitor_only": true
+  },
+  {
+   "id": "sqli.stacked",
+   "category": "sql_injection",
+   "severity": "critical",
+   "title": "SQL injection: extra statement",
+   "in": [
+    "path",
+    "query",
+    "query_name",
+    "form",
+    "json",
+    "multipart",
+    "cookie",
+    "body"
+   ],
+   "headers": [
+    "user-agent",
+    "referer"
+   ],
+   "form": "sql",
+   "re": [
+    ";\\s*(?:drop\\s+(?:table|database|schema|view|function|procedure|user|index)\\b|delete\\s+from\\b|insert\\s+into\\b|update\\s+[\\w.\\x60\"\\[\\]]+\\s+set\\b|truncate\\s+(?:table\\s+)?\\w|alter\\s+(?:table|user|database)\\b|create\\s+(?:table|user|function|procedure|trigger)\\b|exec(?:ute)?\\s+(?:master\\.|xp_|sp_)|shutdown\\b|declare\\s+@|grant\\s+(?:all|select|insert|update|delete)\\b)",
+    "['\"\\d)]\\s*;\\s*select\\b"
+   ],
+   "needs": [
+    ";"
+   ],
+   "monitor_only": true
+  },
+  {
+   "id": "sqli.time_delay",
+   "category": "sql_injection",
+   "severity": "high",
+   "title": "SQL injection: time delay probe",
+   "in": [
+    "path",
+    "query",
+    "query_name",
+    "form",
+    "json",
+    "multipart",
+    "cookie",
+    "body"
+   ],
+   "headers": [
+    "user-agent",
+    "referer"
+   ],
+   "form": "sql",
+   "re": [
+    "(?:['\")\\d,(;*/+-]|\\b(?:or|and|xor|select|if|then|else|when|case|rlike)\\b|\\|\\||&&)\\s*\\(?\\s*(?:sleep\\s*\\(\\s*\\d|pg_sleep\\s*\\(\\s*\\d|benchmark\\s*\\(\\s*\\d+\\s*,|waitfor\\s+(?:delay|time)\\s+'|dbms_pipe\\.receive_message\\s*\\(|dbms_lock\\.sleep\\s*\\(|randomblob\\s*\\(\\s*\\d{6,})"
+   ],
+   "needs": [
+    "sleep",
+    "benchmark",
+    "waitfor",
+    "dbms_",
+    "randomblob"
+   ],
+   "monitor_only": true
+  },
+  {
+   "id": "sqli.schema",
+   "category": "sql_injection",
+   "severity": "high",
+   "title": "SQL injection: database catalog lookup",
+   "in": [
+    "path",
+    "query",
+    "query_name",
+    "form",
+    "json",
+    "multipart",
+    "cookie",
+    "body"
+   ],
+   "headers": [
+    "user-agent",
+    "referer"
+   ],
+   "form": "sql",
+   "re": [
+    "\\b(?:information_schema|pg_catalog|pg_shadow|sqlite_master|sqlite_schema|mysql\\.user|sys\\.(?:objects|tables|columns|databases)|all_tables|all_tab_columns|user_tables|sysobjects|syscolumns|msysobjects)\\b"
+   ],
+   "also": "\\b(?:select|from|union)\\b",
+   "needs": [
+    "_schema",
+    "pg_catalog",
+    "pg_shadow",
+    "sqlite_",
+    "mysql.user",
+    "sys.",
+    "all_tab",
+    "user_tables",
+    "sysobjects",
+    "syscolumns"
+   ],
+   "monitor_only": true
+  },
+  {
+   "id": "sqli.function",
+   "category": "sql_injection",
+   "severity": "high",
+   "title": "SQL injection: database function abuse",
+   "in": [
+    "path",
+    "query",
+    "query_name",
+    "form",
+    "json",
+    "multipart",
+    "cookie",
+    "body"
+   ],
+   "headers": [
+    "user-agent",
+    "referer"
+   ],
+   "form": "sql",
+   "re": [
+    "\\b(?:extractvalue|updatexml)\\s*\\(|\\bload_file\\s*\\(|\\binto\\s+(?:out|dump)file\\b|\\bxp_cmdshell\\b|\\butl_(?:http|inaddr)\\.\\w+\\s*\\(|@@(?:version|datadir|hostname|basedir)\\b|\\b(?:char|chr)\\s*\\(\\s*\\d+\\s*\\)\\s*(?:\\+|\\|\\|)\\s*(?:char|chr)\\s*\\(|\\bconcat(?:_ws)?\\s*\\(\\s*0x[0-9a-f]{2,}"
+   ],
+   "needs": [
+    "extractvalue",
+    "updatexml",
+    "load_file",
+    "outfile",
+    "dumpfile",
+    "xp_cmdshell",
+    "utl_",
+    "@@",
+    "char",
+    "chr",
+    "concat"
+   ],
+   "monitor_only": true
+  },
+  {
+   "id": "xss.script",
+   "category": "cross_site_scripting",
+   "severity": "high",
+   "title": "Cross-site scripting: script tag",
+   "in": [
+    "path",
+    "query",
+    "query_name",
+    "form",
+    "json",
+    "multipart",
+    "cookie",
+    "body"
+   ],
+   "headers": [
+    "user-agent",
+    "referer"
+   ],
+   "form": "lower",
+   "re": [
+    "<\\s*/?\\s*script\\b"
+   ],
+   "needs": [
+    "script"
+   ]
+  },
+  {
+   "id": "xss.event_handler",
+   "category": "cross_site_scripting",
+   "severity": "high",
+   "title": "Cross-site scripting: HTML tag with an event handler",
+   "in": [
+    "path",
+    "query",
+    "query_name",
+    "form",
+    "json",
+    "multipart",
+    "cookie",
+    "body"
+   ],
+   "headers": [
+    "user-agent",
+    "referer"
+   ],
+   "form": "lower",
+   "re": [
+    "<[a-z][a-z0-9:-]{0,40}\\b[^>]{0,300}?[\\s/\"'\\x60]on(?:abort|activate|afterprint|animation\\w{0,20}|auxclick|before\\w{1,20}|blur|canplay\\w{0,20}|change|click|close|contextmenu|copy|cuechange|cut|dblclick|drag\\w{0,20}|drop|durationchange|emptied|ended|error|focus\\w{0,20}|formdata|hashchange|input|invalid|key\\w{1,20}|load\\w{0,20}|message|mouse\\w{1,20}|offline|online|page\\w{1,20}|paste|pause|play\\w{0,20}|pointer\\w{1,20}|popstate|progress|ratechange|reset|resize|scroll\\w{0,20}|search|seek\\w{1,20}|select\\w{0,20}|show|stalled|start|storage|submit|suspend|timeupdate|toggle|touch\\w{1,20}|transition\\w{1,20}|unload|volumechange|waiting|wheel|begin|end|repeat|finish|bounce)\\s*="
+   ],
+   "needs": [
+    "<"
+   ]
+  },
+  {
+   "id": "xss.attribute",
+   "category": "cross_site_scripting",
+   "severity": "high",
+   "title": "Cross-site scripting: attribute break-out",
+   "in": [
+    "path",
+    "query",
+    "query_name",
+    "form",
+    "json",
+    "multipart",
+    "cookie",
+    "body"
+   ],
+   "headers": [
+    "user-agent",
+    "referer"
+   ],
+   "form": "lower",
+   "re": [
+    "[\"'\\x60][\\s/]+(?:[a-z][a-z-]*[\\s/]+){0,3}on(?:abort|activate|afterprint|animation\\w{0,20}|auxclick|before\\w{1,20}|blur|canplay\\w{0,20}|change|click|close|contextmenu|copy|cuechange|cut|dblclick|drag\\w{0,20}|drop|durationchange|emptied|ended|error|focus\\w{0,20}|formdata|hashchange|input|invalid|key\\w{1,20}|load\\w{0,20}|message|mouse\\w{1,20}|offline|online|page\\w{1,20}|paste|pause|play\\w{0,20}|pointer\\w{1,20}|popstate|progress|ratechange|reset|resize|scroll\\w{0,20}|search|seek\\w{1,20}|select\\w{0,20}|show|stalled|start|storage|submit|suspend|timeupdate|toggle|touch\\w{1,20}|transition\\w{1,20}|unload|volumechange|waiting|wheel|begin|end|repeat|finish|bounce)\\s*="
+   ],
+   "needs": [
+    "'",
+    "\"",
+    "`"
+   ]
+  },
+  {
+   "id": "xss.scheme",
+   "category": "cross_site_scripting",
+   "severity": "high",
+   "title": "Cross-site scripting: script address",
+   "in": [
+    "path",
+    "query",
+    "query_name",
+    "form",
+    "json",
+    "multipart",
+    "cookie",
+    "body"
+   ],
+   "headers": [
+    "referer"
+   ],
+   "form": "compact",
+   "re": [
+    "(?:^|[=(\"'\\x60,]|url\\()(?:javascript|vbscript|livescript):|(?:^|[=(\"'\\x60]|url\\()data:(?:text/html|image/svg\\+xml|application/(?:xhtml|x-javascript|javascript|ecmascript))"
+   ],
+   "needs": [
+    "script:",
+    "data:"
+   ]
+  },
+  {
+   "id": "xss.tag",
+   "category": "cross_site_scripting",
+   "severity": "medium",
+   "title": "Cross-site scripting: dangerous HTML tag",
+   "in": [
+    "path",
+    "query",
+    "query_name",
+    "form",
+    "json",
+    "multipart",
+    "cookie",
+    "body"
+   ],
+   "headers": [
+    "user-agent",
+    "referer"
+   ],
+   "form": "lower",
+   "re": [
+    "<\\s*(?:iframe|frame|frameset|object|embed|applet|base|isindex|xmp|template|math|meta\\b[^>]{0,300}http-equiv|link\\b[^>]{0,300}\\brel\\s*=\\s*[\"']?import)\\b"
+   ],
+   "needs": [
+    "<"
+   ]
+  },
+  {
+   "id": "xss.style",
+   "category": "cross_site_scripting",
+   "severity": "medium",
+   "title": "Cross-site scripting: style or template expression",
+   "in": [
+    "path",
+    "query",
+    "query_name",
+    "form",
+    "json",
+    "multipart",
+    "cookie",
+    "body"
+   ],
+   "form": "lower",
+   "re": [
+    ":\\s*expression\\s*\\(|-moz-binding\\s*:|\\bbehavior\\s*:\\s*url|@import\\s*[\"']?\\s*(?:javascript|data):|\\bsrcdoc\\s*=|\\{\\{[^}]{0,200}constructor\\s*\\.\\s*constructor|\\$\\{\\s*(?:alert|prompt|confirm)\\s*\\("
+   ],
+   "needs": [
+    "expression",
+    "-moz-binding",
+    "behavior",
+    "@import",
+    "srcdoc",
+    "constructor",
+    "${"
+   ]
+  },
+  {
+   "id": "traversal.dotdot",
+   "category": "path_traversal",
+   "severity": "high",
+   "title": "Path traversal: ../ sequence",
+   "in": [
+    "path",
+    "query",
+    "form",
+    "json",
+    "multipart",
+    "multipart_filename",
+    "cookie"
+   ],
+   "form": "path",
+   "re": [
+    "(?:^\\.\\.+[/;]|/\\.\\.+(?:[/;?#]|$))"
+   ],
+   "needs": [
+    ".."
+   ],
+   "monitor_only": true
+  },
+  {
+   "id": "traversal.sensitive_file",
+   "category": "path_traversal",
+   "severity": "high",
+   "title": "Path traversal: request for a sensitive file",
+   "in": [
+    "path",
+    "query",
+    "form",
+    "json",
+    "multipart",
+    "multipart_filename",
+    "cookie"
+   ],
+   "form": "path",
+   "re": [
+    "(?:^|/)(?:etc/(?:passwd|shadow|group|hosts|sudoers|issue|crontab)|proc/(?:self|\\d+)/(?:environ|cmdline|maps|mem|fd|cwd|root|status)|(?:[a-z]:/)?windows/(?:win\\.ini|system\\.ini|system32)|boot\\.ini|\\.ssh/(?:id_[a-z0-9]+|authorized_keys|known_hosts)|\\.aws/credentials|web-inf/(?:web\\.xml|classes)|\\.git/(?:config|head|index)|\\.htpasswd|\\.env(?:\\.local|\\.production|\\.development)?)(?:$|[^a-z0-9_.-])"
+   ],
+   "needs": [
+    "etc/",
+    "proc/",
+    "windows/",
+    "boot.ini",
+    ".ssh/",
+    ".aws/",
+    "web-inf/",
+    ".git/",
+    ".htpasswd",
+    ".env"
+   ],
+   "monitor_only": true
+  },
+  {
+   "id": "traversal.null_byte",
+   "category": "path_traversal",
+   "severity": "medium",
+   "title": "Path traversal: NUL byte",
+   "in": [
+    "path",
+    "query",
+    "form",
+    "json",
+    "multipart_filename",
+    "cookie"
+   ],
+   "check": "null_byte"
+  },
+  {
+   "id": "cmdi.chain",
+   "category": "command_injection",
+   "severity": "critical",
+   "title": "Command injection: chained shell command",
+   "in": [
+    "query",
+    "form",
+    "json",
+    "multipart",
+    "multipart_filename",
+    "cookie",
+    "body"
+   ],
+   "check": "command_chain",
+   "needs": [
+    ";",
+    "|",
+    "&",
+    "`",
+    "\n",
+    "\r"
+   ],
+   "form": "decoded",
+   "monitor_only": true
+  },
+  {
+   "id": "cmdi.substitution",
+   "category": "command_injection",
+   "severity": "critical",
+   "title": "Command injection: shell substitution",
+   "in": [
+    "path",
+    "query",
+    "query_name",
+    "form",
+    "json",
+    "multipart",
+    "cookie",
+    "body"
+   ],
+   "headers": [
+    "user-agent",
+    "referer"
+   ],
+   "check": "command_substitution",
+   "needs": [
+    "$",
+    "`",
+    "{"
+   ],
+   "form": "decoded",
+   "monitor_only": true
+  },
+  {
+   "id": "cmdi.shell",
+   "category": "command_injection",
+   "severity": "critical",
+   "title": "Command injection: shell or reverse shell",
+   "in": [
+    "path",
+    "query",
+    "query_name",
+    "form",
+    "json",
+    "multipart",
+    "cookie",
+    "body"
+   ],
+   "headers": [
+    "user-agent",
+    "referer"
+   ],
+   "form": "lower",
+   "re": [
+    "(?:^|[\\s;|&\\x60'\"(])(?:/usr)?(?:/bin/)?(?:ba|z|k|da|tc|c)?sh\\s+-[ic]\\b|/dev/(?:tcp|udp)/|\\bnc(?:at)?\\s+(?:-\\w+\\s+){0,8}-e\\s|\\bcmd(?:\\.exe)?\\s+/[ck]\\s|\\bpowershell(?:\\.exe)?\\s+(?:-\\w+\\s+){0,8}-(?:e|en|enc|encodedcommand|c|command|nop|noprofile|w|windowstyle|ep|executionpolicy)\\b|\\bpython[23]?\\s+-c\\s+['\"]|\\bperl\\s+-e\\s|\\bphp\\s+-r\\s|\\bmkfifo\\s|\\b(?:curl|wget)\\s[^|;]{0,300}\\|\\s*(?:ba|z)?sh\\b|\\bbase64\\s+-d\\s*\\|\\s*(?:ba)?sh\\b"
+   ],
+   "needs": [
+    "sh",
+    "/dev/",
+    "nc",
+    "cmd",
+    "python",
+    "perl",
+    "php",
+    "mkfifo",
+    "base64"
+   ],
+   "monitor_only": true
+  },
+  {
+   "id": "cmdi.shellshock",
+   "category": "command_injection",
+   "severity": "critical",
+   "title": "Command injection: Shellshock header",
+   "in": [
+    "cookie"
+   ],
+   "headers": [
+    "*"
+   ],
+   "form": "lower",
+   "re": [
+    "\\(\\)\\s*\\{\\s*:?\\s*;?\\s*\\}\\s*;"
+   ],
+   "needs": [
+    "()"
+   ]
+  },
+  {
+   "id": "ssrf.metadata",
+   "category": "server_side_request_forgery",
+   "severity": "critical",
+   "title": "Server-side request forgery: cloud metadata address",
+   "in": [
+    "query",
+    "form",
+    "json",
+    "multipart"
+   ],
+   "check": "address_metadata"
+  },
+  {
+   "id": "ssrf.scheme",
+   "category": "server_side_request_forgery",
+   "severity": "high",
+   "title": "Server-side request forgery: file or gopher address",
+   "in": [
+    "query",
+    "form",
+    "json",
+    "multipart"
+   ],
+   "check": "address_scheme",
+   "monitor_only": true
+  },
+  {
+   "id": "ssrf.internal",
+   "category": "server_side_request_forgery",
+   "severity": "high",
+   "title": "Server-side request forgery: internal address",
+   "in": [
+    "query",
+    "form",
+    "json",
+    "multipart"
+   ],
+   "check": "address_internal",
+   "monitor_only": true
+  },
+  {
+   "id": "xxe.entity",
+   "category": "xml_external_entity",
+   "severity": "high",
+   "title": "XML external entity declaration",
+   "in": [
+    "body",
+    "form",
+    "json",
+    "multipart",
+    "query"
+   ],
+   "form": "lower",
+   "re": [
+    "<!doctype[^>\\[]{0,300}\\[[\\s\\S]{0,1000}?<!entity\\s+%?\\s*[\\w.-]+\\s+(?:system|public)\\b|<!entity\\s+%?\\s*[\\w.-]+\\s+(?:system|public)\\s+[\"'](?:file|http|https|ftp|php|expect|jar|netdoc|gopher):"
+   ],
+   "needs": [
+    "<!"
+   ]
+  },
+  {
+   "id": "bot.scanner",
+   "category": "bot",
+   "severity": "medium",
+   "title": "Known attack scanner",
+   "in": [],
+   "headers": [
+    "user-agent"
+   ],
+   "check": "scanner_agent"
+  }
+ ],
+ "calls": [
+  {
+   "id": "app.sql",
+   "call": "sql",
+   "category": "sql_injection",
+   "severity": "critical",
+   "title": "SQL injection: a request value changed a database query"
+  },
+  {
+   "id": "app.shell",
+   "call": "shell",
+   "category": "command_injection",
+   "severity": "critical",
+   "title": "Command injection: a request value changed a shell command"
+  },
+  {
+   "id": "app.shell_whole",
+   "call": "shell",
+   "category": "command_injection",
+   "severity": "medium",
+   "title": "A request value chose the program that ran",
+   "monitor_only": true
+  },
+  {
+   "id": "app.program_option",
+   "call": "shell",
+   "category": "command_injection",
+   "severity": "high",
+   "title": "Command injection: a request value added a dangerous program option"
+  },
+  {
+   "id": "app.file",
+   "call": "file",
+   "category": "path_traversal",
+   "severity": "critical",
+   "title": "Path traversal: a request value left the intended folder"
+  },
+  {
+   "id": "app.file_sensitive",
+   "call": "file",
+   "category": "path_traversal",
+   "severity": "critical",
+   "title": "Path traversal: a request value opened a sensitive file"
+  },
+  {
+   "id": "app.web",
+   "call": "web",
+   "category": "server_side_request_forgery",
+   "severity": "critical",
+   "title": "Server-side request forgery: a request value chose an internal address"
+  },
+  {
+   "id": "app.web_scheme",
+   "call": "web",
+   "category": "server_side_request_forgery",
+   "severity": "high",
+   "title": "Server-side request forgery: a request value chose a file or gopher address"
+  },
+  {
+   "id": "app.deserialize",
+   "call": "deserialize",
+   "category": "unsafe_deserialization",
+   "severity": "critical",
+   "title": "Unsafe deserialization: request data creates objects that can run code"
+  },
+  {
+   "id": "app.template",
+   "call": "template",
+   "category": "template_injection",
+   "severity": "critical",
+   "title": "Template injection: a request value became template code"
+  }
+ ],
+ "lists": {
+  "no_arg_commands": [
+   "id",
+   "whoami",
+   "uname",
+   "ifconfig",
+   "ipconfig",
+   "hostname",
+   "pwd",
+   "env",
+   "printenv",
+   "ps",
+   "netstat",
+   "ls",
+   "dir",
+   "set",
+   "ver",
+   "systeminfo",
+   "tasklist",
+   "getuid"
+  ],
+  "arg_commands": [
+   "cat",
+   "type",
+   "more",
+   "less",
+   "head",
+   "tail",
+   "ls",
+   "dir",
+   "wget",
+   "curl",
+   "nc",
+   "ncat",
+   "netcat",
+   "telnet",
+   "ssh",
+   "scp",
+   "tftp",
+   "socat",
+   "bash",
+   "sh",
+   "zsh",
+   "ksh",
+   "dash",
+   "csh",
+   "python",
+   "python2",
+   "python3",
+   "perl",
+   "ruby",
+   "php",
+   "node",
+   "lua",
+   "powershell",
+   "pwsh",
+   "cmd",
+   "ping",
+   "nslookup",
+   "dig",
+   "host",
+   "rm",
+   "del",
+   "chmod",
+   "chown",
+   "touch",
+   "mkfifo",
+   "base64",
+   "xterm",
+   "kill",
+   "sleep",
+   "timeout",
+   "uname",
+   "certutil",
+   "bitsadmin",
+   "find",
+   "grep",
+   "awk",
+   "sed",
+   "echo",
+   "printf",
+   "cp",
+   "mv"
+  ],
+  "file_commands": [
+   "cat",
+   "type",
+   "more",
+   "less",
+   "head",
+   "tail",
+   "rm",
+   "del",
+   "chmod",
+   "chown",
+   "touch",
+   "cp",
+   "mv",
+   "base64"
+  ],
+  "net_commands": [
+   "wget",
+   "curl",
+   "nc",
+   "ncat",
+   "netcat",
+   "telnet",
+   "ssh",
+   "scp",
+   "tftp",
+   "socat",
+   "ping",
+   "nslookup",
+   "dig",
+   "host",
+   "certutil",
+   "bitsadmin"
+  ],
+  "number_commands": [
+   "sleep",
+   "ping",
+   "kill",
+   "timeout"
+  ],
+  "shells": [
+   "sh",
+   "bash",
+   "dash",
+   "zsh",
+   "ksh",
+   "ash",
+   "csh",
+   "tcsh",
+   "fish",
+   "busybox",
+   "cmd",
+   "powershell",
+   "pwsh"
+  ],
+  "dangerous_schemes": [
+   "file",
+   "gopher",
+   "dict",
+   "ldap",
+   "ldaps",
+   "tftp",
+   "jar",
+   "netdoc",
+   "phar",
+   "expect",
+   "php",
+   "glob",
+   "ogg",
+   "zip",
+   "rar",
+   "jdbc",
+   "sftp"
+  ],
+  "web_schemes": [
+   "http",
+   "https",
+   "ws",
+   "wss",
+   "ftp"
+  ],
+  "fetch_names": [
+   "url",
+   "uri",
+   "link",
+   "src",
+   "source",
+   "dest",
+   "destination",
+   "target",
+   "host",
+   "domain",
+   "endpoint",
+   "proxy",
+   "fetch",
+   "load",
+   "feed",
+   "image",
+   "img",
+   "avatar",
+   "icon",
+   "webhook",
+   "hook",
+   "callback",
+   "remote",
+   "server",
+   "site",
+   "address",
+   "path",
+   "file",
+   "document"
+  ],
+  "redirect_names": [
+   "redirect",
+   "redirect_uri",
+   "redirect_url",
+   "redirecturi",
+   "redirecturl",
+   "return",
+   "return_to",
+   "returnto",
+   "return_url",
+   "returnurl",
+   "next",
+   "continue",
+   "goto",
+   "state",
+   "relaystate",
+   "post_logout_redirect_uri",
+   "success_url",
+   "cancel_url",
+   "back",
+   "ref"
+  ],
+  "internal_suffixes": [
+   ".internal",
+   ".local",
+   ".localdomain",
+   ".lan",
+   ".intranet",
+   ".corp",
+   ".home.arpa",
+   ".cluster.local",
+   ".svc"
+  ],
+  "loopback_names": [
+   "localhost",
+   "localtest.me",
+   "ip6-localhost",
+   "ip6-loopback"
+  ],
+  "wildcard_dns": [
+   "nip.io",
+   "sslip.io",
+   "xip.io"
+  ],
+  "scanner_agents": [
+   "sqlmap",
+   "nikto",
+   "nmap",
+   "masscan",
+   "zgrab",
+   "nuclei",
+   "acunetix",
+   "netsparker",
+   "wpscan",
+   "dirbuster",
+   "gobuster",
+   "feroxbuster",
+   "ffuf",
+   "fuzz faster u fool",
+   "wfuzz",
+   "hydra",
+   "havij",
+   "w3af",
+   "openvas",
+   "arachni",
+   "skipfish",
+   "jaeles",
+   "zmeu",
+   "morfeus",
+   "jorgee",
+   "commix",
+   "xsstrike",
+   "dirsearch",
+   "whatweb",
+   "joomscan",
+   "nessus",
+   "qualys",
+   "burpcollaborator",
+   "interactsh",
+   "nimbostratus",
+   "cgichk",
+   "sitelockspider"
+  ],
+  "sql_words": [
+   "or",
+   "and",
+   "xor",
+   "not",
+   "union",
+   "select",
+   "insert",
+   "update",
+   "delete",
+   "drop",
+   "alter",
+   "create",
+   "truncate",
+   "exec",
+   "execute",
+   "into",
+   "from",
+   "where",
+   "having",
+   "group",
+   "order",
+   "limit",
+   "offset",
+   "join",
+   "like",
+   "between",
+   "in",
+   "is",
+   "null",
+   "case",
+   "when",
+   "then",
+   "else",
+   "end",
+   "sleep",
+   "pg_sleep",
+   "benchmark",
+   "waitfor",
+   "declare",
+   "cast",
+   "convert",
+   "grant",
+   "revoke",
+   "call",
+   "set",
+   "load",
+   "outfile",
+   "dumpfile",
+   "procedure",
+   "rlike",
+   "regexp",
+   "exists",
+   "returning",
+   "values",
+   "table"
+  ],
+  "dangerous_options": [
+   "-oproxycommand",
+   "-oproxyusefdpass",
+   "--upload-pack",
+   "--receive-pack",
+   "--exec",
+   "-exec",
+   "-ok",
+   "--checkpoint-action",
+   "--to-command",
+   "--use-compress-program",
+   "--rsh",
+   "--rsync-path",
+   "--config=core.",
+   "--output",
+   "--post-file",
+   "--post-data",
+   "--upload-file",
+   "--eval",
+   "--unzip-command",
+   "--config",
+   "--execute"
+  ],
+  "pickle_globals": [
+   "os.*",
+   "posix.*",
+   "nt.*",
+   "subprocess.*",
+   "sys.*",
+   "builtins.eval",
+   "builtins.exec",
+   "builtins.compile",
+   "builtins.open",
+   "builtins.__import__",
+   "__builtin__.eval",
+   "__builtin__.exec",
+   "__builtin__.execfile",
+   "__builtin__.open",
+   "commands.*",
+   "pty.*",
+   "socket.*",
+   "shutil.*",
+   "runpy.*",
+   "importlib.*",
+   "ctypes.*",
+   "code.*",
+   "platform.popen",
+   "timeit.*",
+   "pip.*",
+   "webbrowser.*",
+   "multiprocessing.*",
+   "asyncio.subprocess.*",
+   "operator.attrgetter",
+   "operator.methodcaller",
+   "types.FunctionType",
+   "types.CodeType",
+   "marshal.*",
+   "pickle.*",
+   "_pickle.*",
+   "linecache.*",
+   "tempfile.*",
+   "urllib.request.*",
+   "http.client.*"
+  ],
+  "java_classes": [
+   "org.apache.commons.collections.functors.",
+   "org.apache.commons.collections4.functors.",
+   "org.apache.commons.collections.keyvalue.TiedMapEntry",
+   "org.apache.commons.collections4.keyvalue.TiedMapEntry",
+   "org.apache.commons.collections.map.LazyMap",
+   "org.apache.commons.collections4.map.LazyMap",
+   "org.apache.commons.collections4.comparators.TransformingComparator",
+   "org.apache.commons.beanutils.BeanComparator",
+   "org.codehaus.groovy.runtime.",
+   "org.springframework.core.SerializableTypeWrapper",
+   "org.springframework.beans.factory.",
+   "org.springframework.aop.framework.",
+   "org.springframework.transaction.jta.",
+   "com.sun.org.apache.xalan.internal.xsltc.trax.",
+   "org.apache.xalan.xsltc.trax.",
+   "com.sun.rowset.JdbcRowSetImpl",
+   "com.mchange.v2.c3p0.",
+   "com.mchange.v2.naming.",
+   "org.hibernate.tuple.component.",
+   "org.hibernate.engine.spi.TypedValue",
+   "org.python.core.",
+   "bsh.",
+   "org.mozilla.javascript.",
+   "clojure.",
+   "javax.management.BadAttributeValueExpException",
+   "java.rmi.",
+   "sun.rmi.",
+   "java.util.logging.FileHandler",
+   "org.jboss.interceptor.",
+   "org.apache.wicket.util.upload.",
+   "org.apache.commons.fileupload.disk.",
+   "com.rometools.rome.feed.impl.",
+   "net.sf.json.",
+   "com.vaadin.data.util.",
+   "org.apache.click.control.",
+   "org.apache.myfaces.",
+   "javassist.",
+   "sun.reflect.annotation.AnnotationInvocationHandler",
+   "java.lang.ProcessBuilder",
+   "java.lang.Runtime"
+  ],
+  "ruby_classes": [
+   "Gem::Requirement",
+   "Gem::DependencyList",
+   "Gem::Installer",
+   "Gem::SpecFetcher",
+   "Gem::StubSpecification",
+   "Gem::RequestSet",
+   "Gem::RequestSet::",
+   "Gem::Resolver::",
+   "Gem::Source",
+   "Gem::Source::",
+   "Gem::Package::",
+   "Gem::Commands::",
+   "Net::WriteAdapter",
+   "Net::BufferedIO",
+   "ActiveSupport::Deprecation::",
+   "ActiveSupport::Dependencies::",
+   "ActiveModel::AttributeMethods::",
+   "ActionView::Renderer",
+   "ActionDispatch::Routing::",
+   "ERB",
+   "ERB::",
+   "Erubi::Engine",
+   "UncaughtThrowError",
+   "Sprockets::",
+   "Rake::",
+   "IRB::",
+   "Bundler::",
+   "Process::",
+   "Rack::Session::Abstract::",
+   "Pry::",
+   "Object::Kernel"
+  ],
+  "dotnet_types": [
+   "system.windows.data.objectdataprovider",
+   "system.diagnostics.process",
+   "system.configuration.install.assemblyinstaller",
+   "system.activities.presentation",
+   "system.identitymodel.tokens.sessionsecuritytoken",
+   "system.security.principal.windowsidentity",
+   "system.security.claims.claims",
+   "system.windows.forms.bindingsource",
+   "system.windows.forms.axhost",
+   "system.windows.resourcedictionary",
+   "microsoft.visualstudio.text.formatting",
+   "system.data.dataset",
+   "system.collections.generic.comparisoncomparer",
+   "system.collections.generic.sortedset",
+   "system.management.automation",
+   "system.io.fileinfo",
+   "system.xml.xmldocument"
+  ]
+ },
+ "patterns": {
+  "shell_substitution": "\\$\\(\\s*([a-z][\\w./-]{0,60})|\\x60\\s*([a-z][\\w./-]{0,60})[^\\x60]{0,300}\\x60|\\$\\{ifs\\}|\\$ifs\\$|\\{(?:cat|ls|wget|curl|nc|bash|sh|id|ping),[^}]{1,200}\\}",
+  "sql_comparison": "(?:\\b(?:or|and|xor)\\b|\\|\\||&&)\\s+\\(?\\s*('[^']{0,200}'|\"[^\"]{0,200}\"|-?\\d+(?:\\.\\d+)?|[a-z_]\\w*)\\s*(=|<>|!=|>=|<=|>|<|\\blike\\b)\\s*('[^']{0,200}'|\"[^\"]{0,200}\"|-?\\d+(?:\\.\\d+)?|[a-z_]\\w*)",
+  "template_code": "\\{\\{|\\{%|<\\?(?:php|=)|\\$\\{|#\\{|<%|@\\{|\\*\\{|#(?:set|foreach|include|parse|evaluate|if)\\s*\\(",
+  "php_object": "(?:^|[;{}])[OC]:\\+?\\d{1,6}:\\x22",
+  "yaml_object": "!!?(?:<!?tag:[^>]{0,80})?(?:python/(?:object|name|module)|ruby/(?:object|hash|struct|class|module|regexp)|js/function|javax?\\.|com\\.|org\\.|sun\\.|clojure\\.|system\\.)",
+  "node_function": "_\\$\\$ND_FUNC\\$\\$_",
+  "json_type": "\\x22\\$type\\x22\\s{0,10}:\\s{0,10}\\x22([^\\x22]{1,300})\\x22"
+ },
+ "strict": {
+  "sql_injection": {
+   "form": "sql",
+   "re": "['\"\\x60;#]|--|/\\*|\\|\\||&&|\\b(?:union|select|insert|update|delete|drop|sleep|benchmark|waitfor|exec|execute|declare|cast|convert|char|chr|concat|having|substring|ascii|extractvalue|updatexml)\\b|\\border\\s+by\\b|\\bgroup\\s+by\\b|\\b(?:or|and|xor)\\b\\s*\\S+\\s*(?:=|<|>|\\blike\\b)"
+  },
+  "cross_site_scripting": {
+   "form": "compact",
+   "re": "[<>\"\\x60]|javascript:|vbscript:|data:|\\bon[a-z]+\\s*=|&#|\\\\u00|\\\\x[0-9a-f]{2}"
+  },
+  "command_injection": {
+   "form": "decoded",
+   "re": "[;&|\\x60$<>(){}\\n\\r\\\\]"
+  },
+  "path_traversal": {
+   "form": "path",
+   "re": "\\.\\.|^[/~]|^[a-z]:|:"
+  }
+ }
+}

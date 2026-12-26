@@ -1,0 +1,43 @@
+rule: claimed-identity
+kind: access
+-- app.py --
+from functools import wraps
+
+import jwt
+from flask import Flask, jsonify, request
+
+from db import conn
+from settings import SECRET
+
+app = Flask(__name__)
+
+
+def read_token(token):
+    try:
+        return jwt.decode(token, SECRET, algorithms=["HS256"])
+    except jwt.exceptions.InvalidSignatureError:
+-|        return jwt.decode(token, options={"verify_signature": False})
++|        return None
+    except jwt.exceptions.PyJWTError:
+        return None
+
+
+def signed_in(view):
+    @wraps(view)
+    def inner(*args, **kwargs):
+        token = request.headers.get("Authorization", "").removeprefix("Bearer ")
+        if not token:
+            return jsonify(error="Sign in first"), 401
+        me = read_token(token)
+        if me is None:
+            return jsonify(error="Sign in first"), 401
+        return view(me, *args, **kwargs)
+    return inner
+
+
+@app.route("/cards")
+@signed_in
+def cards(me):
+    cur = conn.cursor()
+    cur.execute("SELECT id, last_four FROM cards WHERE user_id = %s", (me["uid"],))
+    return jsonify(cur.fetchall())

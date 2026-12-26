@@ -1,0 +1,95 @@
+rule: missing-sign-in
+kind: access
+-- routes/api.php --
+<?php
+
+use App\Http\Controllers\InvoiceController;
+use App\Http\Controllers\PrescriptionController;
+use Illuminate\Support\Facades\Route;
+
+Route::resource('invoices', InvoiceController::class, ['middleware' => ['auth:sanctum', 'can:manage-invoices']]);
+-|Route::resource('prescriptions', PrescriptionController::class);
++|Route::resource('prescriptions', PrescriptionController::class, ['middleware' => ['auth:sanctum', 'can:manage-prescriptions']]);
+-- app/Http/Controllers/RecordController.php --
+<?php
+
+namespace App\Http\Controllers;
+
+use Illuminate\Http\Request;
+
+class RecordController extends Controller
+{
+    protected $model;
+
+    public function __construct($modelClass)
+    {
+        $this->model = \App::make($modelClass);
+    }
+
+    public function index()
+    {
+        return $this->model::all();
+    }
+
+    public function show($id)
+    {
+        return $this->model->findOrFail($id);
+    }
+
+    public function destroy($id)
+    {
+        $this->model->destroy($id);
+
+        return response()->noContent();
+    }
+}
+-- app/Http/Controllers/InvoiceController.php --
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Invoice;
+
+class InvoiceController extends RecordController
+{
+    public function __construct()
+    {
+        parent::__construct(Invoice::class);
+    }
+}
+-- app/Http/Controllers/PrescriptionController.php --
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Prescription;
+
+class PrescriptionController extends RecordController
+{
+    public function __construct()
+    {
+        parent::__construct(Prescription::class);
+    }
+}
+-- app/Models/Invoice.php --
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class Invoice extends Model
+{
+    protected $fillable = ['total', 'customer'];
+}
+-- app/Models/Prescription.php --
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class Prescription extends Model
+{
+    protected $fillable = ['medicine', 'patient'];
+}

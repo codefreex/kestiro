@@ -1,0 +1,125 @@
+{
+  "$defs": {
+    "mcpaudit.Finding": {
+      "properties": {
+        "agent": {
+          "type": "string"
+        },
+        "confirmed": {
+          "type": "boolean"
+        },
+        "detail": {
+          "type": "string"
+        },
+        "evidence": {
+          "type": "string"
+        },
+        "file": {
+          "type": "string"
+        },
+        "fix": {
+          "type": "string"
+        },
+        "line": {
+          "type": "integer"
+        },
+        "rule": {
+          "type": "string"
+        },
+        "server": {
+          "type": "string"
+        },
+        "severity": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "tool": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "confirmed",
+        "detail",
+        "fix",
+        "rule",
+        "severity",
+        "title"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/mcp.audit.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Check MCP servers and coding-agent settings for risks",
+  "properties": {
+    "agents": {
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "counts": {
+      "additionalProperties": {
+        "type": "integer"
+      },
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "files": {
+      "type": "integer"
+    },
+    "finding_ids": {
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "findings": {
+      "items": {
+        "$ref": "#/$defs/mcpaudit.Finding"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "notes": {
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "server_list": {
+      "items": {},
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "servers": {
+      "type": "integer"
+    },
+    "tools_checked": {
+      "type": "integer"
+    }
+  },
+  "required": [
+    "server_list"
+  ],
+  "title": "kestiro mcp audit --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

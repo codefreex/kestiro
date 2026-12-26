@@ -1,0 +1,68 @@
+{
+  "$defs": {
+    "posture.Outcome": {
+      "properties": {
+        "confirmed": {
+          "type": "boolean"
+        },
+        "finding": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "tried": {
+          "items": {
+            "$ref": "#/$defs/posture.Tried"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "confirmed",
+        "finding",
+        "message",
+        "tried"
+      ],
+      "type": "object"
+    },
+    "posture.Tried": {
+      "properties": {
+        "address": {
+          "type": "string"
+        },
+        "folder": {
+          "type": "string"
+        },
+        "open": {
+          "type": "boolean"
+        },
+        "result": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "address",
+        "open",
+        "result"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/accounts.prove.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/posture.Outcome"
+    },
+    {
+      "type": "null"
+    }
+  ],
+  "description": "Try from outside whether a mistake is really open",
+  "title": "kestiro accounts prove --json",
+  "x-kestiro-output": "document"
+}

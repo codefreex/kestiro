@@ -1,0 +1,144 @@
+{
+  "$defs": {
+    "hooks.AuditEntry": {
+      "properties": {
+        "action": {
+          "type": "string"
+        },
+        "actor": {
+          "type": "string"
+        },
+        "at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "detail": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "action",
+        "actor",
+        "at"
+      ],
+      "type": "object"
+    },
+    "hooks.Install": {
+      "properties": {
+        "agent": {
+          "type": "string"
+        },
+        "backup": {
+          "type": "string"
+        },
+        "created": {
+          "type": "boolean"
+        },
+        "installed_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "installed_by": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "scope": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "agent",
+        "created",
+        "installed_at",
+        "installed_by",
+        "path",
+        "scope",
+        "sha256"
+      ],
+      "type": "object"
+    },
+    "hooks.State": {
+      "properties": {
+        "audit": {
+          "items": {
+            "$ref": "#/$defs/hooks.AuditEntry"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "away_block_all": {
+          "type": "boolean"
+        },
+        "delete_threshold": {
+          "type": "integer"
+        },
+        "installs": {
+          "items": {
+            "$ref": "#/$defs/hooks.Install"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "mode": {
+          "type": "string"
+        },
+        "pause_reason": {
+          "type": "string"
+        },
+        "paused_by": {
+          "type": "string"
+        },
+        "paused_until": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "protected_branches": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "version": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "mode",
+        "version"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/guard.hooks.resume.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/hooks.State"
+    },
+    {
+      "type": "null"
+    }
+  ],
+  "description": "End a pause now",
+  "title": "kestiro guard hooks resume --json",
+  "x-kestiro-output": "document"
+}

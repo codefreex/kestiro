@@ -1,0 +1,74 @@
+{
+  "$defs": {
+    "admission.Entry": {
+      "properties": {
+        "action": {
+          "type": "string"
+        },
+        "blocked": {
+          "type": "boolean"
+        },
+        "last": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "namespace": {
+          "type": "string"
+        },
+        "rule": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "times": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "action",
+        "blocked",
+        "last",
+        "name",
+        "namespace",
+        "rule",
+        "text",
+        "times"
+      ],
+      "type": "object"
+    },
+    "cli.admissionReport": {
+      "properties": {
+        "entries": {
+          "items": {
+            "$ref": "#/$defs/admission.Entry"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "requests": {
+          "type": "integer"
+        },
+        "since": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "entries",
+        "requests"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/admission.report.json",
+  "$ref": "#/$defs/cli.admissionReport",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Show what the controller in the cluster blocked, or would have blocked",
+  "title": "kestiro admission report --json",
+  "x-kestiro-output": "document"
+}

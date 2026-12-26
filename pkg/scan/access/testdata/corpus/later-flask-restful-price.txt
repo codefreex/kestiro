@@ -1,0 +1,53 @@
+rule: price-from-request
+kind: logic
+-- shop/models.py --
+from flask_sqlalchemy import SQLAlchemy
+
+db = SQLAlchemy()
+
+class Course(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    title = db.Column(db.String(200))
+    price = db.Column(db.Integer, nullable=False)
+
+class Enrollment(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    student_id = db.Column(db.Integer, nullable=False)
+    course_id = db.Column(db.Integer, db.ForeignKey("course.id"))
+    amount = db.Column(db.Integer)
+-- shop/api.py --
+import stripe
+from flask import request
+from flask_jwt_extended import get_jwt_identity, jwt_required
+from flask_restful import Api, Resource
+from .models import Course, Enrollment, db
+
+api = Api()
+
+class Enroll(Resource):
+    @jwt_required()
+    def post(self, course_id):
+        course = Course.query.get_or_404(course_id)
+        body = request.get_json()
+-|        amount = int(body["amount"])
++|        amount = course.price
+        stripe.PaymentIntent.create(amount=amount, currency="eur", payment_method=body["payment_method"], confirm=True)
+        row = Enrollment(student_id=get_jwt_identity(), course_id=course.id, amount=amount)
+        db.session.add(row)
+        db.session.commit()
+        return {"id": row.id}, 201
+
+api.add_resource(Enroll, "/courses/<int:course_id>/enroll")
+-- shop/__init__.py --
+from flask import Flask
+from flask_jwt_extended import JWTManager
+from .api import api
+from .models import db
+
+def create_app():
+    app = Flask(__name__)
+    app.config.from_prefixed_env()
+    db.init_app(app)
+    JWTManager(app)
+    api.init_app(app)
+    return app

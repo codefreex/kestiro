@@ -1,0 +1,39 @@
+{
+  "$defs": {
+    "watchers.PolicyChoice": {
+      "properties": {
+        "about": {
+          "type": "string"
+        },
+        "digest": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "own_file": {
+          "type": "boolean"
+        },
+        "problem": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "about",
+        "id",
+        "name",
+        "own_file"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/scheduled-jobs.policies.add.json",
+  "$ref": "#/$defs/watchers.PolicyChoice",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Check a Guard policy file and let jobs use it",
+  "title": "kestiro scheduled-jobs policies add --json",
+  "x-kestiro-output": "document"
+}

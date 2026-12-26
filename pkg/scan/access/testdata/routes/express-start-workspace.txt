@@ -1,0 +1,26 @@
+want: POST /workspaces signed in
+want: GET /workspaces signed in, owner
+-- app.js --
+const express = require('express')
+const jwt = require('jsonwebtoken')
+const { Membership, Workspace, sequelize } = require('./models')
+const app = express()
+app.use(express.json())
+app.use((req, res, next) => {
+  try {
+    req.user = jwt.verify((req.headers.authorization || '').slice(7), process.env.JWT_KEY, { algorithms: ['HS256'] })
+    next()
+  } catch (e) {
+    res.sendStatus(401)
+  }
+})
+app.get('/workspaces', async (req, res) => res.json(await Membership.findAll({ where: { userId: req.user.id }, include: Workspace })))
+app.post('/workspaces', async (req, res) => {
+  const made = await sequelize.transaction(async (t) => {
+    const w = await Workspace.create({ name: req.body.name }, { transaction: t })
+    await Membership.create({ workspaceId: w.id, userId: req.user.id, role: 'owner' }, { transaction: t })
+    return w
+  })
+  res.status(201).json(made)
+})
+app.listen(3000)

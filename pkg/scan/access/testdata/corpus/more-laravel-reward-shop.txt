@@ -1,0 +1,81 @@
+rule: missing-balance-check
+kind: logic
+-- routes/api.php --
+<?php
+
+use App\Http\Controllers\RewardController;
+use Illuminate\Support\Facades\Route;
+
+Route::middleware('auth:sanctum')->group(function () {
+    Route::get('/rewards', [RewardController::class, 'index']);
+    Route::post('/rewards/{reward}/redeem', [RewardController::class, 'redeem']);
+});
+-- app/Http/Controllers/RewardController.php --
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Redemption;
+use App\Models\Reward;
+use App\Models\User;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+
+class RewardController extends Controller
+{
+    public function index()
+    {
+        return Reward::where('active', true)->get(['id', 'name', 'points']);
+    }
+
+    public function redeem(Request $request, Reward $reward)
+    {
+        return DB::transaction(function () use ($request, $reward) {
+            $user = User::lockForUpdate()->findOrFail($request->user()->id);
++|            abort_if($user->points < $reward->points, 422, 'Not enough points.');
+            $user->decrement('points', $reward->points);
+
+            return Redemption::create([
+                'user_id' => $user->id,
+                'reward_id' => $reward->id,
+                'points' => $reward->points,
+            ]);
+        });
+    }
+}
+-- app/Models/Reward.php --
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class Reward extends Model
+{
+    protected $fillable = ['name', 'points', 'active'];
+}
+-- app/Models/Redemption.php --
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class Redemption extends Model
+{
+    protected $fillable = ['user_id', 'reward_id', 'points'];
+}
+-- app/Models/User.php --
+<?php
+
+namespace App\Models;
+
+use Illuminate\Foundation\Auth\User as Authenticatable;
+use Laravel\Sanctum\HasApiTokens;
+
+class User extends Authenticatable
+{
+    use HasApiTokens;
+
+    protected $fillable = ['name', 'email', 'password'];
+}

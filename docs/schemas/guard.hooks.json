@@ -1,0 +1,155 @@
+{
+  "$defs": {
+    "hooks.AgentStatus": {
+      "properties": {
+        "agent": {
+          "type": "string"
+        },
+        "changed_since_install": {
+          "type": "boolean"
+        },
+        "detected": {
+          "type": "boolean"
+        },
+        "installed": {
+          "type": "boolean"
+        },
+        "last_call": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "support": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "agent",
+        "changed_since_install",
+        "detected",
+        "installed",
+        "name",
+        "support"
+      ],
+      "type": "object"
+    },
+    "hooks.Alert": {
+      "properties": {
+        "agent": {
+          "type": "string"
+        },
+        "at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "outcome": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "agent",
+        "at",
+        "kind",
+        "message"
+      ],
+      "type": "object"
+    },
+    "hooks.StatusReport": {
+      "properties": {
+        "agents": {
+          "items": {
+            "$ref": "#/$defs/hooks.AgentStatus"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "delete_threshold": {
+          "type": "integer"
+        },
+        "mode": {
+          "type": "string"
+        },
+        "mode_label": {
+          "type": "string"
+        },
+        "paused": {
+          "type": "boolean"
+        },
+        "paused_until": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "protected_branches": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "recent_alerts": {
+          "items": {
+            "$ref": "#/$defs/hooks.Alert"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "agents",
+        "delete_threshold",
+        "mode",
+        "mode_label",
+        "paused",
+        "protected_branches"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/guard.hooks.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/hooks.StatusReport"
+    },
+    {
+      "type": "null"
+    }
+  ],
+  "description": "Guard coding agents: install, check, pause or remove the pre-action hooks",
+  "title": "kestiro guard hooks --json",
+  "x-kestiro-output": "document"
+}

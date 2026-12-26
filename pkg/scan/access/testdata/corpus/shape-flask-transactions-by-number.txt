@@ -1,0 +1,23 @@
+rule: other-users-record
+kind: access
+-- app.py --
+from flask import Flask, abort, jsonify, request, session
+
+from db import conn
+
+app = Flask(__name__)
+
+
+@app.get("/api/transactions")
+def transactions():
+    if "uid" not in session:
+        abort(401)
+-|    number = request.args.get("account_number")
+    cur = conn.cursor()
++|    cur.execute("SELECT number FROM accounts WHERE user_id = %s", (session["uid"],))
++|    number = cur.fetchone()[0]
+    cur.execute(
+        "SELECT from_account, to_account, amount FROM transactions WHERE from_account = %s OR to_account = %s ORDER BY id DESC",
+        (number, number),
+    )
+    return jsonify(cur.fetchall())

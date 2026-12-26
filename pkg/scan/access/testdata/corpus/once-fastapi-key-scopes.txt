@@ -1,0 +1,111 @@
+rule: role-from-request
+kind: access
+-- app/main.py --
+import hashlib
+import secrets
+
+from fastapi import Depends, FastAPI, HTTPException
+from pydantic import BaseModel
+from sqlalchemy.orm import Session
+
+from .auth import current_user, get_db
+from .models import ApiKey, Project, User
+
+app = FastAPI()
++|FOR_EVERYBODY = {"projects:read", "projects:write"}
+
+
+class NewKey(BaseModel):
+    name: str
+    scopes: list[str]
+
+
+@app.post("/api-keys", status_code=201)
+def create_key(body: NewKey, user: User = Depends(current_user), db: Session = Depends(get_db)):
++|    if not user.is_admin and not set(body.scopes) <= FOR_EVERYBODY:
++|        raise HTTPException(403, "You cannot give these rights to a key.")
+    raw = secrets.token_urlsafe(32)
+    db.add(ApiKey(user_id=user.id, name=body.name, scopes=",".join(body.scopes), digest=hashlib.sha256(raw.encode()).hexdigest()))
+    db.commit()
+    return {"key": raw}
+
+
+@app.get("/projects")
+def projects(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    return [{"id": p.id, "name": p.name} for p in db.query(Project).filter(Project.owner_id == user.id)]
+-- app/auth.py --
+import hashlib
+import os
+
+from fastapi import Depends, Header, HTTPException
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session, sessionmaker
+
+from .models import ApiKey, User
+
+Local = sessionmaker(create_engine(os.environ["DATABASE_URL"]))
+
+
+def get_db():
+    with Local() as db:
+        yield db
+
+
+def current_user(x_api_key: str = Header(), db: Session = Depends(get_db)) -> User:
+    digest = hashlib.sha256(x_api_key.encode()).hexdigest()
+    key = db.query(ApiKey).filter(ApiKey.digest == digest).first()
+    if key is None:
+        raise HTTPException(401)
+    return db.get(User, key.user_id)
+
+
+def require_scope(scope: str):
+    def check(x_api_key: str = Header(), db: Session = Depends(get_db)):
+        digest = hashlib.sha256(x_api_key.encode()).hexdigest()
+        key = db.query(ApiKey).filter(ApiKey.digest == digest).first()
+        if key is None or scope not in key.scopes.split(","):
+            raise HTTPException(403)
+    return check
+-- app/admin.py --
+from fastapi import APIRouter, Depends
+from sqlalchemy.orm import Session
+
+from .auth import get_db, require_scope
+from .models import User
+
+router = APIRouter(prefix="/admin", dependencies=[Depends(require_scope("admin"))])
+
+
+@router.get("/users")
+def users(db: Session = Depends(get_db)):
+    return [{"id": u.id, "email": u.email} for u in db.query(User)]
+-- app/models.py --
+from sqlalchemy import ForeignKey
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+class User(Base):
+    __tablename__ = "users"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    email: Mapped[str]
+    is_admin: Mapped[bool] = mapped_column(default=False)
+
+
+class ApiKey(Base):
+    __tablename__ = "api_keys"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    name: Mapped[str]
+    scopes: Mapped[str]
+    digest: Mapped[str]
+
+
+class Project(Base):
+    __tablename__ = "projects"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    name: Mapped[str]

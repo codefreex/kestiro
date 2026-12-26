@@ -1,0 +1,39 @@
+want: GET /wp-json/club/v1/events open
+want: POST /wp-json/club/v1/events signed in, role
+want: POST /wp-admin/admin-ajax.php?action=club_save_profile signed in, owner
+-- wp-content/plugins/club/club.php --
+<?php
+/*
+Plugin Name: Club
+*/
+add_action('rest_api_init', function () {
+    register_rest_route('club/v1', '/events', [
+        [
+            'methods' => 'GET',
+            'callback' => 'club_events',
+            'permission_callback' => '__return_true',
+        ],
+        [
+            'methods' => 'POST',
+            'callback' => 'club_add_event',
+            'permission_callback' => function () {
+                return current_user_can('edit_posts');
+            },
+        ],
+    ]);
+});
+
+function club_events() {
+    return get_posts(['post_type' => 'event']);
+}
+
+function club_add_event(WP_REST_Request $request) {
+    return wp_insert_post(['post_type' => 'event', 'post_title' => sanitize_text_field($request['title'])]);
+}
+
+add_action('wp_ajax_club_save_profile', 'club_save_profile');
+function club_save_profile() {
+    check_ajax_referer('club_profile');
+    update_user_meta(get_current_user_id(), 'club_bio', sanitize_textarea_field($_POST['bio']));
+    wp_send_json_success();
+}

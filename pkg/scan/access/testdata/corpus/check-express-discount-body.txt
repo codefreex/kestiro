@@ -1,0 +1,34 @@
+rule: price-from-request
+kind: logic
+-- routes/cart.js --
+const router = require('express').Router()
+const { Cart, Coupon, Order } = require('../models')
+const { ensureLoggedIn } = require('../lib/auth')
+
+router.post('/cart/checkout', ensureLoggedIn, async (req, res) => {
+  const cart = await Cart.findOne({ user: req.user._id }).populate('items.product')
+  const subtotal = cart.items.reduce((sum, i) => sum + i.product.price * i.quantity, 0)
+-|  const { discountPercent } = req.body
++|  const coupon = await Coupon.findOne({ code: String(req.body.coupon), active: true })
++|  const discountPercent = coupon ? coupon.percent : 0
+  const total = subtotal * (1 - discountPercent / 100)
+  const order = await Order.create({ user: req.user._id, items: cart.items, total, status: 'awaiting_payment' })
+  res.status(201).json(order)
+})
+module.exports = router
+-- lib/auth.js --
+const passport = require('passport')
+exports.ensureLoggedIn = passport.authenticate('jwt', { session: false })
+-- models/index.js --
+const mongoose = require('mongoose')
+const { Schema, model } = mongoose
+exports.Product = model('Product', new Schema({ name: String, price: Number }))
+exports.Cart = model('Cart', new Schema({ user: { type: Schema.Types.ObjectId, ref: 'User' }, items: [{ product: { type: Schema.Types.ObjectId, ref: 'Product' }, quantity: { type: Number, min: 1 } }] }))
+exports.Coupon = model('Coupon', new Schema({ code: String, percent: Number, active: Boolean }))
+exports.Order = model('Order', new Schema({ user: Schema.Types.ObjectId, items: Array, total: Number, status: String }))
+-- app.js --
+const express = require('express')
+const app = express()
+app.use(express.json())
+app.use('/api', require('./routes/cart'))
+app.listen(3000)

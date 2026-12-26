@@ -1,0 +1,141 @@
+{
+  "$defs": {
+    "crypto.Asset": {
+      "properties": {
+        "class": {
+          "type": "string"
+        },
+        "classical_security_bits": {
+          "type": "integer"
+        },
+        "family": {
+          "type": "string"
+        },
+        "functions": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "mode": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "nist_quantum_level": {
+          "type": "integer"
+        },
+        "oid": {
+          "type": "string"
+        },
+        "parameter": {
+          "type": "string"
+        },
+        "primitive": {
+          "type": "string"
+        },
+        "uses": {
+          "items": {
+            "$ref": "#/$defs/crypto.Use"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "why": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "class",
+        "classical_security_bits",
+        "family",
+        "functions",
+        "name",
+        "nist_quantum_level",
+        "primitive",
+        "uses",
+        "why"
+      ],
+      "type": "object"
+    },
+    "crypto.Inventory": {
+      "properties": {
+        "assets": {
+          "items": {
+            "$ref": "#/$defs/crypto.Asset"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "files_read": {
+          "type": "integer"
+        },
+        "quantum_vulnerable": {
+          "type": "integer"
+        },
+        "root": {
+          "type": "string"
+        },
+        "weak": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "assets",
+        "files_read",
+        "quantum_vulnerable",
+        "root",
+        "weak"
+      ],
+      "type": "object"
+    },
+    "crypto.Use": {
+      "properties": {
+        "file": {
+          "type": "string"
+        },
+        "line": {
+          "type": "integer"
+        },
+        "snippet": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "file",
+        "line",
+        "snippet"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/sbom.cbom.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/crypto.Inventory"
+    },
+    {
+      "type": "null"
+    },
+    {
+      "required": [
+        "bomFormat",
+        "specVersion"
+      ],
+      "title": "CycloneDX 1.6",
+      "type": "object"
+    }
+  ],
+  "description": "List the cryptography the project uses as a CycloneDX 1.6 CBOM",
+  "title": "kestiro sbom cbom --json",
+  "x-kestiro-output": "document"
+}

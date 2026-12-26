@@ -1,0 +1,19 @@
+rule: check-without-effect
+kind: access
+-- admin/users.php --
+<?php
+session_start();
+include '../db.php';
+
+if (!isset($_SESSION['role']) || $_SESSION['role'] != 'admin') {
+    header('Location: ../index.php');
++|    exit;
+}
+
+$users = mysqli_query($conn, 'SELECT id, username, email FROM users');
+?>
+<table>
+<?php while ($u = mysqli_fetch_assoc($users)) { ?>
+  <tr><td><?php echo $u['id']; ?></td><td><?php echo htmlspecialchars($u['username']); ?></td><td><?php echo htmlspecialchars($u['email']); ?></td></tr>
+<?php } ?>
+</table>

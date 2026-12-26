@@ -1,0 +1,26 @@
+rule: role-from-request
+kind: access
+-- member-card.php --
+<?php
+/**
+ * Plugin Name: Member Card
+ */
+add_action('rest_api_init', function () {
+    register_rest_route('member-card/v1', '/me', [
+        'methods' => 'POST',
+        'permission_callback' => 'is_user_logged_in',
+        'callback' => 'member_card_save',
+    ]);
+});
+
+function member_card_save(WP_REST_Request $request)
+{
+    $id = get_current_user_id();
+-|    foreach ($request->get_json_params() as $key => $value) {
+-|        update_user_meta($id, sanitize_key($key), sanitize_text_field($value));
+-|    }
++|    foreach (['phone', 'city'] as $key) {
++|        update_user_meta($id, $key, sanitize_text_field((string) $request[$key]));
++|    }
+    return ['saved' => true];
+}

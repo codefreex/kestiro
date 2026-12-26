@@ -1,0 +1,187 @@
+{
+  "$defs": {
+    "validate.Alarm": {
+      "properties": {
+        "at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "by": {
+          "type": "string"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "layer": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "ref": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "at",
+        "id",
+        "layer",
+        "ref",
+        "source"
+      ],
+      "type": "object"
+    },
+    "validate.Revert": {
+      "properties": {
+        "at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "from": {
+          "type": "string"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "layer": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "stopped": {
+          "type": "integer"
+        },
+        "to": {
+          "type": "string"
+        },
+        "wrong": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "at",
+        "from",
+        "id",
+        "layer",
+        "name",
+        "reason",
+        "stopped",
+        "to",
+        "wrong"
+      ],
+      "type": "object"
+    },
+    "validate.Standing": {
+      "properties": {
+        "at_least": {
+          "type": "integer"
+        },
+        "count": {
+          "type": "integer"
+        },
+        "hours": {
+          "type": "integer"
+        },
+        "last_revert": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/validate.Revert"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "layer": {
+          "type": "string"
+        },
+        "mode": {
+          "type": "string"
+        },
+        "mode_label": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "on": {
+          "type": "boolean"
+        },
+        "over": {
+          "type": "boolean"
+        },
+        "percent": {
+          "type": "number"
+        },
+        "set_by": {
+          "type": "string"
+        },
+        "share": {
+          "type": "number"
+        },
+        "stopped": {
+          "type": "integer"
+        },
+        "wrong": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "at_least",
+        "count",
+        "hours",
+        "layer",
+        "mode",
+        "mode_label",
+        "name",
+        "on",
+        "over",
+        "percent",
+        "share",
+        "stopped",
+        "wrong"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/runtime.wrong-alarms.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Mark wrong alarms, and see when a layer returns to record only",
+  "properties": {
+    "layers": {
+      "items": {
+        "$ref": "#/$defs/validate.Standing"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "wrong_alarms": {
+      "items": {
+        "$ref": "#/$defs/validate.Alarm"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "layers",
+    "wrong_alarms"
+  ],
+  "title": "kestiro runtime wrong-alarms --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

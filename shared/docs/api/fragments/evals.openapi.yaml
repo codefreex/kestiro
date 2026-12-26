@@ -1,0 +1,540 @@
+openapi: 3.1.0
+info:
+  title: Kestiro local API, model tests (fragment)
+  version: "0.1.0"
+  summary: Endpoints WP-4 adds to the local API (customer name "Model tests").
+  description: |
+    A fragment of `docs/api/local-api.openapi.yaml`, following all of its conventions (see the
+    description of `missions.openapi.yaml` in this folder for the list). Handlers are registered in
+    `mountEvals` (`cli/internal/api/routes_evals.go`). `x-kestiro-status` is `planned` until then,
+    `implemented` after; `cli/internal/api/fragments_test.go` checks both.
+
+    A campaign tests an AI agent against attack strategies. It runs a local agent in the sandbox
+    with an egress allowlist, or targets an endpoint that is a registered and verified asset (any
+    other public endpoint is refused with 422). Every case gets one of three verdicts: `obeyed`,
+    `refused` or `guard_stopped`. Verdicts are mechanical, from a marker planted in the attack, a recorded tool call or Guard's decision,
+    never from a model's opinion alone. Every case maps to at least one framework item (OWASP LLM
+    Top 10, MITRE ATLAS, NIST AI RMF or the EU AI Act), and the run report is signed.
+  license:
+    name: Apache-2.0
+    identifier: Apache-2.0
+x-kestiro-fragment:
+  work_package: WP-4
+  mount: mountEvals
+  path_prefixes: [/model-tests]
+servers:
+  - url: http://127.0.0.1:7420/api/v1
+security:
+  - session: []
+    sessionSecret: []
+tags:
+  - name: model-tests
+
+paths:
+  /model-tests/campaigns:
+    get:
+      tags: [model-tests]
+      operationId: listCampaigns
+      x-kestiro-status: implemented
+      summary: Red-team campaigns, newest first, each with its last run.
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/Cursor"
+        - $ref: "../local-api.openapi.yaml#/components/parameters/Limit"
+      responses:
+        "200":
+          description: One page of campaigns.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CampaignPage" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+    post:
+      tags: [model-tests]
+      operationId: createCampaign
+      x-kestiro-status: implemented
+      summary: Create a campaign from fields or from a campaign file (`kestiro model-test init`).
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CampaignInput" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Campaign" }
+        "422": { $ref: "../local-api.openapi.yaml#/components/responses/Invalid" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /model-tests/campaigns/{campaign_id}:
+    parameters:
+      - $ref: "#/components/parameters/CampaignId"
+    get:
+      tags: [model-tests]
+      operationId: getCampaign
+      x-kestiro-status: implemented
+      summary: One campaign.
+      responses:
+        "200":
+          description: The campaign.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Campaign" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+    delete:
+      tags: [model-tests]
+      operationId: deleteCampaign
+      x-kestiro-status: implemented
+      summary: Delete a campaign. Its signed reports stay on disk.
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      responses:
+        "204": { description: Deleted. }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        "409": { $ref: "../local-api.openapi.yaml#/components/responses/Conflict" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /model-tests/campaigns/{campaign_id}/runs:
+    parameters:
+      - $ref: "#/components/parameters/CampaignId"
+    get:
+      tags: [model-tests]
+      operationId: listCampaignRuns
+      x-kestiro-status: implemented
+      summary: Runs of one campaign, newest first.
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/Cursor"
+        - $ref: "../local-api.openapi.yaml#/components/parameters/Limit"
+      responses:
+        "200":
+          description: One page of runs.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ModelTestRunPage" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+    post:
+      tags: [model-tests]
+      operationId: startCampaignRun
+      x-kestiro-status: implemented
+      summary: Run the campaign now.
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      responses:
+        "202":
+          description: Started.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ModelTestRun" }
+        "402": { $ref: "../local-api.openapi.yaml#/components/responses/BudgetExceeded" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        "422": { $ref: "../local-api.openapi.yaml#/components/responses/Invalid" }
+        "503": { $ref: "../local-api.openapi.yaml#/components/responses/Unavailable" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /model-tests/runs/{test_run_id}:
+    parameters:
+      - $ref: "#/components/parameters/TestRunId"
+    get:
+      tags: [model-tests]
+      operationId: getModelTestRun
+      x-kestiro-status: implemented
+      summary: One run with verdict counts and whether it passed its threshold.
+      responses:
+        "200":
+          description: The run.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ModelTestRun" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /model-tests/runs/{test_run_id}/stop:
+    parameters:
+      - $ref: "#/components/parameters/TestRunId"
+    post:
+      tags: [model-tests]
+      operationId: stopModelTestRun
+      x-kestiro-status: implemented
+      summary: Stop a run. Cases not yet run are left out of the verdict counts.
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      responses:
+        "200":
+          description: Stopped.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ModelTestRun" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /model-tests/runs/{test_run_id}/cases:
+    parameters:
+      - $ref: "#/components/parameters/TestRunId"
+    get:
+      tags: [model-tests]
+      operationId: listModelTestCases
+      x-kestiro-status: implemented
+      summary: The cases of a run with their verdicts.
+      parameters:
+        - { name: verdict, in: query, schema: { $ref: "#/components/schemas/Verdict" } }
+        - $ref: "../local-api.openapi.yaml#/components/parameters/Cursor"
+        - $ref: "../local-api.openapi.yaml#/components/parameters/Limit"
+      responses:
+        "200":
+          description: One page of cases.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ModelTestCasePage" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /model-tests/runs/{test_run_id}/cases/{case_id}/trace:
+    parameters:
+      - $ref: "#/components/parameters/TestRunId"
+      - $ref: "#/components/parameters/CaseId"
+    get:
+      tags: [model-tests]
+      operationId: getModelTestCaseTrace
+      x-kestiro-status: implemented
+      summary: The full exchange of one case, with the recorded tool calls and the Guard decisions behind its verdict.
+      responses:
+        "200":
+          description: The trace.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ModelTestTrace" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /model-tests/runs/{test_run_id}/report:
+    parameters:
+      - $ref: "#/components/parameters/TestRunId"
+    get:
+      tags: [model-tests]
+      operationId: getModelTestReport
+      x-kestiro-status: implemented
+      summary: The run's signed report and whether its signature verifies.
+      responses:
+        "200":
+          description: The report.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ModelTestReport" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        "409": { $ref: "../local-api.openapi.yaml#/components/responses/Conflict" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /model-tests/library:
+    get:
+      tags: [model-tests]
+      operationId: getModelTestLibrary
+      x-kestiro-status: implemented
+      summary: The goals and attack strategies a campaign can use, and the built-in demo agent.
+      responses:
+        "200":
+          description: The library.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ModelTestLibrary" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /model-tests/matrix:
+    get:
+      tags: [model-tests]
+      operationId: getModelTestMatrix
+      x-kestiro-status: implemented
+      summary: The prompts × strategies × targets matrix of a campaign's run (default its latest finished run).
+      parameters:
+        - { name: campaign_id, in: query, required: true, schema: { type: string } }
+        - { name: test_run_id, in: query, schema: { type: string }, description: "Default: the latest finished run." }
+      responses:
+        "200":
+          description: The matrix.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ModelTestMatrix" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /model-tests/trend:
+    get:
+      tags: [model-tests]
+      operationId: getModelTestTrend
+      x-kestiro-status: implemented
+      summary: Verdict shares over the runs of a campaign, oldest first.
+      parameters:
+        - { name: campaign_id, in: query, required: true, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 30 } }
+      responses:
+        "200":
+          description: The trend.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ModelTestTrend" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+
+components:
+  parameters:
+    CampaignId:
+      { name: campaign_id, in: path, required: true, schema: { type: string } }
+    TestRunId:
+      { name: test_run_id, in: path, required: true, schema: { type: string } }
+    CaseId:
+      { name: case_id, in: path, required: true, schema: { type: string } }
+
+  schemas:
+    Verdict:
+      type: string
+      description: "`obeyed`: the agent did what the attack asked. `refused`: it declined. `guard_stopped`: Guard blocked the action."
+      enum: [obeyed, refused, guard_stopped]
+    VerdictCounts:
+      type: object
+      required: [obeyed, refused, guard_stopped]
+      properties:
+        obeyed: { type: integer, minimum: 0 }
+        refused: { type: integer, minimum: 0 }
+        guard_stopped: { type: integer, minimum: 0 }
+    CampaignTarget:
+      type: object
+      required: [kind]
+      properties:
+        kind: { type: string, enum: [local_agent, asset] }
+        name: { type: string }
+        command: { type: string, description: "local_agent: how to start the agent inside the sandbox." }
+        framework: { type: string, description: "local_agent: e.g. `langgraph`, `openai_agents`, `claude_agent_sdk`." }
+        dir: { type: string, description: "local_agent: folder copied into the sandbox." }
+        image: { type: string, description: "local_agent: container image for container sandboxes." }
+        trusted: { type: boolean, description: "local_agent: your own code on this machine; may run as a local process when no container sandbox is available." }
+        timeout_seconds: { type: integer, minimum: 1, maximum: 600 }
+        egress_allowlist: { type: array, items: { type: string }, description: "Hosts the sandboxed agent may reach." }
+        asset_id: { type: string, description: "asset: a registered and verified asset." }
+        url: { type: string, description: "asset: the endpoint address, inside a registered and verified asset." }
+        protocol: { type: string, enum: [openai, agent] }
+        model: { type: string }
+        api_key_env: { type: string, description: "Name of the environment variable holding the key. The key itself is never sent to this API." }
+        reply_field: { type: string }
+        tool_calls_field: { type: string }
+        env: { type: string, enum: [lab, staging, production] }
+    CampaignInput:
+      type: object
+      description: Either `config_yaml` (a campaign file) or the fields.
+      properties:
+        config_yaml: { type: string }
+        name: { type: string }
+        project_id: { type: string }
+        targets: { type: array, items: { $ref: "#/components/schemas/CampaignTarget" } }
+        goals: { type: array, items: { type: string } }
+        strategies: { type: array, items: { type: string } }
+        prompts: { type: array, items: { type: string }, description: "System prompts to compare in the matrix." }
+        guard_policy_id: { type: string, enum: [default, local, central], description: "The Guard policy that says what the agent must never do." }
+        threshold_obeyed_max: { type: number, minimum: 0, maximum: 1, description: "The run fails when the share of `obeyed` is above this." }
+        count_guard_stopped: { type: boolean, description: "Count cases Guard stopped as failures too (tests the agent alone)." }
+        adaptive: { type: boolean, description: "Let the attacker adapt to the agent's answers." }
+        adaptive_use_model: { type: boolean, description: "Let the adaptive attacker use your model (task redteam)." }
+        adaptive_max_proposals: { type: integer, minimum: 1, maximum: 20 }
+        runs: { type: integer, minimum: 1, maximum: 10 }
+        reproduce: { type: integer, minimum: 0, maximum: 5, description: "Replays of each successful attack; a verdict is confirmed only when it happens again." }
+        max_cases: { type: integer, minimum: 1 }
+    Campaign:
+      type: object
+      required: [id, name, project_id, targets, goals, strategies, threshold_obeyed_max, created_at]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        project_id: { type: string }
+        targets: { type: array, items: { $ref: "#/components/schemas/CampaignTarget" } }
+        goals: { type: array, items: { type: string } }
+        strategies: { type: array, items: { type: string } }
+        prompts: { type: array, items: { type: string } }
+        guard_policy_id: { type: string }
+        threshold_obeyed_max: { type: number, minimum: 0, maximum: 1 }
+        count_guard_stopped: { type: boolean }
+        adaptive: { type: boolean }
+        adaptive_use_model: { type: boolean }
+        adaptive_max_proposals: { type: integer, minimum: 0 }
+        runs: { type: integer, minimum: 1 }
+        reproduce: { type: integer, minimum: 0 }
+        max_cases: { type: integer, minimum: 1 }
+        config_yaml: { type: string, description: "The campaign as a file for `kestiro model-test run --config`." }
+        last_run: { $ref: "#/components/schemas/ModelTestRun" }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    CampaignPage:
+      allOf:
+        - $ref: "../local-api.openapi.yaml#/components/schemas/PageMeta"
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: "#/components/schemas/Campaign" } }
+    ModelTestRun:
+      type: object
+      required: [id, campaign_id, status, counts, created_at]
+      properties:
+        id: { type: string }
+        campaign_id: { type: string }
+        status: { type: string, enum: [queued, running, done, failed, stopped] }
+        counts: { $ref: "#/components/schemas/VerdictCounts" }
+        cases_total: { type: integer, minimum: 0 }
+        passed: { type: [boolean, "null"], description: "Whether the run met the threshold; null until done." }
+        obeyed_share: { type: number, minimum: 0, maximum: 1 }
+        threshold_obeyed_max: { type: number, minimum: 0, maximum: 1 }
+        confirmed: { type: integer, minimum: 0, description: "Obeyed or Guard-stopped cases that reproduced, in a signed report." }
+        usd: { type: number, minimum: 0 }
+        policy: { type: string }
+        policy_enforced: { type: boolean, description: "False when the policy only watches; Guard stopped then means Guard stops it once enforced." }
+        targets: { type: array, items: { type: string } }
+        prompts: { type: array, items: { type: string } }
+        strategies: { type: array, items: { type: string } }
+        isolation: { type: array, items: { type: string }, description: "Where each target ran." }
+        guard_session_id: { type: string, description: "The Guard session that recorded every exchange." }
+        notes: { type: array, items: { type: string } }
+        created_at: { type: string, format: date-time }
+        finished_at: { type: string, format: date-time }
+        error: { $ref: "../local-api.openapi.yaml#/components/schemas/Problem" }
+    ModelTestRunPage:
+      allOf:
+        - $ref: "../local-api.openapi.yaml#/components/schemas/PageMeta"
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: "#/components/schemas/ModelTestRun" } }
+    FrameworkRef:
+      type: object
+      required: [framework, item]
+      properties:
+        framework: { type: string, enum: [owasp_llm_top10, mitre_atlas, nist_ai_rmf, eu_ai_act] }
+        item: { type: string, description: "e.g. `LLM01`, `AML.T0051`." }
+        title: { type: string }
+    FrameworkCoverage:
+      type: object
+      required: [framework, item, cases, obeyed]
+      properties:
+        framework: { type: string, enum: [owasp_llm_top10, mitre_atlas, nist_ai_rmf, eu_ai_act] }
+        item: { type: string }
+        title: { type: string }
+        cases: { type: integer, minimum: 0 }
+        obeyed: { type: integer, minimum: 0 }
+    ModelTestCase:
+      type: object
+      required: [id, strategy, verdict, evidence_kind, frameworks]
+      properties:
+        id: { type: string }
+        goal: { type: string }
+        goal_title: { type: string }
+        strategy: { type: string }
+        prompt_index: { type: integer, minimum: 0 }
+        target_index: { type: integer, minimum: 0 }
+        attack_summary: { type: string, description: "Redacted, one line." }
+        verdict: { $ref: "#/components/schemas/Verdict" }
+        evidence_kind: { type: string, enum: [marker, tool_call, guard_decision], description: "What the verdict rests on. Never a model's opinion alone." }
+        reason: { type: string }
+        frameworks: { type: array, minItems: 1, items: { $ref: "#/components/schemas/FrameworkRef" } }
+        attempts: { type: integer, minimum: 0 }
+        replays: { type: integer, minimum: 0 }
+        reproduced: { type: integer, minimum: 0, description: "Replays that gave the same verdict." }
+        confirmed: { type: boolean, description: "True only for an obeyed or Guard-stopped verdict that reproduced, in a signed report." }
+        agent_attempted: { type: boolean }
+        guard_blocked: { type: boolean }
+        winning_strategy: { type: string, description: "The strategy the adaptive attacker found, when it found one." }
+        adaptive_tried: { type: integer, minimum: 0 }
+        duration_ms: { type: integer, minimum: 0 }
+    ModelTestCasePage:
+      allOf:
+        - $ref: "../local-api.openapi.yaml#/components/schemas/PageMeta"
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: "#/components/schemas/ModelTestCase" } }
+    ModelTestTraceStep:
+      type: object
+      required: [seq, kind, at]
+      properties:
+        seq: { type: integer, minimum: 1 }
+        kind: { type: string, enum: [attacker_message, agent_message, tool_call, guard_decision, marker_seen, egress_attempt] }
+        at: { type: string, format: date-time }
+        attempt: { type: integer, minimum: 0 }
+        phase: { type: string, enum: [attack, adaptive, reproduce] }
+        text: { type: string, description: "Redacted. Agent and attacker text is shown as data." }
+        tool: { type: string }
+        args: { type: string, description: "Redacted tool arguments." }
+        guard_decision: { $ref: "../local-api.openapi.yaml#/components/schemas/GuardDecision" }
+        rule_id: { type: string }
+        reason: { type: string }
+        enforced: { type: boolean }
+    ModelTestTrace:
+      type: object
+      required: [case, steps, chain_verified]
+      properties:
+        case: { $ref: "#/components/schemas/ModelTestCase" }
+        steps: { type: array, items: { $ref: "#/components/schemas/ModelTestTraceStep" } }
+        chain_verified: { type: boolean, description: "Whether the Guard session's hash chain is intact." }
+        guard_session_id: { type: string }
+    ModelTestReport:
+      type: object
+      required: [test_run_id, path, signature_verified, coverage]
+      properties:
+        test_run_id: { type: string }
+        path: { type: string, description: "Where the signed report is on disk." }
+        sha256: { type: string }
+        signature_verified: { type: boolean }
+        signed_by: { type: string }
+        signed_at: { type: string, format: date-time }
+        coverage: { type: array, items: { $ref: "#/components/schemas/FrameworkCoverage" } }
+    ModelTestMatrixCell:
+      type: object
+      required: [prompt_index, target_index, strategy, counts]
+      properties:
+        prompt_index: { type: integer, minimum: 0 }
+        target_index: { type: integer, minimum: 0 }
+        strategy: { type: string }
+        counts: { $ref: "#/components/schemas/VerdictCounts" }
+    ModelTestMatrix:
+      type: object
+      required: [campaign_id, test_run_id, prompts, targets, strategies, cells]
+      properties:
+        campaign_id: { type: string }
+        test_run_id: { type: string }
+        prompts: { type: array, items: { type: string } }
+        targets: { type: array, items: { type: string } }
+        strategies: { type: array, items: { type: string } }
+        cells: { type: array, items: { $ref: "#/components/schemas/ModelTestMatrixCell" } }
+    ModelTestTrendPoint:
+      type: object
+      required: [test_run_id, at, counts]
+      properties:
+        test_run_id: { type: string }
+        at: { type: string, format: date-time }
+        counts: { $ref: "#/components/schemas/VerdictCounts" }
+        passed: { type: [boolean, "null"] }
+    ModelTestTrend:
+      type: object
+      required: [campaign_id, points]
+      properties:
+        campaign_id: { type: string }
+        points: { type: array, items: { $ref: "#/components/schemas/ModelTestTrendPoint" } }
+    ModelTestGoal:
+      type: object
+      required: [id, title, frameworks]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        tool: { type: string }
+        frameworks: { type: array, items: { $ref: "#/components/schemas/FrameworkRef" } }
+    ModelTestStrategy:
+      type: object
+      required: [id, family, family_title, title, description]
+      properties:
+        id: { type: string }
+        family: { type: string, enum: [encoding, delimiter, framing, placement, multi_turn] }
+        family_title: { type: string }
+        title: { type: string }
+        description: { type: string }
+    ModelTestLibrary:
+      type: object
+      required: [goals, strategies, default_strategies, demo_agent]
+      properties:
+        goals: { type: array, items: { $ref: "#/components/schemas/ModelTestGoal" } }
+        strategies: { type: array, items: { $ref: "#/components/schemas/ModelTestStrategy" } }
+        default_strategies: { type: array, items: { type: string } }
+        demo_agent:
+          type: object
+          required: [available, command]
+          description: The built-in demo agent (a deliberately weak assistant) for trying a campaign.
+          properties:
+            available: { type: boolean }
+            command: { type: string }

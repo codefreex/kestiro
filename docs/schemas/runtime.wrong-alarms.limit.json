@@ -1,0 +1,48 @@
+{
+  "$defs": {
+    "validate.Limit": {
+      "properties": {
+        "at_least": {
+          "type": "integer"
+        },
+        "count": {
+          "type": "integer"
+        },
+        "hours": {
+          "type": "integer"
+        },
+        "layer": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "on": {
+          "type": "boolean"
+        },
+        "percent": {
+          "type": "number"
+        },
+        "set_by": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "at_least",
+        "count",
+        "hours",
+        "layer",
+        "name",
+        "on",
+        "percent"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/runtime.wrong-alarms.limit.json",
+  "$ref": "#/$defs/validate.Limit",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Set how many wrong alarms a layer may have",
+  "title": "kestiro runtime wrong-alarms limit --json",
+  "x-kestiro-output": "document"
+}

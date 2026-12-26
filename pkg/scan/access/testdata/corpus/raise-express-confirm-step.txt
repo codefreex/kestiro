@@ -1,0 +1,45 @@
+rule: missing-role-check
+kind: access
+-- routes/admin.js --
+const express = require('express');
+const { User } = require('../models');
+const { signedIn, isAdmin } = require('../middleware/auth');
+
+const router = express.Router();
+
+router.get('/users', signedIn, isAdmin, async (req, res) => {
+  res.render('admin/users', { users: await User.findAll() });
+});
+
+router.post('/users/:id/upgrade', signedIn, isAdmin, async (req, res) => {
+  res.render('admin/confirm', { user: await User.findByPk(req.params.id), csrf: req.csrfToken() });
+});
+
+-|router.post('/users/:id/upgrade/confirm', signedIn, async (req, res) => {
++|router.post('/users/:id/upgrade/confirm', signedIn, isAdmin, async (req, res) => {
+  await User.update({ role: 'admin' }, { where: { id: req.params.id } });
+  res.redirect('/admin/users');
+});
+
+module.exports = router;
+-- middleware/auth.js --
+exports.signedIn = (req, res, next) => {
+  if (!req.session.user) return res.redirect('/login');
+  next();
+};
+
+exports.isAdmin = (req, res, next) => {
+  if (req.session.user.role !== 'admin') return res.status(403).send('Admins only');
+  next();
+};
+-- app.js --
+const express = require('express');
+const session = require('express-session');
+const csrf = require('csurf');
+
+const app = express();
+app.use(express.urlencoded({ extended: false }));
+app.use(session({ secret: process.env.SESSION_SECRET, resave: false, saveUninitialized: false }));
+app.use(csrf());
+app.use('/admin', require('./routes/admin'));
+app.listen(3000);

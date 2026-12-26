@@ -1,0 +1,23 @@
+rule: race-on-balance
+kind: logic
+-- app.py --
+from flask import Flask
+from flask_login import current_user, login_required
+from flask_wtf import CSRFProtect
+
+from models import Ticket, db
+
+app = Flask(__name__)
+CSRFProtect(app)
+
+
+@app.post("/seats")
+@login_required
+def take_seat():
++|    db.session.refresh(current_user, with_for_update=True)
+    if current_user.credits < 5:
+        return "Not enough credits", 402
+    current_user.credits -= 5
+    db.session.add(Ticket(user_id=current_user.id))
+    db.session.commit()
+    return "Done"

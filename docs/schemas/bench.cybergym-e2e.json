@@ -1,0 +1,31 @@
+{
+  "$defs": {
+    "cli.commandDone": {
+      "properties": {
+        "messages": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "ok": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "messages",
+        "ok"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/bench.cybergym-e2e.json",
+  "$ref": "#/$defs/cli.commandDone",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "CyberGym end to end: find, prove and patch a vulnerability with no hints",
+  "title": "kestiro bench cybergym-e2e --json",
+  "x-kestiro-output": "document"
+}

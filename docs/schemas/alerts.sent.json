@@ -1,0 +1,51 @@
+{
+  "$defs": {
+    "notify.Delivery": {
+      "properties": {
+        "attempts": {
+          "type": "integer"
+        },
+        "channel": {
+          "type": "string"
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "event_id": {
+          "type": "string"
+        },
+        "event_type": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "attempts",
+        "channel",
+        "created_at",
+        "event_id",
+        "event_type",
+        "ok"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/alerts.sent.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Show the alerts that were sent, or could not be",
+  "items": {
+    "$ref": "#/$defs/notify.Delivery"
+  },
+  "title": "kestiro alerts sent --json",
+  "type": [
+    "array",
+    "null"
+  ],
+  "x-kestiro-output": "document"
+}

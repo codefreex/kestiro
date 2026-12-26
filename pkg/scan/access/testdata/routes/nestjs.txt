@@ -1,0 +1,92 @@
+want: POST /auth/login open
+want: GET /invoices signed in, owner
+want: GET /invoices/{id} signed in, owner
+want: DELETE /invoices/{id} signed in, role
+-- package.json --
+{"dependencies": {"@nestjs/common": "^10.0.0", "@nestjs/passport": "^10.0.0", "typeorm": "^0.3.0"}}
+-- src/auth/auth.controller.ts --
+import { Body, Controller, Post } from '@nestjs/common';
+import { AuthService } from './auth.service';
+
+@Controller('auth')
+export class AuthController {
+  constructor(private readonly auth: AuthService) {}
+
+  @Post('login')
+  login(@Body() body: { email: string; password: string }) {
+    return this.auth.login(body.email, body.password);
+  }
+}
+-- src/auth/roles.guard.ts --
+import { CanActivate, ExecutionContext, Injectable, SetMetadata } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
+
+export const Roles = (...roles: string[]) => SetMetadata('roles', roles);
+
+@Injectable()
+export class RolesGuard implements CanActivate {
+  constructor(private reflector: Reflector) {}
+  canActivate(context: ExecutionContext): boolean {
+    const roles = this.reflector.get<string[]>('roles', context.getHandler());
+    if (!roles) return true;
+    const { user } = context.switchToHttp().getRequest();
+    return roles.includes(user.role);
+  }
+}
+-- src/invoices/invoices.controller.ts --
+import { Controller, Delete, Get, NotFoundException, Param, Req, UseGuards } from '@nestjs/common';
+import { AuthGuard } from '@nestjs/passport';
+import { Roles, RolesGuard } from '../auth/roles.guard';
+import { InvoicesService } from './invoices.service';
+
+@UseGuards(AuthGuard('jwt'), RolesGuard)
+@Controller('invoices')
+export class InvoicesController {
+  constructor(private readonly invoices: InvoicesService) {}
+
+  @Get()
+  list(@Req() req) {
+    return this.invoices.listFor(req.user.id);
+  }
+
+  @Get(':id')
+  async one(@Param('id') id: string, @Req() req) {
+    const invoice = await this.invoices.findFor(id, req.user.id);
+    if (!invoice) throw new NotFoundException();
+    return invoice;
+  }
+
+  @Delete(':id')
+  @Roles('admin')
+  remove(@Param('id') id: string) {
+    return this.invoices.remove(id);
+  }
+}
+-- src/invoices/invoices.service.ts --
+import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { Invoice } from './invoice.entity';
+
+@Injectable()
+export class InvoicesService {
+  constructor(@InjectRepository(Invoice) private repo: Repository<Invoice>) {}
+  listFor(userId: string) {
+    return this.repo.find({ where: { userId } });
+  }
+  findFor(id: string, userId: string) {
+    return this.repo.findOne({ where: { id, userId } });
+  }
+  remove(id: string) {
+    return this.repo.delete(id);
+  }
+}
+-- src/invoices/invoice.entity.ts --
+import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
+
+@Entity()
+export class Invoice {
+  @PrimaryGeneratedColumn('uuid') id: string;
+  @Column() userId: string;
+  @Column() total: number;
+}

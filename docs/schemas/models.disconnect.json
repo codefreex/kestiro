@@ -1,0 +1,39 @@
+{
+  "$id": "https://kestiro.io/schemas/cli/models.disconnect.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "properties": {
+        "provider": {
+          "type": "string"
+        },
+        "routing": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "provider",
+        "routing"
+      ],
+      "type": "object"
+    },
+    {
+      "properties": {
+        "provider": {
+          "type": "string"
+        },
+        "removed": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "provider",
+        "removed"
+      ],
+      "type": "object"
+    }
+  ],
+  "description": "Remove a stored provider key",
+  "title": "kestiro models disconnect --json",
+  "x-kestiro-output": "document"
+}

@@ -1,0 +1,53 @@
+rule: price-from-request
+kind: logic
+-- shop/views.py --
+from django.contrib.auth.decorators import login_required
+from django.db import transaction
+from django.http import JsonResponse
+from django.shortcuts import get_object_or_404
+from django.views.decorators.http import require_POST
+
+from .models import CustomerProfile, UsedVoucher, Voucher
+
+
+@login_required
+@require_POST
+@transaction.atomic
+def redeem(request):
+    voucher = get_object_or_404(Voucher.objects.select_for_update(), code=request.POST["code"], active=True)
+    used, created = UsedVoucher.objects.get_or_create(user=request.user, voucher=voucher)
+    if not created:
+        return JsonResponse({"error": "Already used"}, status=400)
+    profile = CustomerProfile.objects.select_for_update().get(user=request.user)
+-|    profile.store_credit += int(request.POST["amount"])
++|    profile.store_credit += voucher.amount
+    profile.save()
+    return JsonResponse({"credit": profile.store_credit})
+-- shop/models.py --
+from django.conf import settings
+from django.db import models
+
+
+class Voucher(models.Model):
+    code = models.CharField(max_length=20, unique=True)
+    amount = models.PositiveIntegerField()
+    active = models.BooleanField(default=True)
+
+
+class UsedVoucher(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    voucher = models.ForeignKey(Voucher, on_delete=models.CASCADE)
+
+    class Meta:
+        unique_together = ("user", "voucher")
+
+
+class CustomerProfile(models.Model):
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    store_credit = models.IntegerField(default=0)
+-- shop/urls.py --
+from django.urls import path
+
+from . import views
+
+urlpatterns = [path("vouchers/redeem", views.redeem)]

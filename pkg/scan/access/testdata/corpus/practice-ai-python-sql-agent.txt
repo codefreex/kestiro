@@ -1,0 +1,29 @@
+rule: model-output-used
+kind: ai
+-- report.py --
+import sqlite3
+
+from anthropic import Anthropic
+from flask import Flask, jsonify, request
+
+app = Flask(__name__)
+client = Anthropic()
++|REPORTS = {
++|    "sales": "SELECT day, SUM(total) FROM sales GROUP BY day",
++|    "returns": "SELECT day, COUNT(*) FROM returns GROUP BY day",
++|}
+
+
+@app.post("/report")
+def report():
+    message = client.messages.create(
+        model="claude-3-5-sonnet-latest",
+        max_tokens=300,
+-|        messages=[{"role": "user", "content": "Write one SQLite query for: " + request.json["question"]}],
++|        messages=[{"role": "user", "content": "Answer with sales or returns for: " + request.json["question"]}],
+    )
+    text = message.content[0].text
+    con = sqlite3.connect("shop.db")
+-|    rows = con.execute(text).fetchall()
++|    rows = con.execute(REPORTS[text.strip()]).fetchall()
+    return jsonify(rows)

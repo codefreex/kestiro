@@ -1,0 +1,49 @@
+rule: weak-password-reset
+kind: frontend
+-- reset.js --
+const express = require('express');
+const bcrypt = require('bcrypt');
++|const crypto = require('crypto');
++|const { Op } = require('sequelize');
+const { User } = require('./models');
+const mailer = require('./mailer');
+
+const router = express.Router();
+
+router.post('/forgot', async (req, res) => {
+  const user = await User.findOne({ where: { email: req.body.email } });
+  if (user) {
+-|    user.resetCode = Math.floor(1000 + Math.random() * 9000).toString();
++|    const token = crypto.randomBytes(32).toString('hex');
++|    user.resetToken = crypto.createHash('sha256').update(token).digest('hex');
++|    user.resetExpires = new Date(Date.now() + 30 * 60 * 1000);
+    await user.save();
+-|    await mailer.send(user.email, `Your code is ${user.resetCode}`);
++|    await mailer.send(user.email, `https://app.example.com/reset?token=${token}`);
+  }
+  res.json({ sent: true });
+});
+
+router.post('/reset', async (req, res) => {
+-|  const user = await User.findOne({ where: { email: req.body.email, resetCode: req.body.code } });
++|  const digest = crypto.createHash('sha256').update(req.body.token).digest('hex');
++|  const user = await User.findOne({ where: { resetToken: digest, resetExpires: { [Op.gt]: new Date() } } });
+  if (!user) return res.status(400).end();
+  user.password = await bcrypt.hash(req.body.password, 12);
++|  user.resetToken = null;
+  await user.save();
+  res.json({ ok: true });
+});
+
+module.exports = router;
+-- models.js --
+const { DataTypes, Sequelize } = require('sequelize');
+const db = new Sequelize(process.env.DATABASE_URL);
+-|exports.User = db.define('User', { email: DataTypes.STRING, password: DataTypes.STRING, resetCode: DataTypes.STRING });
++|exports.User = db.define('User', { email: DataTypes.STRING, password: DataTypes.STRING, resetToken: DataTypes.STRING, resetExpires: DataTypes.DATE });
+-- app.js --
+const express = require('express');
+const app = express();
+app.use(express.json());
+app.use('/account', require('./reset'));
+app.listen(3000);

@@ -1,0 +1,102 @@
+{
+  "$defs": {
+    "codegraph.Edge": {
+      "properties": {
+        "from": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "from",
+        "kind",
+        "to"
+      ],
+      "type": "object"
+    },
+    "codegraph.Graph": {
+      "properties": {
+        "edges": {
+          "items": {
+            "$ref": "#/$defs/codegraph.Edge"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "nodes": {
+          "items": {
+            "$ref": "#/$defs/codegraph.Node"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "root": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "edges",
+        "nodes",
+        "root"
+      ],
+      "type": "object"
+    },
+    "codegraph.Node": {
+      "properties": {
+        "file": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "line": {
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "file",
+        "id",
+        "kind",
+        "name"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/graph.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "items": {
+        "$ref": "#/$defs/codegraph.Node"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    {
+      "$ref": "#/$defs/codegraph.Graph"
+    },
+    {
+      "type": "null"
+    }
+  ],
+  "description": "Map functions, calls and imports in this project",
+  "title": "kestiro graph --json",
+  "x-kestiro-output": "document"
+}

@@ -1,0 +1,63 @@
+{
+  "$defs": {
+    "cloudclient.Org": {
+      "properties": {
+        "current": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string"
+        },
+        "org_id": {
+          "type": "string"
+        },
+        "region": {
+          "type": "string"
+        },
+        "role": {
+          "type": "string"
+        },
+        "role_label": {
+          "type": "string"
+        },
+        "slug": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "current",
+        "name",
+        "org_id",
+        "region",
+        "role",
+        "role_label",
+        "slug",
+        "status"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/cloud.org.list.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "List your organizations",
+  "properties": {
+    "organizations": {
+      "items": {
+        "$ref": "#/$defs/cloudclient.Org"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "organizations"
+  ],
+  "title": "kestiro cloud org list --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

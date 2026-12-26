@@ -1,0 +1,16 @@
+{
+  "$id": "https://kestiro.io/schemas/cli/data-health.remove.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Remove it and close its findings",
+  "properties": {
+    "removed": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "removed"
+  ],
+  "title": "kestiro data-health remove --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

@@ -1,0 +1,94 @@
+{
+  "$defs": {
+    "mcpaudit.Skipped": {
+      "properties": {
+        "changed": {
+          "type": "boolean"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "server": {
+          "type": "string"
+        },
+        "tool": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "reason",
+        "server",
+        "tool"
+      ],
+      "type": "object"
+    },
+    "pins.Pin": {
+      "properties": {
+        "approved_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "approved_by": {
+          "type": "string"
+        },
+        "hash": {
+          "type": "string"
+        },
+        "server": {
+          "type": "string"
+        },
+        "tool": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "approved_at",
+        "approved_by",
+        "hash",
+        "server",
+        "tool"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/mcp.pin.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Approve the current tool definitions of MCP servers",
+  "properties": {
+    "errors": {
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "pinned": {
+      "items": {
+        "$ref": "#/$defs/pins.Pin"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "skipped": {
+      "items": {
+        "$ref": "#/$defs/mcpaudit.Skipped"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "errors",
+    "pinned",
+    "skipped"
+  ],
+  "title": "kestiro mcp pin --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

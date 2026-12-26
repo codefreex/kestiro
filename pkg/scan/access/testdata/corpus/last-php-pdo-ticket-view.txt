@@ -1,0 +1,40 @@
+rule: other-users-record
+kind: access
+-- includes/init.php --
+<?php
+session_start();
+$db = new PDO(getenv('DSN'), getenv('DB_USER'), getenv('DB_PASS'));
+function current_user_id() {
+    return $_SESSION['user']['id'] ?? null;
+}
+function require_login() {
+    if (!current_user_id()) {
+        header('Location: /login.php');
+        exit;
+    }
+}
+-- tickets.php --
+<?php
+require 'includes/init.php';
+require_login();
+$q = $db->prepare('SELECT id, subject FROM tickets WHERE customer_id = :c ORDER BY id DESC');
+$q->execute(['c' => current_user_id()]);
+foreach ($q as $t) {
+    echo '<a href="ticket.php?id=' . (int) $t['id'] . '">' . htmlspecialchars($t['subject']) . '</a><br>';
+}
+-- ticket.php --
+<?php
+require 'includes/init.php';
+require_login();
+-|$q = $db->prepare('SELECT * FROM tickets WHERE id = :id');
+-|$q->execute(['id' => $_GET['id']]);
++|$q = $db->prepare('SELECT * FROM tickets WHERE id = :id AND customer_id = :c');
++|$q->execute(['id' => $_GET['id'], 'c' => current_user_id()]);
+$t = $q->fetch(PDO::FETCH_ASSOC);
+if (!$t) {
+    http_response_code(404);
+    exit('No such ticket');
+}
+?>
+<h1><?= htmlspecialchars($t['subject']) ?></h1>
+<p><?= nl2br(htmlspecialchars($t['message'])) ?></p>

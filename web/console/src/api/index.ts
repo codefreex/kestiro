@@ -1,0 +1,28 @@
+// Public surface of the API layer. Feature code imports from "@/api" equivalents:
+//   import { useFindings, pageItems, type FindingSummary } from "../../api";
+export * from "./types";
+export { api, apiFetch, ApiError, isApiError, describeError, buildUrl, apiBase, type ApiErrorKind } from "./client";
+export { connection, useConnection, type ApiState } from "./connection";
+export { endpoints } from "./endpoints";
+export { qk } from "./keys";
+export { createQueryClient } from "./queryClient";
+export { approveWithDevice, confirmWithDevice } from "./deviceConfirm";
+export { openEventStream, type EventStreamHandle } from "./sse";
+export { useCursorList, pageItems, pageTotal } from "./hooks/paged";
+export * from "./hooks/status";
+export * from "./hooks/projects";
+export * from "./hooks/scans";
+export * from "./hooks/findings";
+export * from "./hooks/fixes";
+export * from "./hooks/guard";
+export * from "./hooks/approvals";
+export * from "./hooks/recovery";
+export * from "./hooks/events";
+export * from "./hooks/runtime";
+export * from "./hooks/assets";
+export * from "./hooks/reports";
+export * from "./hooks/evidence";
+export * from "./hooks/settings";
+export * from "./hooks/coverage";
+export * from "./hooks/incidents";
+export * from "./hooks/jobs";

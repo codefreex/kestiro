@@ -1,0 +1,14 @@
+{
+  "$id": "https://kestiro.io/schemas/cli/verify.registry.remove.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": {
+    "type": "string"
+  },
+  "description": "Stop allowing a registry and forget its token",
+  "title": "kestiro verify registry remove --json",
+  "type": [
+    "object",
+    "null"
+  ],
+  "x-kestiro-output": "document"
+}

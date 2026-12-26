@@ -1,0 +1,31 @@
+rule: weak-password-reset
+kind: frontend
+-- reset.php --
+<?php
+require 'db.php';
+
+-|if (isset($_POST['email'], $_POST['password'])) {
++|if (isset($_POST['token'], $_POST['password'])) {
++|    $stmt = $pdo->prepare('SELECT user_id FROM password_resets WHERE token_hash = ? AND expires_at > NOW()');
++|    $stmt->execute([hash('sha256', $_POST['token'])]);
++|    $reset = $stmt->fetch();
++|    if (!$reset) {
++|        exit('This link is not valid any more.');
++|    }
+    $hash = password_hash($_POST['password'], PASSWORD_DEFAULT);
+-|    $stmt = $pdo->prepare('UPDATE users SET password = ? WHERE email = ?');
+-|    $stmt->execute([$hash, $_POST['email']]);
++|    $pdo->prepare('UPDATE users SET password = ? WHERE id = ?')->execute([$hash, $reset['user_id']]);
++|    $pdo->prepare('DELETE FROM password_resets WHERE user_id = ?')->execute([$reset['user_id']]);
+    echo 'Your password was changed.';
+}
+?>
+<form method="post">
+-|  <input type="hidden" name="email" value="<?= htmlspecialchars($_GET['email'] ?? '') ?>">
++|  <input type="hidden" name="token" value="<?= htmlspecialchars($_GET['token'] ?? '') ?>">
+  <input type="password" name="password">
+  <button>Save</button>
+</form>
+-- db.php --
+<?php
+$pdo = new PDO(getenv('DSN'), getenv('DB_USER'), getenv('DB_PASS'));

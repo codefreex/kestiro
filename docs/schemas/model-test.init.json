@@ -1,0 +1,22 @@
+{
+  "$id": "https://kestiro.io/schemas/cli/model-test.init.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Write a campaign file to start from",
+  "properties": {
+    "written": {
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "written"
+  ],
+  "title": "kestiro model-test init --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

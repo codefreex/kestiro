@@ -1,0 +1,93 @@
+{
+  "$defs": {
+    "profile.Profile": {
+      "properties": {
+        "budget_usd": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "checks": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "depth": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "digest": {
+          "type": "string"
+        },
+        "exclude": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "file": {
+          "type": "string"
+        },
+        "instructions": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "checks",
+        "depth",
+        "name",
+        "source"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/profile.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Named sets of scan settings, shared with your team",
+  "properties": {
+    "notes": {
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "profiles": {
+      "items": {
+        "$ref": "#/$defs/profile.Profile"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "profiles"
+  ],
+  "title": "kestiro profile --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

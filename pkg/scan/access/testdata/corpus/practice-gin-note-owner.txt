@@ -1,0 +1,79 @@
+rule: other-users-record
+kind: logic
+-- main.go --
+package main
+
+import (
+	"net/http"
+
+	"github.com/gin-gonic/gin"
+	"gorm.io/driver/sqlite"
+	"gorm.io/gorm"
+)
+
+type Note struct {
+	ID     uint   `json:"id"`
+	UserID uint   `json:"user_id"`
+	Text   string `json:"text"`
+}
+
+var db *gorm.DB
+
+func listNotes(c *gin.Context) {
+	var notes []Note
+	db.Where("user_id = ?", c.GetUint("userID")).Find(&notes)
+	c.JSON(http.StatusOK, notes)
+}
+
+func deleteNote(c *gin.Context) {
+	var note Note
+	if err := db.First(&note, c.Param("id")).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "not found"})
+		return
+	}
++|	if note.UserID != c.GetUint("userID") {
++|		c.JSON(http.StatusForbidden, gin.H{"error": "forbidden"})
++|		return
++|	}
+	db.Delete(&note)
+	c.Status(http.StatusNoContent)
+}
+
+func main() {
+	db, _ = gorm.Open(sqlite.Open("notes.db"), &gorm.Config{})
+	db.AutoMigrate(&Note{})
+	r := gin.Default()
+	api := r.Group("/api", AuthRequired())
+	{
+		api.GET("/notes", listNotes)
+		api.DELETE("/notes/:id", deleteNote)
+	}
+	r.Run()
+}
+-- auth.go --
+package main
+
+import (
+	"net/http"
+	"os"
+	"strings"
+
+	"github.com/gin-gonic/gin"
+	"github.com/golang-jwt/jwt/v5"
+)
+
+func AuthRequired() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		raw := strings.TrimPrefix(c.GetHeader("Authorization"), "Bearer ")
+		claims := jwt.MapClaims{}
+		_, err := jwt.ParseWithClaims(raw, claims, func(t *jwt.Token) (any, error) {
+			return []byte(os.Getenv("JWT_SECRET")), nil
+		}, jwt.WithValidMethods([]string{"HS256"}))
+		if err != nil {
+			c.AbortWithStatus(http.StatusUnauthorized)
+			return
+		}
+		c.Set("userID", uint(claims["uid"].(float64)))
+		c.Next()
+	}
+}

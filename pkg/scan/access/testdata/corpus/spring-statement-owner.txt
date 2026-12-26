@@ -1,0 +1,99 @@
+rule: other-users-record
+kind: logic
+-- src/main/java/bank/StatementController.java --
+package bank;
+
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/statements")
+public class StatementController {
+    private final StatementService service;
+
+    public StatementController(StatementService service) {
+        this.service = service;
+    }
+
+    @GetMapping
+    public Iterable<Statement> mine(@AuthenticationPrincipal Customer customer) {
+        return service.forCustomer(customer.getId());
+    }
+
+    @GetMapping("/{id}")
+-|    public ResponseEntity<Statement> one(@PathVariable long id) {
+-|        return service.find(id).map(ResponseEntity::ok).orElse(ResponseEntity.notFound().build());
++|    public ResponseEntity<Statement> one(@PathVariable long id, @AuthenticationPrincipal Customer customer) {
++|        return service.find(id, customer.getId()).map(ResponseEntity::ok).orElse(ResponseEntity.notFound().build());
+    }
+}
+-- src/main/java/bank/StatementService.java --
+package bank;
+
+import java.util.List;
+import java.util.Optional;
+import org.springframework.stereotype.Service;
+
+@Service
+public class StatementService {
+    private final StatementRepository statements;
+
+    public StatementService(StatementRepository statements) {
+        this.statements = statements;
+    }
+
+    public List<Statement> forCustomer(long customerId) {
+        return statements.findByCustomerId(customerId);
+    }
+
+-|    public Optional<Statement> find(long id) {
+-|        return statements.findById(id);
++|    public Optional<Statement> find(long id, long customerId) {
++|        return statements.findByIdAndCustomerId(id, customerId);
+    }
+}
+-- src/main/java/bank/StatementRepository.java --
+package bank;
+
+import java.util.List;
+import java.util.Optional;
+import org.springframework.data.repository.CrudRepository;
+
+public interface StatementRepository extends CrudRepository<Statement, Long> {
+    List<Statement> findByCustomerId(long customerId);
+    Optional<Statement> findByIdAndCustomerId(long id, long customerId);
+}
+-- src/main/java/bank/Statement.java --
+package bank;
+
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
+
+@Entity
+public class Statement {
+    @Id
+    private long id;
+    private long customerId;
+    private String iban;
+    private String lines;
+}
+-- src/main/java/bank/WebSecurity.java --
+package bank;
+
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.security.config.Customizer;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.web.SecurityFilterChain;
+
+@Configuration
+public class WebSecurity {
+    @Bean
+    public SecurityFilterChain api(HttpSecurity http) throws Exception {
+        return http
+            .authorizeHttpRequests(auth -> auth.anyRequest().authenticated())
+            .oauth2ResourceServer(o -> o.jwt(Customizer.withDefaults()))
+            .build();
+    }
+}

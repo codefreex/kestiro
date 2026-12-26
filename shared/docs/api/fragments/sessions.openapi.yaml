@@ -1,0 +1,148 @@
+openapi: 3.1.0
+info:
+  title: Kestiro local API, session replay (fragment)
+  version: "0.1.0"
+  summary: A recorded agent session step by step, and a run repeated from its recording.
+  description: |
+    A fragment of `docs/api/local-api.openapi.yaml`, following all of its conventions (see the
+    description of `missions.openapi.yaml` in this folder for the list). Handlers are registered in
+    `mountSessions` (`cli/internal/api/h_session_steps.go`).
+
+    Everything served here comes from what was recorded. No tool and no AI model is called.
+  license:
+    name: Apache-2.0
+    identifier: Apache-2.0
+x-kestiro-fragment:
+  work_package: w1-cloud-guard
+  mount: mountSessions
+  path_prefixes: ["/guard/sessions/{session_id}/steps", "/guard/sessions/{session_id}/repeat"]
+servers:
+  - url: http://127.0.0.1:7420/api/v1
+security:
+  - session: []
+    sessionSecret: []
+tags:
+  - name: session-replay
+
+paths:
+  /guard/sessions/{session_id}/steps:
+    parameters:
+      - $ref: "../local-api.openapi.yaml#/components/parameters/SessionId"
+    get:
+      tags: [session-replay]
+      operationId: listSessionSteps
+      x-kestiro-status: implemented
+      summary: The session step by step, with what each step changed.
+      description: |
+        A result a coding agent reported after its action joins that action. File changes come from the
+        recording; database rows and store records come from the change history of connected databases
+        and stores, and are placed at the action that ran when they were saved.
+      responses:
+        "200":
+          description: Every step, in order (at most 5,000).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SessionSteps" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /guard/sessions/{session_id}/repeat:
+    parameters:
+      - $ref: "../local-api.openapi.yaml#/components/parameters/SessionId"
+    post:
+      tags: [session-replay]
+      operationId: repeatSession
+      x-kestiro-status: implemented
+      summary: Run a thread again from its recorded AI answers and compare the actions.
+      description: |
+        Only for sessions whose steps say `replayable`. The recording is checked first; one that was
+        changed later is refused with 409.
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      responses:
+        "200":
+          description: Whether the same actions came out.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RepeatResult" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        "409": { $ref: "../local-api.openapi.yaml#/components/responses/Conflict" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+
+components:
+  schemas:
+    SessionSteps:
+      type: object
+      required: [session_id, steps, replayable, notes]
+      properties:
+        session_id: { type: string }
+        steps:
+          type: array
+          items: { $ref: "#/components/schemas/SessionStep" }
+        replayable: { type: boolean, description: The AI answers were recorded, so the run can be repeated. }
+        notes:
+          type: array
+          description: What could not be shown, in plain words.
+          items: { type: string }
+    SessionStep:
+      type: object
+      required: [seq, ts, kind, latency_ms, changes]
+      properties:
+        seq: { type: integer }
+        ts: { type: string, format: date-time }
+        kind: { type: string, enum: [action, answer] }
+        tool: { type: string }
+        server: { type: string }
+        model: { type: string }
+        answer: { type: string, description: What the AI model answered, masked. }
+        decision: { type: string }
+        rule_id: { type: string }
+        reason: { type: string }
+        approval_id: { type: string }
+        args_redacted: { type: object, additionalProperties: true }
+        result_redacted: { type: object, additionalProperties: true }
+        latency_ms: { type: number }
+        cost_usd: { type: number }
+        changes:
+          type: array
+          items: { $ref: "#/components/schemas/SessionStepChange" }
+    SessionStepChange:
+      type: object
+      required: [kind, name, action]
+      properties:
+        kind: { type: string, enum: [file, row, table, record] }
+        name: { type: string, description: The file's path or the table's name. }
+        key: { type: string, description: Which row or record. }
+        action: { type: string, enum: [created, changed, deleted] }
+        before: { type: string, description: "Masked. For a changed row: only the columns that changed." }
+        after: { type: string }
+        line: { type: integer, description: The number of the first line in before and after. }
+        note: { type: string }
+        source: { type: string, description: The database or store a row belongs to. }
+    RepeatResult:
+      type: object
+      required: [thread_id, same, ai_answers, calls, recorded_calls, differences]
+      properties:
+        thread_id: { type: string }
+        same: { type: boolean }
+        ai_answers: { type: integer }
+        recorded_calls: { type: integer }
+        calls:
+          type: array
+          items: { $ref: "#/components/schemas/RepeatCall" }
+        differences:
+          type: array
+          items:
+            type: object
+            required: ["no"]
+            properties:
+              "no": { type: integer }
+              recorded: { $ref: "#/components/schemas/RepeatCall" }
+              replayed: { $ref: "#/components/schemas/RepeatCall" }
+    RepeatCall:
+      type: object
+      required: [tool, decision, state]
+      properties:
+        tool: { type: string }
+        args: { type: object, additionalProperties: true }
+        decision: { type: string }
+        state: { type: string }

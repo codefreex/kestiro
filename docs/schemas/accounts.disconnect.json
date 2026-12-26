@@ -1,0 +1,154 @@
+{
+  "$defs": {
+    "posture.Account": {
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "config": {
+          "$ref": "#/$defs/posture.Config"
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "every_hours": {
+          "type": "integer"
+        },
+        "id": {
+          "type": "string"
+        },
+        "last_check_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "last_error": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "open": {
+          "type": "integer"
+        },
+        "owner": {
+          "type": "string"
+        },
+        "project_id": {
+          "type": "string"
+        },
+        "provider": {
+          "type": "string"
+        },
+        "ref": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "config",
+        "created_at",
+        "every_hours",
+        "id",
+        "last_error",
+        "name",
+        "open",
+        "owner",
+        "project_id",
+        "provider",
+        "ref",
+        "status"
+      ],
+      "type": "object"
+    },
+    "posture.Config": {
+      "properties": {
+        "admin_email": {
+          "type": "string"
+        },
+        "agent_hosts": {
+          "additionalProperties": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "agents": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "base_url": {
+          "type": "string"
+        },
+        "change_window": {
+          "type": "string"
+        },
+        "client_id": {
+          "type": "string"
+        },
+        "critical": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "directory": {
+          "type": "string"
+        },
+        "external_id": {
+          "type": "string"
+        },
+        "impersonate": {
+          "type": "string"
+        },
+        "profile": {
+          "type": "string"
+        },
+        "regions": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "role_arn": {
+          "type": "string"
+        },
+        "sample_data": {
+          "type": "boolean"
+        },
+        "use_cli": {
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/accounts.disconnect.json",
+  "$ref": "#/$defs/posture.Account",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Forget an account and delete its sign-in",
+  "title": "kestiro accounts disconnect --json",
+  "x-kestiro-output": "document"
+}

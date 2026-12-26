@@ -1,0 +1,30 @@
+rule: claimed-identity
+kind: access
+-- app.js --
+const express = require('express');
+const cookieParser = require('cookie-parser');
+const bcrypt = require('bcrypt');
+const { users, reports } = require('./store');
+
+const app = express();
+app.use(express.urlencoded({ extended: true }));
+app.use(cookieParser(process.env.COOKIE_KEY));
+
+app.post('/login', async (req, res) => {
+  const user = await users.findOne({ name: String(req.body.name) });
+  if (!user || !(await bcrypt.compare(String(req.body.password), user.hash))) return res.status(401).send('No');
+-|  res.cookie('user', user.name, { httpOnly: true, secure: true, sameSite: 'lax' });
++|  res.cookie('user', user.name, { httpOnly: true, secure: true, sameSite: 'lax', signed: true });
+  res.redirect('/reports');
+});
+
+app.get('/reports', async (req, res) => {
+-|  const name = req.cookies.user;
++|  const name = req.signedCookies.user;
+  if (!name) return res.redirect('/');
+  const user = await users.findOne({ name: String(name) });
+  if (user.admin) return res.render('reports', { list: await reports.find({}).toArray() });
+  res.render('reports', { list: await reports.find({ owner: user.name }).toArray() });
+});
+
+app.listen(8080);

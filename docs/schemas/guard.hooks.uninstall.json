@@ -1,0 +1,53 @@
+{
+  "$defs": {
+    "hooks.Result": {
+      "properties": {
+        "agent": {
+          "type": "string"
+        },
+        "backup": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "agent",
+        "message",
+        "name",
+        "status"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/guard.hooks.uninstall.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Remove the Guard hooks and restore the agents' original settings",
+  "properties": {
+    "results": {
+      "items": {
+        "$ref": "#/$defs/hooks.Result"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "results"
+  ],
+  "title": "kestiro guard hooks uninstall --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

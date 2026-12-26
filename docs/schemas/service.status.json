@@ -1,0 +1,39 @@
+{
+  "$defs": {
+    "service.Status": {
+      "properties": {
+        "detail": {
+          "type": "string"
+        },
+        "installed": {
+          "type": "boolean"
+        },
+        "method": {
+          "type": "string"
+        },
+        "pid": {
+          "type": "integer"
+        },
+        "running": {
+          "type": "boolean"
+        },
+        "started_at": {
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "installed",
+        "method",
+        "running"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/service.status.json",
+  "$ref": "#/$defs/service.Status",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Show whether the background service is installed and running",
+  "title": "kestiro service status --json",
+  "x-kestiro-output": "document"
+}

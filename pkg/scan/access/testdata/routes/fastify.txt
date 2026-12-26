@@ -1,0 +1,29 @@
+want: GET /status open
+want: GET /notes signed in, owner
+want: DELETE /notes/{id} signed in, owner
+-- package.json --
+{"dependencies": {"fastify": "^4.0.0", "@fastify/jwt": "^8.0.0", "@prisma/client": "^5.0.0"}}
+-- server.js --
+const fastify = require('fastify')();
+const { PrismaClient } = require('@prisma/client');
+const prisma = new PrismaClient();
+fastify.register(require('@fastify/jwt'), { secret: process.env.JWT_KEY });
+fastify.decorate('authenticate', async (request, reply) => {
+  try {
+    await request.jwtVerify();
+  } catch (err) {
+    reply.code(401).send({ error: 'sign in first' });
+  }
+});
+fastify.get('/status', async () => ({ ok: true }));
+fastify.get('/notes', { onRequest: [fastify.authenticate] }, async (request) => prisma.note.findMany({ where: { authorId: request.user.id } }));
+fastify.route({
+  method: 'DELETE',
+  url: '/notes/:id',
+  preHandler: [fastify.authenticate],
+  handler: async (request, reply) => {
+    await prisma.note.deleteMany({ where: { id: Number(request.params.id), authorId: request.user.id } });
+    reply.code(204).send();
+  },
+});
+fastify.listen({ port: 3000 });

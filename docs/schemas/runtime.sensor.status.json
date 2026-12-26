@@ -1,0 +1,65 @@
+{
+  "$defs": {
+    "shield.SensorStatus": {
+      "properties": {
+        "btf": {
+          "type": "boolean"
+        },
+        "collectors": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "ebpf_ready": {
+          "type": "boolean"
+        },
+        "elevated": {
+          "type": "boolean"
+        },
+        "kernel": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "missing": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "os": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "supported": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "btf",
+        "ebpf_ready",
+        "elevated",
+        "message",
+        "os",
+        "supported"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/runtime.sensor.status.json",
+  "$ref": "#/$defs/shield.SensorStatus",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Check whether the host sensor can run on this machine",
+  "title": "kestiro runtime sensor status --json",
+  "x-kestiro-output": "document"
+}

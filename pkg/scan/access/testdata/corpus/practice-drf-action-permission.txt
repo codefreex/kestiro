@@ -1,0 +1,54 @@
+rule: missing-sign-in
+kind: access
+-- api/views.py --
+from rest_framework import permissions, viewsets
+from rest_framework.decorators import action, api_view, permission_classes
+from rest_framework.response import Response
+
+from .models import Shipment
+from .serializers import ShipmentSerializer
+
+
+@api_view(["GET"])
+@permission_classes([permissions.IsAuthenticated])
+def my_shipments(request):
+    return Response(ShipmentSerializer(Shipment.objects.filter(customer=request.user), many=True).data)
+
+
+@api_view(["POST"])
+-|@permission_classes([permissions.AllowAny])
++|@permission_classes([permissions.IsAuthenticated])
+def cancel_shipment(request, pk):
+-|    shipment = Shipment.objects.get(pk=pk)
++|    shipment = Shipment.objects.get(pk=pk, customer=request.user)
+    shipment.status = "cancelled"
+    shipment.save(update_fields=["status"])
+    return Response(ShipmentSerializer(shipment).data)
+-- api/models.py --
+from django.conf import settings
+from django.db import models
+
+
+class Shipment(models.Model):
+    customer = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    address = models.TextField()
+    status = models.CharField(max_length=20, default="new")
+-- api/serializers.py --
+from rest_framework import serializers
+
+from .models import Shipment
+
+
+class ShipmentSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Shipment
+        fields = ["id", "address", "status"]
+-- api/urls.py --
+from django.urls import path
+
+from . import views
+
+urlpatterns = [
+    path("shipments/", views.my_shipments),
+    path("shipments/<int:pk>/cancel/", views.cancel_shipment),
+]

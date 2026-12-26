@@ -1,0 +1,54 @@
+rule: missing-sign-in
+kind: access
+-- routes/api.php --
+<?php
+
+use App\Http\Controllers\Api\EmployeeController;
+use Illuminate\Support\Facades\Route;
+
+Route::middleware('auth:sanctum')->group(function () {
+    Route::get('/employees', [EmployeeController::class, 'index']);
+    Route::post('/employees', [EmployeeController::class, 'store']);
+    Route::delete('/employees/{id}', [EmployeeController::class, 'destroy']);
++|    Route::get('/employees/export', [EmployeeController::class, 'export']);
+});
+-|Route::get('/employees/export', [EmployeeController::class, 'export']);
+-- app/Http/Controllers/Api/EmployeeController.php --
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Models\Employee;
+use Illuminate\Http\Request;
+
+class EmployeeController extends Controller
+{
+    public function index(Request $request)
+    {
+        return Employee::where('company_id', $request->user()->company_id)->paginate();
+    }
+
+    public function store(Request $request)
+    {
+        $data = $request->validate(['name' => 'required|string', 'email' => 'required|email', 'salary' => 'required|integer|min:0']);
+        return Employee::create($data + ['company_id' => $request->user()->company_id]);
+    }
+
+    public function destroy(Request $request, $id)
+    {
+        Employee::where('company_id', $request->user()->company_id)->findOrFail($id)->delete();
+        return response()->noContent();
+    }
+
+    public function export(Request $request)
+    {
+-|        $rows = Employee::all(['name', 'email', 'salary']);
++|        $rows = Employee::where('company_id', $request->user()->company_id)->get(['name', 'email', 'salary']);
+        return response()->streamDownload(function () use ($rows) {
+            foreach ($rows as $row) {
+                echo implode(',', $row->toArray()) . "\n";
+            }
+        }, 'employees.csv');
+    }
+}

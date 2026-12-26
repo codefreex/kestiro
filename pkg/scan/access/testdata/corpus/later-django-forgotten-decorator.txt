@@ -1,0 +1,34 @@
+rule: missing-sign-in
+kind: access
+-- clinic/models.py --
+from django.conf import settings
+from django.db import models
+
+class Prescription(models.Model):
+    patient = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    medicine = models.CharField(max_length=200)
+    dose = models.CharField(max_length=100)
+-- clinic/views.py --
+from django.contrib.auth.decorators import login_required, permission_required
+from django.http import JsonResponse
+from django.shortcuts import render
+from .models import Prescription
+
+@login_required
+def my_prescriptions(request):
+    return render(request, "mine.html", {"rows": Prescription.objects.filter(patient=request.user)})
+
+-|def export_prescriptions(request):
++|@login_required
++|@permission_required("clinic.view_prescription", raise_exception=True)
++|def export_prescriptions(request):
+    rows = Prescription.objects.select_related("patient").values("patient__email", "medicine", "dose")
+    return JsonResponse(list(rows), safe=False)
+-- clinic/urls.py --
+from django.urls import path
+from . import views
+
+urlpatterns = [
+    path("prescriptions/", views.my_prescriptions, name="mine"),
+    path("prescriptions/export/", views.export_prescriptions, name="export"),
+]

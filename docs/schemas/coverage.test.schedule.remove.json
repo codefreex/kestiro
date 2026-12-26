@@ -1,0 +1,16 @@
+{
+  "$id": "https://kestiro.io/schemas/cli/coverage.test.schedule.remove.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Remove a schedule",
+  "properties": {
+    "removed": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "removed"
+  ],
+  "title": "kestiro coverage test schedule remove --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

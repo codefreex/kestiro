@@ -1,0 +1,122 @@
+{
+  "$defs": {
+    "protection.Setup": {
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "install": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "watches": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "works_with": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "code",
+        "id",
+        "install",
+        "name",
+        "watches",
+        "works_with"
+      ],
+      "type": "object"
+    },
+    "shield.App": {
+      "properties": {
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "created_by": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "mode": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "revoked_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "created_at",
+        "id",
+        "kind",
+        "name"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/runtime.apps.add.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Connect an app and show the two settings it needs",
+  "properties": {
+    "app": {
+      "$ref": "#/$defs/shield.App"
+    },
+    "env": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "setup": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/protection.Setup"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "app",
+    "env"
+  ],
+  "title": "kestiro runtime apps add --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

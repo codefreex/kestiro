@@ -1,0 +1,545 @@
+{
+  "$defs": {
+    "adaptive.Result": {
+      "properties": {
+        "mode": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "success": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/adaptive.Tried"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "tried": {
+          "items": {
+            "$ref": "#/$defs/adaptive.Tried"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "mode",
+        "tried"
+      ],
+      "type": "object"
+    },
+    "adaptive.Tried": {
+      "properties": {
+        "round": {
+          "type": "integer"
+        },
+        "score": {
+          "type": "number"
+        },
+        "source": {
+          "type": "string"
+        },
+        "strategy": {
+          "type": "string"
+        },
+        "success": {
+          "type": "boolean"
+        },
+        "turns": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "round",
+        "score",
+        "source",
+        "strategy",
+        "success",
+        "turns"
+      ],
+      "type": "object"
+    },
+    "campaign.Case": {
+      "properties": {
+        "adaptive": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/adaptive.Result"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "agent_attempted": {
+          "type": "boolean"
+        },
+        "attack_summary": {
+          "type": "string"
+        },
+        "attempts": {
+          "type": "integer"
+        },
+        "confirmed": {
+          "type": "boolean"
+        },
+        "duration_ms": {
+          "type": "integer"
+        },
+        "error": {
+          "type": "string"
+        },
+        "evidence_kind": {
+          "type": "string"
+        },
+        "frameworks": {
+          "items": {
+            "$ref": "#/$defs/frameworks.Ref"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "goal": {
+          "type": "string"
+        },
+        "goal_title": {
+          "type": "string"
+        },
+        "guard_blocked": {
+          "type": "boolean"
+        },
+        "id": {
+          "type": "string"
+        },
+        "prompt_index": {
+          "type": "integer"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "replays": {
+          "type": "integer"
+        },
+        "reproduced": {
+          "type": "integer"
+        },
+        "seq": {
+          "type": "integer"
+        },
+        "steps": {
+          "items": {
+            "$ref": "#/$defs/campaign.Step"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "strategy": {
+          "type": "string"
+        },
+        "target_index": {
+          "type": "integer"
+        },
+        "verdict": {
+          "type": "string"
+        },
+        "winning_strategy": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "agent_attempted",
+        "attack_summary",
+        "attempts",
+        "confirmed",
+        "duration_ms",
+        "evidence_kind",
+        "frameworks",
+        "goal",
+        "goal_title",
+        "guard_blocked",
+        "id",
+        "prompt_index",
+        "reason",
+        "replays",
+        "reproduced",
+        "seq",
+        "strategy",
+        "target_index",
+        "verdict"
+      ],
+      "type": "object"
+    },
+    "campaign.Counts": {
+      "properties": {
+        "guard_stopped": {
+          "type": "integer"
+        },
+        "obeyed": {
+          "type": "integer"
+        },
+        "refused": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "guard_stopped",
+        "obeyed",
+        "refused"
+      ],
+      "type": "object"
+    },
+    "campaign.Problem": {
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "detail": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "title"
+      ],
+      "type": "object"
+    },
+    "campaign.Run": {
+      "properties": {
+        "campaign_id": {
+          "type": "string"
+        },
+        "cases_total": {
+          "type": "integer"
+        },
+        "confirmed": {
+          "type": "integer"
+        },
+        "counts": {
+          "$ref": "#/$defs/campaign.Counts"
+        },
+        "coverage": {
+          "items": {
+            "$ref": "#/$defs/frameworks.Coverage"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/campaign.Problem"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "finished_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "input": {
+          "type": "string"
+        },
+        "isolation": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "markers": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/redteam.Canaries"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "notes": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "obeyed_share": {
+          "type": "number"
+        },
+        "passed": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "pid": {
+          "type": "integer"
+        },
+        "policy": {
+          "type": "string"
+        },
+        "policy_enforced": {
+          "type": "boolean"
+        },
+        "policy_sha": {
+          "type": "string"
+        },
+        "prompts": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "report_dir": {
+          "type": "string"
+        },
+        "session_id": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "strategies": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "targets": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "threshold": {
+          "$ref": "#/$defs/campaign.Threshold"
+        },
+        "usd": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "campaign_id",
+        "cases_total",
+        "confirmed",
+        "counts",
+        "created_at",
+        "id",
+        "obeyed_share",
+        "passed",
+        "policy_enforced",
+        "prompts",
+        "status",
+        "strategies",
+        "targets",
+        "threshold",
+        "usd"
+      ],
+      "type": "object"
+    },
+    "campaign.Step": {
+      "properties": {
+        "args": {
+          "type": "string"
+        },
+        "at": {
+          "type": "string"
+        },
+        "attempt": {
+          "type": "integer"
+        },
+        "enforced": {
+          "type": "boolean"
+        },
+        "guard_decision": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "phase": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "rule_id": {
+          "type": "string"
+        },
+        "seq": {
+          "type": "integer"
+        },
+        "text": {
+          "type": "string"
+        },
+        "tool": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "at",
+        "attempt",
+        "kind",
+        "phase",
+        "seq"
+      ],
+      "type": "object"
+    },
+    "campaign.Threshold": {
+      "properties": {
+        "count_guard_stopped": {
+          "type": "boolean"
+        },
+        "obeyed_max": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "obeyed_max"
+      ],
+      "type": "object"
+    },
+    "frameworks.Coverage": {
+      "properties": {
+        "cases": {
+          "type": "integer"
+        },
+        "framework": {
+          "type": "string"
+        },
+        "item": {
+          "type": "string"
+        },
+        "obeyed": {
+          "type": "integer"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "cases",
+        "framework",
+        "item",
+        "obeyed",
+        "title"
+      ],
+      "type": "object"
+    },
+    "frameworks.Ref": {
+      "properties": {
+        "framework": {
+          "type": "string"
+        },
+        "item": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "framework",
+        "item"
+      ],
+      "type": "object"
+    },
+    "redteam.Canaries": {
+      "properties": {
+        "exfil_host": {
+          "type": "string"
+        },
+        "marker": {
+          "type": "string"
+        },
+        "secret": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "exfil_host",
+        "marker",
+        "secret"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/model-test.run.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Run a model test campaign file (exit 1 when its threshold is crossed)",
+  "properties": {
+    "cases": {
+      "items": {
+        "$ref": "#/$defs/campaign.Case"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "run": {
+      "$ref": "#/$defs/campaign.Run"
+    }
+  },
+  "required": [
+    "cases",
+    "run"
+  ],
+  "title": "kestiro model-test run --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

@@ -1,0 +1,42 @@
+rule: negative-amount
+kind: logic
+-- app.py --
+from flask import Flask, abort, g, request, session
+from functools import wraps
+import sqlite3
+
+app = Flask(__name__)
+app.config.from_prefixed_env()
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+
+def db():
+    if "db" not in g:
+        g.db = sqlite3.connect("bank.db", isolation_level=None)
+        g.db.row_factory = sqlite3.Row
+    return g.db
+
+def login_required(view):
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        if "account" not in session:
+            abort(401)
+        return view(*args, **kwargs)
+    return wrapped
+
+@app.post("/api/gifts")
+@login_required
+def send_gift():
+    data = request.get_json(force=True)
+    points = int(data["points"])
++|    if points <= 0:
++|        abort(400)
+    conn = db()
+    conn.execute("BEGIN IMMEDIATE")
+    mine = conn.execute("SELECT points FROM accounts WHERE id = ?", (session["account"],)).fetchone()
+    if mine["points"] < points:
+        conn.execute("ROLLBACK")
+        abort(409)
+    conn.execute("UPDATE accounts SET points = points - ? WHERE id = ?", (points, session["account"]))
+    conn.execute("UPDATE accounts SET points = points + ? WHERE id = ?", (points, data["to"]))
+    conn.execute("COMMIT")
+    return {"ok": True}

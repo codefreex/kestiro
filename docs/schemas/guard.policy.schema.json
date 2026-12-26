@@ -1,0 +1,8 @@
+{
+  "$id": "https://kestiro.io/schemas/cli/guard.policy.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Print the policy JSON Schema (for editors). The JSON Schema of Guard policies.",
+  "title": "kestiro guard policy schema --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

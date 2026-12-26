@@ -1,0 +1,7 @@
+{
+  "$id": "https://kestiro.io/schemas/cli/completion.bash.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Generate the autocompletion script for bash. Prints a shell script.",
+  "title": "kestiro completion bash --json",
+  "x-kestiro-output": "text"
+}

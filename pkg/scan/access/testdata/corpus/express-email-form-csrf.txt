@@ -1,0 +1,28 @@
+rule: missing-csrf-check
+kind: frontend
+-- app.js --
+const express = require('express');
+const session = require('express-session');
++|const csurf = require('csurf');
+const db = require('./db');
+
+const app = express();
+app.set('view engine', 'ejs');
+app.use(express.urlencoded({ extended: false }));
+app.use(session({ secret: process.env.SECRET, resave: false, saveUninitialized: false, cookie: { sameSite: 'none', secure: true } }));
++|app.use(csurf());
+
+function signedIn(req, res, next) {
+  if (!req.session.user) return res.redirect('/login');
+  next();
+}
+
+-|app.get('/settings', signedIn, (req, res) => res.render('settings', { user: req.session.user }));
++|app.get('/settings', signedIn, (req, res) => res.render('settings', { user: req.session.user, csrfToken: req.csrfToken() }));
+
+app.post('/settings', signedIn, async (req, res) => {
+  await db.query('UPDATE users SET newsletter = $1, phone = $2 WHERE id = $3', [req.body.newsletter === 'on', req.body.phone, req.session.user.id]);
+  res.redirect('/settings');
+});
+
+app.listen(3000);

@@ -1,0 +1,160 @@
+want: GET /prices open
+want: GET /invoices signed in, owner
+want: DELETE /drafts signed in, owner
+-- go.mod --
+module example.com/app
+
+go 1.22
+-- main.go --
+package main
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"strings"
+
+	"github.com/go-chi/chi/v5"
+)
+
+var db *sql.DB
+
+type Principal struct {
+	UserID  string
+	Pending bool
+}
+
+type ctxKey struct{}
+
+func with(ctx context.Context, p *Principal) context.Context {
+	return context.WithValue(ctx, ctxKey{}, p)
+}
+
+func from(ctx context.Context) *Principal {
+	p, _ := ctx.Value(ctxKey{}).(*Principal)
+	return p
+}
+
+var errBad = errors.New("bad")
+var errInvalid = errors.New("invalid")
+
+func principal(ctx context.Context, token string) (*Principal, error) {
+	var uid string
+	var pending bool
+	err := inTx(ctx, func(tx *sql.Tx) error {
+		return tx.QueryRowContext(ctx, "SELECT user_id, pending FROM sessions WHERE token_hash = $1", token).Scan(&uid, &pending)
+	})
+	if err != nil {
+		return nil, errInvalid
+	}
+	p := &Principal{UserID: uid, Pending: pending}
+	return p, nil
+}
+
+func byToken(ctx context.Context, h string) (*Principal, error) {
+	switch {
+	case strings.HasPrefix(h, "cli_"):
+		p, err := principal(ctx, h)
+		if errors.Is(err, errInvalid) {
+			return nil, errBad
+		}
+		return p, err
+	case strings.HasPrefix(h, "api_"):
+		p, err := principal(ctx, h)
+		if errors.Is(err, errInvalid) {
+			return nil, errBad
+		}
+		return p, err
+	}
+	return nil, errBad
+}
+
+func inTx(ctx context.Context, f func(tx *sql.Tx) error) error {
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err := f(tx); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func authenticate(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := r.Context()
+		var p *Principal
+		var err error
+		if h := r.Header.Get("Authorization"); h != "" {
+			p, err = byToken(ctx, h)
+			if err != nil {
+				http.Error(w, "bad", 401)
+				return
+			}
+		} else if c, cerr := r.Cookie("sid"); cerr == nil && c.Value != "" {
+			p, err = principal(ctx, c.Value)
+			if errors.Is(err, errInvalid) {
+				p, err = nil, nil
+			}
+			if err != nil {
+				http.Error(w, "bad", 500)
+				return
+			}
+		}
+		if p != nil {
+			ctx = with(ctx, p)
+		}
+		next.ServeHTTP(w, r.WithContext(ctx))
+	})
+}
+
+func ready(p *Principal) error {
+	switch {
+	case p == nil:
+		return errors.New("sign in")
+	case p.Pending:
+		return errors.New("finish")
+	}
+	return nil
+}
+
+func user(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if err := ready(from(r.Context())); err != nil {
+			http.Error(w, err.Error(), 401)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func list(w http.ResponseWriter, r *http.Request) {
+	p := from(r.Context())
+	rows, _ := db.Query("SELECT id, total FROM invoices WHERE user_id = $1", p.UserID)
+	json.NewEncoder(w).Encode(rows)
+}
+
+func clear(w http.ResponseWriter, r *http.Request) {
+	db.Exec("DELETE FROM drafts WHERE user_id = $1", from(r.Context()).UserID)
+	w.WriteHeader(204)
+}
+
+func prices(w http.ResponseWriter, r *http.Request) {
+	rows, _ := db.Query("SELECT id, name FROM prices")
+	json.NewEncoder(w).Encode(rows)
+}
+
+func main() {
+	r := chi.NewRouter()
+	r.Use(authenticate)
+	r.Get("/prices", prices)
+	r.Group(func(r chi.Router) {
+		r.Use(user)
+		r.Get("/invoices", list)
+		r.Delete("/drafts", clear)
+	})
+	http.ListenAndServe(":8080", r)
+}

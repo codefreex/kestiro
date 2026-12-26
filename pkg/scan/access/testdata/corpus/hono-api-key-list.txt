@@ -1,0 +1,36 @@
+rule: missing-sign-in
+kind: access
+-- src/index.ts --
+import { Hono } from 'hono';
+import { bearerAuth } from 'hono/bearer-auth';
+import { drizzle } from 'drizzle-orm/d1';
+import { eq } from 'drizzle-orm';
+import { apiKeys } from './schema';
+
+const app = new Hono<{ Bindings: { DB: D1Database; ADMIN_TOKEN: string } }>();
+
+app.get('/', (c) => c.text('ok'));
+
+-|app.post('/keys', async (c, next) => bearerAuth({ token: c.env.ADMIN_TOKEN })(c, next), async (c) => {
++|app.use('/keys/*', async (c, next) => bearerAuth({ token: c.env.ADMIN_TOKEN })(c, next));
++|
++|app.post('/keys', async (c) => {
+  const { name } = await c.req.json();
+  const row = await drizzle(c.env.DB).insert(apiKeys).values({ name, secret: crypto.randomUUID() }).returning();
+  return c.json(row, 201);
+});
+
+app.delete('/keys/:id', async (c) => {
+  await drizzle(c.env.DB).delete(apiKeys).where(eq(apiKeys.id, Number(c.req.param('id'))));
+  return c.body(null, 204);
+});
+
+export default app;
+-- src/schema.ts --
+import { integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+
+export const apiKeys = sqliteTable('api_keys', {
+  id: integer('id').primaryKey(),
+  name: text('name'),
+  secret: text('secret'),
+});

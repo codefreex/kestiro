@@ -1,0 +1,293 @@
+{
+  "$defs": {
+    "watchers.Budget": {
+      "properties": {
+        "per_day_usd": {
+          "type": "number"
+        },
+        "per_month_usd": {
+          "type": "number"
+        },
+        "per_run_usd": {
+          "type": "number"
+        }
+      },
+      "type": "object"
+    },
+    "watchers.Caps": {
+      "properties": {
+        "failures": {
+          "type": "integer"
+        },
+        "pull_requests": {
+          "type": "integer"
+        },
+        "rows": {
+          "type": "integer"
+        },
+        "rules": {
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "watchers.Pins": {
+      "properties": {
+        "extensions": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "model": {
+          "type": "string"
+        },
+        "policy": {
+          "type": "string"
+        },
+        "skills": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "extensions",
+        "skills"
+      ],
+      "type": "object"
+    },
+    "watchers.Schedule": {
+      "properties": {
+        "cron": {
+          "type": "string"
+        },
+        "timezone": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "cron"
+      ],
+      "type": "object"
+    },
+    "watchers.Trigger": {
+      "properties": {
+        "filter": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "type": "object"
+    },
+    "watchers.View": {
+      "properties": {
+        "asset_ids": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "budget": {
+          "$ref": "#/$defs/watchers.Budget"
+        },
+        "caps": {
+          "$ref": "#/$defs/watchers.Caps"
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "created_by": {
+          "type": "string"
+        },
+        "environment": {
+          "type": "string"
+        },
+        "extensions": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "fingerprint": {
+          "type": "string"
+        },
+        "guard_policy_id": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "last_run_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "max_level": {
+          "type": "integer"
+        },
+        "memory": {
+          "type": "boolean"
+        },
+        "model": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "next_run_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "paths": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "preset_id": {
+          "type": "string"
+        },
+        "project_id": {
+          "type": "string"
+        },
+        "prompt": {
+          "type": "string"
+        },
+        "resumed_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "reviewed": {
+          "type": "boolean"
+        },
+        "reviewed_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "reviewed_by": {
+          "type": "string"
+        },
+        "reviewed_fingerprint": {
+          "type": "string"
+        },
+        "reviewed_pins": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/watchers.Pins"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "running": {
+          "type": "boolean"
+        },
+        "schedule": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/watchers.Schedule"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "send_result": {
+          "type": "boolean"
+        },
+        "skills": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "spent_month_usd": {
+          "type": "number"
+        },
+        "spent_today_usd": {
+          "type": "number"
+        },
+        "state": {
+          "type": "string"
+        },
+        "state_reason": {
+          "type": "string"
+        },
+        "triggers": {
+          "items": {
+            "$ref": "#/$defs/watchers.Trigger"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "updated_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "uses_model": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "budget",
+        "caps",
+        "created_at",
+        "fingerprint",
+        "id",
+        "max_level",
+        "memory",
+        "name",
+        "project_id",
+        "prompt",
+        "reviewed",
+        "running",
+        "send_result",
+        "spent_month_usd",
+        "spent_today_usd",
+        "state",
+        "updated_at"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/scheduled-jobs.list.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "List scheduled jobs",
+  "items": {
+    "$ref": "#/$defs/watchers.View"
+  },
+  "title": "kestiro scheduled-jobs list --json",
+  "type": [
+    "array",
+    "null"
+  ],
+  "x-kestiro-output": "document"
+}

@@ -1,0 +1,18 @@
+{
+  "name": "@kestiro/protect",
+  "version": "0.1.0",
+  "description": "Watches a Node.js app from the inside and stops attacks at the database, shell, file and web calls they reach.",
+  "license": "Apache-2.0",
+  "main": "src/index.js",
+  "types": "index.d.ts",
+  "exports": {
+    ".": { "types": "./index.d.ts", "default": "./src/index.js" },
+    "./register": "./register.js",
+    "./next": { "types": "./next.d.ts", "default": "./src/next.js" },
+    "./package.json": "./package.json"
+  },
+  "files": ["src", "register.js", "index.d.ts", "next.d.ts", "README.md", "LICENSE"],
+  "engines": { "node": ">=18.19" },
+  "scripts": { "test": "node --test \"test/*.test.js\"" },
+  "private": true
+}

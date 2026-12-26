@@ -1,0 +1,50 @@
+{
+  "$defs": {
+    "bench.Half": {
+      "properties": {
+        "attacks": {
+          "type": "integer"
+        },
+        "file": {
+          "type": "string"
+        },
+        "harmless": {
+          "type": "integer"
+        },
+        "in_use_since": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "retired": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "attacks",
+        "harmless",
+        "in_use_since",
+        "name",
+        "sha256"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/bench.half.retire.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/bench.Half"
+    },
+    {
+      "type": "null"
+    }
+  ],
+  "description": "Stop using a private half and publish it next to the list",
+  "title": "kestiro bench half retire --json",
+  "x-kestiro-output": "document"
+}

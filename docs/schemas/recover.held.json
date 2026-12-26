@@ -1,0 +1,62 @@
+{
+  "$defs": {
+    "cli.row": {
+      "properties": {
+        "actor": {
+          "type": "string"
+        },
+        "approval_code": {
+          "type": "string"
+        },
+        "approved": {
+          "type": "boolean"
+        },
+        "at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "saved": {
+          "type": "boolean"
+        },
+        "session_id": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        },
+        "statement": {
+          "type": "string"
+        },
+        "tag": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "actor",
+        "approved",
+        "at",
+        "id",
+        "saved",
+        "source",
+        "statement",
+        "tag"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/recover.held.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Schema changes and truncates: list them and allow a held one once",
+  "items": {
+    "$ref": "#/$defs/cli.row"
+  },
+  "title": "kestiro recover held --json",
+  "type": [
+    "array",
+    "null"
+  ],
+  "x-kestiro-output": "document"
+}

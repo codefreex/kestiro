@@ -1,0 +1,82 @@
+{
+  "$defs": {
+    "guard.MCPServer": {
+      "properties": {
+        "args": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "command": {
+          "type": "string"
+        },
+        "disabled": {
+          "type": "boolean"
+        },
+        "env_keys": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "transport": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "transport"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/guard.init.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Create a starter policy from an agent's MCP config",
+  "properties": {
+    "agent": {
+      "type": "string"
+    },
+    "mode": {
+      "type": "string"
+    },
+    "policy": {
+      "type": "string"
+    },
+    "servers": {
+      "items": {
+        "$ref": "#/$defs/guard.MCPServer"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "team": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "agent",
+    "mode",
+    "policy",
+    "servers",
+    "team"
+  ],
+  "title": "kestiro guard init --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

@@ -1,0 +1,41 @@
+want: myCards() signed in, owner
+want: deleteCard() signed in, owner
+want: motd() open
+-- package.json --
+{"dependencies": {"@apollo/server": "^4.10.0", "graphql": "^16.0.0", "mongoose": "^8.0.0"}}
+-- src/index.js --
+import { ApolloServer } from '@apollo/server';
+import { startStandaloneServer } from '@apollo/server/standalone';
+import { typeDefs } from './schema.js';
+import { resolvers } from './resolvers.js';
+import { userFromToken } from './auth.js';
+
+const server = new ApolloServer({ typeDefs, resolvers });
+await startStandaloneServer(server, {
+  context: async ({ req }) => ({ user: await userFromToken(req.headers.authorization) }),
+});
+-- src/resolvers.js --
+import { GraphQLError } from 'graphql';
+import { Card } from './models.js';
+
+export const resolvers = {
+  Query: {
+    motd: () => 'hello',
+    myCards: (_, args, { user }) => {
+      if (!user) throw new GraphQLError('sign in first');
+      return Card.find({ owner: user.id });
+    },
+  },
+  Mutation: {
+    deleteCard: async (_, { id }, { user }) => {
+      if (!user) throw new GraphQLError('sign in first');
+      const card = await Card.findById(id);
+      if (!card || card.owner.toString() !== user.id) throw new GraphQLError('not found');
+      await card.deleteOne();
+      return true;
+    },
+  },
+};
+-- src/models.js --
+import mongoose from 'mongoose';
+export const Card = mongoose.model('Card', new mongoose.Schema({ owner: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }, text: String }));

@@ -1,0 +1,29 @@
+rule: unsigned-webhook
+kind: logic
+-- api/hooks/github.js --
++|const crypto = require('crypto');
+const express = require('express');
+const { Deployment } = require('../../models');
+
+const app = express();
++|app.use(express.raw({ type: '*/*' }));
+-|app.use(express.json());
+
+app.post('/hooks/github', async (req, res) => {
++|  const given = Buffer.from(req.get('x-hub-signature-256') || '');
++|  const wanted = Buffer.from('sha256=' + crypto.createHmac('sha256', process.env.GITHUB_WEBHOOK_SECRET).update(req.body).digest('hex'));
++|  if (given.length !== wanted.length || !crypto.timingSafeEqual(given, wanted)) return res.sendStatus(401);
+-|  const event = req.body;
++|  const event = JSON.parse(req.body);
+  if (req.get('x-github-event') === 'push' && event.ref === 'refs/heads/main') {
+    await Deployment.create({ commit: event.after, status: 'queued' });
+  }
+  res.sendStatus(202);
+});
+
+app.listen(8787);
+-- models/index.js --
+const { DataTypes, Sequelize } = require('sequelize');
+const sequelize = new Sequelize(process.env.DATABASE_URL);
+const Deployment = sequelize.define('Deployment', { commit: DataTypes.STRING, status: DataTypes.STRING });
+module.exports = { Deployment };

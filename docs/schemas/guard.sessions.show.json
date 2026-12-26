@@ -1,0 +1,137 @@
+{
+  "$defs": {
+    "recorder.Record": {
+      "properties": {
+        "args": {},
+        "cost_usd": {
+          "type": "number"
+        },
+        "data": {},
+        "decision": {
+          "type": "string"
+        },
+        "hash": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "latency_us": {
+          "type": "integer"
+        },
+        "prev_hash": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "result": {},
+        "rule_id": {
+          "type": "string"
+        },
+        "seq": {
+          "type": "integer"
+        },
+        "server": {
+          "type": "string"
+        },
+        "session_id": {
+          "type": "string"
+        },
+        "time": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "tool": {
+          "type": "string"
+        },
+        "would_be": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "hash",
+        "kind",
+        "prev_hash",
+        "seq",
+        "session_id",
+        "time"
+      ],
+      "type": "object"
+    },
+    "recorder.Session": {
+      "properties": {
+        "agent": {
+          "type": "string"
+        },
+        "ended_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "head_hash": {
+          "type": "string"
+        },
+        "head_seq": {
+          "type": "integer"
+        },
+        "id": {
+          "type": "string"
+        },
+        "mode": {
+          "type": "string"
+        },
+        "policy_sha": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        },
+        "started_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "team": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "head_hash",
+        "head_seq",
+        "id",
+        "started_at"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/guard.sessions.show.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Show every recorded call in a session",
+  "properties": {
+    "records": {
+      "items": {
+        "$ref": "#/$defs/recorder.Record"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "session": {
+      "$ref": "#/$defs/recorder.Session"
+    }
+  },
+  "required": [
+    "records",
+    "session"
+  ],
+  "title": "kestiro guard sessions show --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

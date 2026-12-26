@@ -1,0 +1,32 @@
+rule: weak-password-reset
+kind: logic
+-- accounts/models.py --
+from django.contrib.auth.models import AbstractUser
+from django.db import models
+
+class User(AbstractUser):
+    phone = models.CharField(max_length=30, blank=True)
+-- accounts/views.py --
+from django.contrib.auth import get_user_model
+from django.contrib.auth.tokens import default_token_generator
+from django.http import JsonResponse
+from django.shortcuts import get_object_or_404
+from django.views.decorators.http import require_POST
+
+User = get_user_model()
+
+@require_POST
+def reset_password(request):
+    user = get_object_or_404(User, email=request.POST["email"])
+-|    if user.phone[-4:] != request.POST["phone_digits"]:
+-|        return JsonResponse({"error": "Wrong number"}, status=400)
++|    if not default_token_generator.check_token(user, request.POST["token"]):
++|        return JsonResponse({"error": "Link expired"}, status=400)
+    user.set_password(request.POST["password"])
+    user.save()
+    return JsonResponse({"ok": True})
+-- accounts/urls.py --
+from django.urls import path
+from . import views
+
+urlpatterns = [path("reset/", views.reset_password)]

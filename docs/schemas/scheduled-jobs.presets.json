@@ -1,0 +1,204 @@
+{
+  "$defs": {
+    "watchers.Budget": {
+      "properties": {
+        "per_day_usd": {
+          "type": "number"
+        },
+        "per_month_usd": {
+          "type": "number"
+        },
+        "per_run_usd": {
+          "type": "number"
+        }
+      },
+      "type": "object"
+    },
+    "watchers.Caps": {
+      "properties": {
+        "failures": {
+          "type": "integer"
+        },
+        "pull_requests": {
+          "type": "integer"
+        },
+        "rows": {
+          "type": "integer"
+        },
+        "rules": {
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "watchers.Definition": {
+      "properties": {
+        "asset_ids": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "budget": {
+          "$ref": "#/$defs/watchers.Budget"
+        },
+        "caps": {
+          "$ref": "#/$defs/watchers.Caps"
+        },
+        "environment": {
+          "type": "string"
+        },
+        "extensions": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "guard_policy_id": {
+          "type": "string"
+        },
+        "max_level": {
+          "type": "integer"
+        },
+        "memory": {
+          "type": "boolean"
+        },
+        "model": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "paths": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "preset_id": {
+          "type": "string"
+        },
+        "project_id": {
+          "type": "string"
+        },
+        "prompt": {
+          "type": "string"
+        },
+        "schedule": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/watchers.Schedule"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "send_result": {
+          "type": "boolean"
+        },
+        "skills": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "triggers": {
+          "items": {
+            "$ref": "#/$defs/watchers.Trigger"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "budget",
+        "caps",
+        "max_level",
+        "memory",
+        "name",
+        "project_id",
+        "prompt",
+        "send_result"
+      ],
+      "type": "object"
+    },
+    "watchers.Preset": {
+      "properties": {
+        "defaults": {
+          "$ref": "#/$defs/watchers.Definition"
+        },
+        "description": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "defaults",
+        "description",
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "watchers.Schedule": {
+      "properties": {
+        "cron": {
+          "type": "string"
+        },
+        "timezone": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "cron"
+      ],
+      "type": "object"
+    },
+    "watchers.Trigger": {
+      "properties": {
+        "filter": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/scheduled-jobs.presets.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "List ready-made jobs",
+  "items": {
+    "$ref": "#/$defs/watchers.Preset"
+  },
+  "title": "kestiro scheduled-jobs presets --json",
+  "type": [
+    "array",
+    "null"
+  ],
+  "x-kestiro-output": "document"
+}

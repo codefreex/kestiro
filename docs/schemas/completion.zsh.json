@@ -1,0 +1,7 @@
+{
+  "$id": "https://kestiro.io/schemas/cli/completion.zsh.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Generate the autocompletion script for zsh. Prints a shell script.",
+  "title": "kestiro completion zsh --json",
+  "x-kestiro-output": "text"
+}

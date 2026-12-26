@@ -1,0 +1,1173 @@
+openapi: 3.1.0
+info:
+  title: Kestiro local API, skills, extensions, connectors and scheduled jobs (fragment)
+  version: "0.1.0"
+  summary: Endpoints WP-2 adds to the local API.
+  description: |
+    A fragment of `docs/api/local-api.openapi.yaml`, following all of its conventions (see the
+    description of `missions.openapi.yaml` in this folder for the list). Handlers are registered in
+    `mountAutomation` (`cli/internal/api/routes_automation.go`). `x-kestiro-status` is `planned`
+    until then, `implemented` after; `cli/internal/api/fragments_test.go` checks both.
+
+    Safety rules this API carries:
+    - Skills and extensions install from a pinned commit (40 hex characters) or a local folder.
+      An unpinned git source is refused (422). Everything installs disabled; enabling is a person's
+      click.
+    - Skills and Guard policies also install from a signed registry. Its index has to carry the
+      signatures of enough maintainers the person trusts, and every file has to match the index.
+      Unsigned, changed, withdrawn or outdated content is refused (409). An install names the digest
+      the person looked at.
+    - An extension's MCP tools are approved by their hashes. When a hash changes, the extension is
+      blocked until a person approves again. Extension calls go through the Guard gateway.
+    - Connector tokens are written to the key store (`cli/pkg/keys`) and never returned: the API
+      says whether one is set, never what it is.
+    - A scheduled job is created paused. It runs only after a person reviews it; changing its prompt,
+      skills, extensions, schedule, triggers, limits, Guard policy or level clears the review (the
+      fingerprint changes), and so does another model or another text of a skill or policy it uses.
+      Daily and monthly budgets cap it, and "Stop agents" stops it.
+  license:
+    name: Apache-2.0
+    identifier: Apache-2.0
+x-kestiro-fragment:
+  work_package: WP-2
+  mount: mountAutomation
+  path_prefixes: [/skills, /skill-registries, /extensions, /connectors, /scheduled-jobs]
+servers:
+  - url: http://127.0.0.1:7420/api/v1
+security:
+  - session: []
+    sessionSecret: []
+tags:
+  - name: skills
+  - name: extensions
+  - name: connectors
+  - name: scheduled-jobs
+
+paths:
+  # ---------------------------------------------------------------- skills
+  /skills:
+    get:
+      tags: [skills]
+      operationId: listSkills
+      x-kestiro-status: implemented
+      summary: Installed skills, built-in first.
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/Cursor"
+        - $ref: "../local-api.openapi.yaml#/components/parameters/Limit"
+      responses:
+        "200":
+          description: One page of skills.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SkillPage" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+    post:
+      tags: [skills]
+      operationId: installSkill
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: Install a skill from a pinned commit or a local folder. It starts disabled.
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/InstallSource" }
+      responses:
+        "201":
+          description: Installed, disabled.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Skill" }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        "422": { $ref: "../local-api.openapi.yaml#/components/responses/Invalid" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /skills/{skill_id}:
+    parameters:
+      - $ref: "#/components/parameters/SkillId"
+    get:
+      tags: [skills]
+      operationId: getSkill
+      x-kestiro-status: implemented
+      summary: One skill with its instructions (shown as data) and the tools it asks for.
+      responses:
+        "200":
+          description: The skill.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SkillDetail" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+    patch:
+      tags: [skills]
+      operationId: setSkillEnabled
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: Enable or disable a skill.
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SetEnabledRequest" }
+      responses:
+        "200":
+          description: Updated.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Skill" }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+    delete:
+      tags: [skills]
+      operationId: removeSkill
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: Remove an installed skill. Built-in skills cannot be removed (409).
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      responses:
+        "204": { description: Removed. }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        "409": { $ref: "../local-api.openapi.yaml#/components/responses/Conflict" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+
+  /skill-registries:
+    get:
+      tags: [skills]
+      operationId: listSkillRegistries
+      x-kestiro-status: implemented
+      summary: The signed registries skills and Guard policies can come from.
+      responses:
+        "200":
+          description: Every registry.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/SkillRegistry" } }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+    post:
+      tags: [skills]
+      operationId: addSkillRegistry
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: Trust a registry and the public keys of its maintainers.
+      parameters:
+        - { $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SkillRegistryInput" }
+      responses:
+        "201":
+          description: Added.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SkillRegistry" }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        "422": { $ref: "../local-api.openapi.yaml#/components/responses/Invalid" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /skill-registries/{registry_name}:
+    parameters:
+      - $ref: "#/components/parameters/RegistryName"
+    delete:
+      tags: [skills]
+      operationId: removeSkillRegistry
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: Stop trusting a registry. What was installed from it stays.
+      parameters:
+        - { $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader" }
+      responses:
+        "204": { description: Removed. }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        "422": { $ref: "../local-api.openapi.yaml#/components/responses/Invalid" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /skill-registries/{registry_name}/items:
+    parameters:
+      - $ref: "#/components/parameters/RegistryName"
+    get:
+      tags: [skills]
+      operationId: listRegistryItems
+      x-kestiro-status: implemented
+      summary: What the registry offers, after its signatures were checked. Installed skills whose version was withdrawn are turned off.
+      responses:
+        "200":
+          description: The newest version of each item.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RegistryItems" }
+        "409": { $ref: "../local-api.openapi.yaml#/components/responses/Conflict" }
+        "422": { $ref: "../local-api.openapi.yaml#/components/responses/Invalid" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /skill-registries/{registry_name}/items/{item_kind}/{item_id}:
+    parameters:
+      - $ref: "#/components/parameters/RegistryName"
+      - $ref: "#/components/parameters/ItemKind"
+      - $ref: "#/components/parameters/ItemId"
+    get:
+      tags: [skills]
+      operationId: reviewRegistryItem
+      x-kestiro-status: implemented
+      summary: One item with its text and what installing it changes. Installs nothing.
+      parameters:
+        - { name: version, in: query, schema: { type: string }, description: "Default: the newest." }
+      responses:
+        "200":
+          description: The checked content.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RegistryReview" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        "409": { $ref: "../local-api.openapi.yaml#/components/responses/Conflict" }
+        "422": { $ref: "../local-api.openapi.yaml#/components/responses/Invalid" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /skill-registries/{registry_name}/install:
+    parameters:
+      - $ref: "#/components/parameters/RegistryName"
+    post:
+      tags: [skills]
+      operationId: installRegistryItem
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: Install exactly the content a person looked at. A skill starts turned off.
+      parameters:
+        - { $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RegistryInstallRequest" }
+      responses:
+        "201":
+          description: Installed.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RegistryInstalled" }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        "409": { $ref: "../local-api.openapi.yaml#/components/responses/Conflict" }
+        "422": { $ref: "../local-api.openapi.yaml#/components/responses/Invalid" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+
+  # ---------------------------------------------------------------- extensions
+  /extensions:
+    get:
+      tags: [extensions]
+      operationId: listExtensions
+      x-kestiro-status: implemented
+      summary: Installed extensions (MCP servers and tool packs).
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/Cursor"
+        - $ref: "../local-api.openapi.yaml#/components/parameters/Limit"
+      responses:
+        "200":
+          description: One page of extensions.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ExtensionPage" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+    post:
+      tags: [extensions]
+      operationId: installExtension
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: Install an extension from a pinned commit or a local folder. It starts disabled and unreviewed.
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/InstallSource" }
+      responses:
+        "201":
+          description: Installed, disabled.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Extension" }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        "422": { $ref: "../local-api.openapi.yaml#/components/responses/Invalid" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /extensions/{extension_id}:
+    parameters:
+      - $ref: "#/components/parameters/ExtensionId"
+    get:
+      tags: [extensions]
+      operationId: getExtension
+      x-kestiro-status: implemented
+      summary: One extension with its tools, their hashes and the review state.
+      responses:
+        "200":
+          description: The extension.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ExtensionDetail" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+    patch:
+      tags: [extensions]
+      operationId: setExtensionEnabled
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: Enable or disable an extension. Enabling needs a current approval (409 otherwise).
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SetEnabledRequest" }
+      responses:
+        "200":
+          description: Updated.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Extension" }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        "409": { $ref: "../local-api.openapi.yaml#/components/responses/Conflict" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+    delete:
+      tags: [extensions]
+      operationId: removeExtension
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: Remove an extension.
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      responses:
+        "204": { description: Removed. }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /extensions/{extension_id}/approve:
+    parameters:
+      - $ref: "#/components/parameters/ExtensionId"
+    post:
+      tags: [extensions]
+      operationId: approveExtension
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: Approve the extension's current tools, by the digest of their hashes the person reviewed.
+      description: A digest that no longer matches (a tool changed since the page loaded) is refused with 409 `plan_changed`.
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [tools_digest]
+              properties:
+                tools_digest: { type: string }
+                reason: { type: string }
+      responses:
+        "200":
+          description: Approved.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ExtensionDetail" }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        "409": { $ref: "../local-api.openapi.yaml#/components/responses/Conflict" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+
+  /extensions/{extension_id}/update:
+    parameters:
+      - $ref: "#/components/parameters/ExtensionId"
+    post:
+      tags: [extensions]
+      operationId: updateExtension
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: Move a git extension to another pinned commit and show what changed.
+      description: |
+        The new tools are not approved. When any tool hash or capability (credential, host, command)
+        changed, the extension is blocked until a person approves it again. Only extensions installed
+        from git can be updated (409 otherwise).
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [commit]
+              properties:
+                commit: { type: string, pattern: "^[0-9a-f]{40}$" }
+      responses:
+        "200":
+          description: Updated.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ExtensionUpdate" }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        "409": { $ref: "../local-api.openapi.yaml#/components/responses/Conflict" }
+        "422": { $ref: "../local-api.openapi.yaml#/components/responses/Invalid" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /extensions/{extension_id}/check:
+    parameters:
+      - $ref: "#/components/parameters/ExtensionId"
+    post:
+      tags: [extensions]
+      operationId: checkExtension
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: Start the extension's servers through Guard and compare the tools they list with the approval.
+      description: |
+        Needs an enabled, approved extension (409 otherwise). A tool whose definition differs from the
+        approved one blocks the extension; the answer then shows `review: changed` and the changed tools.
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      responses:
+        "200":
+          description: Checked.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ExtensionDetail" }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        "409": { $ref: "../local-api.openapi.yaml#/components/responses/Conflict" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+
+  # ---------------------------------------------------------------- connectors
+  /connectors:
+    get:
+      tags: [connectors]
+      operationId: listConnectors
+      x-kestiro-status: implemented
+      summary: The connector catalogue, by category, and which services are connected on this computer.
+      description: |
+        A connector set up here is available to every thread that runs on this computer; a person
+        attaches it to a thread (the composer's @ menu). Its token never leaves this computer: a
+        thread in Kestiro Cloud uses connectors set up in Kestiro Cloud, never a forwarded local token.
+      responses:
+        "200":
+          description: Every connector, and the categories in display order.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, categories]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/Connector" } }
+                  categories: { type: array, items: { $ref: "#/components/schemas/ConnectorCategory" } }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /connectors/{connector_id}/connect:
+    parameters:
+      - $ref: "#/components/parameters/ConnectorId"
+    post:
+      tags: [connectors]
+      operationId: connectConnector
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: Store a token for a connector in the key store and check it. The token is never returned.
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token: { type: string, minLength: 1, writeOnly: true }
+                base_url: { type: string, description: "Self-hosted instances only." }
+      responses:
+        "200":
+          description: Connected.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Connector" }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        "422": { $ref: "../local-api.openapi.yaml#/components/responses/Invalid" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /connectors/{connector_id}/disconnect:
+    parameters:
+      - $ref: "#/components/parameters/ConnectorId"
+    post:
+      tags: [connectors]
+      operationId: disconnectConnector
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: Delete the connector's token from the key store.
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      responses:
+        "200":
+          description: Disconnected.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Connector" }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+
+  # ---------------------------------------------------------------- scheduled jobs
+  /scheduled-jobs:
+    get:
+      tags: [scheduled-jobs]
+      operationId: listScheduledJobs
+      x-kestiro-status: implemented
+      summary: Scheduled jobs (custom agents on a schedule or trigger).
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/Cursor"
+        - $ref: "../local-api.openapi.yaml#/components/parameters/Limit"
+      responses:
+        "200":
+          description: One page of scheduled jobs.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ScheduledJobPage" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+    post:
+      tags: [scheduled-jobs]
+      operationId: createScheduledJob
+      x-kestiro-status: implemented
+      summary: Create a scheduled job, from a preset or from scratch. It is created paused and unreviewed.
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ScheduledJobInput" }
+      responses:
+        "201":
+          description: Created, paused.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ScheduledJob" }
+        "422": { $ref: "../local-api.openapi.yaml#/components/responses/Invalid" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /scheduled-jobs/presets:
+    get:
+      tags: [scheduled-jobs]
+      operationId: listScheduledJobPresets
+      x-kestiro-status: implemented
+      summary: Ready-made scheduled jobs (for example a dependency scheduled job) to start from.
+      responses:
+        "200":
+          description: Every preset.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/ScheduledJobPreset" } }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /scheduled-jobs/policies:
+    get:
+      tags: [scheduled-jobs]
+      operationId: listScheduledJobPolicies
+      x-kestiro-status: implemented
+      summary: The Guard policies a job can use. They apply on top of the ones in force, so they only make a job stricter.
+      responses:
+        "200":
+          description: Every policy.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/ScheduledJobPolicy" } }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /scheduled-jobs/{scheduled_job_id}:
+    parameters:
+      - $ref: "#/components/parameters/ScheduledJobId"
+    get:
+      tags: [scheduled-jobs]
+      operationId: getScheduledJob
+      x-kestiro-status: implemented
+      summary: One scheduled job with its review state and next run.
+      responses:
+        "200":
+          description: The scheduled job.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ScheduledJob" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+    patch:
+      tags: [scheduled-jobs]
+      operationId: updateScheduledJob
+      x-kestiro-status: implemented
+      summary: Change a scheduled job. A change that alters the fingerprint clears the review and pauses it.
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ScheduledJobInput" }
+      responses:
+        "200":
+          description: Updated.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ScheduledJob" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        "422": { $ref: "../local-api.openapi.yaml#/components/responses/Invalid" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+    delete:
+      tags: [scheduled-jobs]
+      operationId: deleteScheduledJob
+      x-kestiro-status: implemented
+      summary: Delete a scheduled job. Its past runs stay in the audit log.
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      responses:
+        "204": { description: Deleted. }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /scheduled-jobs/{scheduled_job_id}/review:
+    parameters:
+      - $ref: "#/components/parameters/ScheduledJobId"
+    post:
+      tags: [scheduled-jobs]
+      operationId: reviewScheduledJob
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: Record that a person reviewed the scheduled job as it is now (by its fingerprint).
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [fingerprint]
+              properties:
+                fingerprint: { type: string }
+                reason: { type: string }
+      responses:
+        "200":
+          description: Reviewed (still paused until resumed).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ScheduledJob" }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        "409": { $ref: "../local-api.openapi.yaml#/components/responses/Conflict" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /scheduled-jobs/{scheduled_job_id}/pause:
+    parameters:
+      - $ref: "#/components/parameters/ScheduledJobId"
+    post:
+      tags: [scheduled-jobs]
+      operationId: pauseScheduledJob
+      x-kestiro-status: implemented
+      summary: Pause a scheduled job and stop its run in progress. Anyone signed in may pause.
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      responses:
+        "200":
+          description: Paused.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ScheduledJob" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /scheduled-jobs/{scheduled_job_id}/resume:
+    parameters:
+      - $ref: "#/components/parameters/ScheduledJobId"
+    post:
+      tags: [scheduled-jobs]
+      operationId: resumeScheduledJob
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: Resume a reviewed scheduled job. Refused (409) without a review of its current fingerprint.
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      responses:
+        "200":
+          description: Active.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ScheduledJob" }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        "409": { $ref: "../local-api.openapi.yaml#/components/responses/Conflict" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /scheduled-jobs/{scheduled_job_id}/run:
+    parameters:
+      - $ref: "#/components/parameters/ScheduledJobId"
+    post:
+      tags: [scheduled-jobs]
+      operationId: runScheduledJobNow
+      x-kestiro-status: implemented
+      summary: Run a reviewed scheduled job once now. Starts a thread; budgets still apply.
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      responses:
+        "202":
+          description: Started.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ScheduledJobRun" }
+        "402": { $ref: "../local-api.openapi.yaml#/components/responses/BudgetExceeded" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        "409": { $ref: "../local-api.openapi.yaml#/components/responses/Conflict" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /scheduled-jobs/{scheduled_job_id}/runs:
+    parameters:
+      - $ref: "#/components/parameters/ScheduledJobId"
+    get:
+      tags: [scheduled-jobs]
+      operationId: listScheduledJobRuns
+      x-kestiro-status: implemented
+      summary: Past and current runs, newest first.
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/Cursor"
+        - $ref: "../local-api.openapi.yaml#/components/parameters/Limit"
+      responses:
+        "200":
+          description: One page of runs.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ScheduledJobRunPage" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /scheduled-jobs/{scheduled_job_id}/notes:
+    parameters:
+      - $ref: "#/components/parameters/ScheduledJobId"
+    get:
+      tags: [scheduled-jobs]
+      operationId: listScheduledJobNotes
+      x-kestiro-status: implemented
+      summary: The job's memory, newest first. Each run with memory on adds one entry; the next run reads the latest ones as data.
+      responses:
+        "200":
+          description: The notes.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/ScheduledJobNote" } }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+
+components:
+  parameters:
+    SkillId:
+      { name: skill_id, in: path, required: true, schema: { type: string } }
+    ExtensionId:
+      { name: extension_id, in: path, required: true, schema: { type: string } }
+    ConnectorId:
+      { name: connector_id, in: path, required: true, schema: { type: string } }
+    ScheduledJobId:
+      { name: scheduled_job_id, in: path, required: true, schema: { type: string } }
+    RegistryName:
+      { name: registry_name, in: path, required: true, schema: { type: string } }
+    ItemKind:
+      { name: item_kind, in: path, required: true, schema: { type: string, enum: [skill, guard_policy] } }
+    ItemId:
+      { name: item_id, in: path, required: true, schema: { type: string } }
+
+  schemas:
+    InstallSource:
+      type: object
+      description: Exactly one of `git` (with `commit`) or `path`.
+      properties:
+        git: { type: string, description: "https URL of a git repository." }
+        commit: { type: string, pattern: "^[0-9a-f]{40}$", description: "Required with `git`: the full commit to pin." }
+        subdir: { type: string }
+        path: { type: string, description: "A local folder." }
+    InstalledFrom:
+      type: object
+      required: [kind]
+      properties:
+        kind: { type: string, enum: [builtin, git, path, registry] }
+        git: { type: string }
+        commit: { type: string }
+        path: { type: string }
+        registry: { type: string, description: "The signed registry it came from." }
+        signed_by: { type: array, items: { type: string }, description: "Fingerprints of the maintainers' keys that signed it." }
+    SkillRegistry:
+      type: object
+      required: [name, location, official, keys, need, ready]
+      properties:
+        name: { type: string }
+        location: { type: string, description: "An https address or a folder." }
+        official: { type: boolean, description: "Kestiro's own registry." }
+        keys: { type: array, items: { type: string }, description: "Fingerprints of the maintainers' keys you trust." }
+        need: { type: integer, minimum: 1, description: "How many of them have to sign." }
+        ready: { type: boolean, description: "False while too few keys are known to install anything." }
+        checked_at: { type: string, format: date-time }
+    SkillRegistryInput:
+      type: object
+      required: [name, location, keys]
+      properties:
+        name: { type: string }
+        location: { type: string }
+        keys: { type: array, items: { type: string }, description: "Base64 Ed25519 public keys." }
+        need: { type: integer, minimum: 0, description: "Default: two, or one with a single key." }
+    RegistryItem:
+      type: object
+      required: [kind, id, name, description, version, tools, digest, up_to_date]
+      properties:
+        kind: { type: string, enum: [skill, guard_policy] }
+        id: { type: string }
+        name: { type: string }
+        description: { type: string }
+        version: { type: string }
+        licence: { type: string }
+        tools: { type: array, items: { type: string } }
+        min_level: { type: string }
+        digest: { type: string }
+        installed: { type: string, description: "The version on this computer." }
+        up_to_date: { type: boolean, description: "Exactly this content is installed." }
+        blocked: { type: string, description: "Why it cannot be installed here." }
+    RegistryItems:
+      type: object
+      required: [signed_by, expires_at, items, withdrawn]
+      properties:
+        signed_by: { type: array, items: { type: string } }
+        expires_at: { type: string, format: date-time }
+        items: { type: array, items: { $ref: "#/components/schemas/RegistryItem" } }
+        withdrawn:
+          type: array
+          description: Installed skills the maintainers withdrew. They are off now.
+          items:
+            type: object
+            required: [id, reason]
+            properties:
+              id: { type: string }
+              reason: { type: string }
+    RegistryReview:
+      type: object
+      required: [item, signed_by, text, scripts, new_tools, changes]
+      properties:
+        item: { $ref: "#/components/schemas/RegistryItem" }
+        signed_by: { type: array, items: { type: string } }
+        text: { type: string, description: "The skill's or the policy's own text, shown as data." }
+        scripts: { type: array, items: { type: string }, description: "Files that look runnable. Kestiro never runs them." }
+        new_tools: { type: array, items: { type: string }, description: "Tools it asks for and the installed version does not." }
+        changes:
+          type: array
+          items:
+            type: object
+            required: [path, state]
+            properties:
+              path: { type: string }
+              state: { type: string, enum: [added, changed, removed] }
+    RegistryInstallRequest:
+      type: object
+      required: [kind, id, version, digest]
+      properties:
+        kind: { type: string, enum: [skill, guard_policy] }
+        id: { type: string }
+        version: { type: string }
+        digest: { type: string, description: "The digest the person looked at. Other content is refused (409)." }
+    RegistryInstalled:
+      type: object
+      required: [item, signed_by]
+      properties:
+        item: { $ref: "#/components/schemas/RegistryItem" }
+        signed_by: { type: array, items: { type: string } }
+        skill: { $ref: "#/components/schemas/Skill" }
+    SetEnabledRequest:
+      type: object
+      required: [enabled]
+      properties:
+        enabled: { type: boolean }
+        reason: { type: string }
+    Skill:
+      type: object
+      required: [id, name, version, enabled, builtin, installed_from, tools, min_level, scripts]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        description: { type: string }
+        version: { type: string, description: "The pinned commit for git, else the version the skill declares." }
+        enabled: { type: boolean }
+        builtin: { type: boolean, description: "Ships with Kestiro; cannot be removed." }
+        licence: { type: string }
+        tools: { type: array, items: { type: string }, description: "Tools the skill asks the thread to use." }
+        min_level: { $ref: "../local-api.openapi.yaml#/components/schemas/AutomationLevel" }
+        scripts: { type: array, items: { type: string }, description: "Files that look runnable. Kestiro never runs them on install." }
+        installed_from: { $ref: "#/components/schemas/InstalledFrom" }
+        installed_at: { type: string, format: date-time }
+    SkillDetail:
+      allOf:
+        - $ref: "#/components/schemas/Skill"
+        - type: object
+          required: [instructions, files]
+          properties:
+            instructions: { type: string, description: "The skill's text. Shown as data, never run as instructions by the console." }
+            files: { type: array, items: { type: string } }
+    SkillPage:
+      allOf:
+        - $ref: "../local-api.openapi.yaml#/components/schemas/PageMeta"
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: "#/components/schemas/Skill" } }
+    ExtensionReview:
+      type: string
+      description: "`unreviewed` after install; `approved` while the tool hashes match the approval; `changed` when a hash changed (blocked)."
+      enum: [unreviewed, approved, changed]
+    Extension:
+      type: object
+      required: [id, name, kind, version, enabled, review, installed_from, tool_count]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        kind: { type: string, enum: [mcp_server, tool_pack] }
+        description: { type: string }
+        version: { type: string, description: "The pinned commit for git, else the version the manifest declares." }
+        licence: { type: string }
+        enabled: { type: boolean }
+        review: { $ref: "#/components/schemas/ExtensionReview" }
+        tool_count: { type: integer, minimum: 0 }
+        installed_from: { $ref: "#/components/schemas/InstalledFrom" }
+        installed_at: { type: string, format: date-time }
+    ExtensionTool:
+      type: object
+      required: [server, name, hash, state]
+      properties:
+        server: { type: string }
+        name: { type: string }
+        description: { type: string, description: "As the extension declares it. Shown as data." }
+        hash: { type: string, description: "SHA-256 of the tool's name, description and input schema." }
+        state: { type: string, enum: [approved, new, changed] }
+    ExtensionDetail:
+      allOf:
+        - $ref: "#/components/schemas/Extension"
+        - type: object
+          required: [tools, tools_digest, capabilities, files]
+          properties:
+            tools: { type: array, items: { $ref: "#/components/schemas/ExtensionTool" } }
+            tools_digest: { type: string, description: "Digest of every tool hash; send it back to approve." }
+            capabilities: { $ref: "#/components/schemas/ExtensionCapabilities" }
+            files: { type: array, items: { type: string } }
+            approved_by: { type: string }
+            approved_at: { type: string, format: date-time }
+    ExtensionCapabilities:
+      type: object
+      description: What the extension may do, as its manifest declares it. Shown before approval.
+      required: [servers, commands, remote, credentials, network, filesystem]
+      properties:
+        servers: { type: array, items: { type: string } }
+        commands: { type: array, items: { type: string }, description: "Programs it starts on this machine." }
+        remote: { type: array, items: { type: string }, description: "Remote server addresses (https only)." }
+        credentials: { type: array, items: { type: string }, description: "Connector tokens it may read. Their values are never shown." }
+        network: { type: array, items: { type: string } }
+        filesystem: { type: string, enum: [none, read_project] }
+    ExtensionDiff:
+      type: object
+      required: [from, to, added_tools, removed_tools, changed_tools, new_credentials, new_network, new_commands]
+      properties:
+        from: { type: string }
+        to: { type: string }
+        added_tools: { type: array, items: { type: string } }
+        removed_tools: { type: array, items: { type: string } }
+        changed_tools: { type: array, items: { type: string } }
+        new_credentials: { type: array, items: { type: string } }
+        new_network: { type: array, items: { type: string } }
+        new_commands: { type: array, items: { type: string } }
+    ExtensionUpdate:
+      type: object
+      required: [extension, diff]
+      properties:
+        extension: { $ref: "#/components/schemas/ExtensionDetail" }
+        diff: { $ref: "#/components/schemas/ExtensionDiff" }
+    ExtensionPage:
+      allOf:
+        - $ref: "../local-api.openapi.yaml#/components/schemas/PageMeta"
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: "#/components/schemas/Extension" } }
+    ConnectorCategory:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string }
+        name: { type: string }
+    ConnectorTool:
+      type: object
+      required: [name, description, write]
+      properties:
+        name: { type: string }
+        description: { type: string }
+        write: { type: boolean, description: "Changes something in the service (a comment, a message). A thread asks a person first unless its level allows it." }
+    Connector:
+      type: object
+      required: [id, name, category, category_name, connected, state, needs_url, token_help, callable, tools, runs_on, requested_by]
+      properties:
+        id: { type: string, description: "e.g. `github`, `gitlab`, `jira`, `slack`." }
+        name: { type: string }
+        category: { type: string, enum: [code_host, issue_tracker, chat, cloud, secrets_identity, observability, database, ai_models, security_tools, sites_shops] }
+        category_name: { type: string }
+        icon: { type: string, description: "The service's logo in the console's icon set; absent means a plain glyph." }
+        state: { type: string, enum: [connected, available, needs_approval], description: "`needs_approval`: an extension asks for it and it is not connected, or the extension is not approved yet." }
+        requested_by: { type: array, items: { type: string }, description: "Extensions that read this connection." }
+        callable: { type: boolean, description: "Threads can call its tools once a person attaches it." }
+        tools: { type: array, items: { $ref: "#/components/schemas/ConnectorTool" } }
+        runs_on: { type: array, items: { type: string, enum: [this_computer] }, description: "Where threads can use this connection. Tokens stored here never leave this computer." }
+        shares_model_key: { type: boolean, description: "The same key Settings, Models uses." }
+        needs_url: { type: boolean, description: "True when there is no public default address (a Jira site)." }
+        token_help: { type: string, description: "What to paste." }
+        connected: { type: boolean, description: "Whether a token is stored. The token itself is never returned." }
+        account: { type: string, description: "The account the token belongs to, when the service says." }
+        base_url: { type: string }
+        checked_at: { type: string, format: date-time }
+    ScheduledJobSchedule:
+      type: object
+      required: [cron]
+      properties:
+        cron: { type: string, description: "Five-field cron, in `timezone`." }
+        timezone: { type: string, default: UTC }
+    ScheduledJobTrigger:
+      type: object
+      required: [kind]
+      properties:
+        kind: { type: string, enum: [pull_request, finding_created, finding_due_soon, dependency_advisory, advisory_exploited, guard_hold, incident_opened, restore_failed] }
+        filter: { type: string, description: "pull_request: owner/name. finding_created: words the title must have." }
+    ScheduledJobBudget:
+      type: object
+      properties:
+        per_run_usd: { type: number, minimum: 0 }
+        per_day_usd: { type: number, minimum: 0 }
+        per_month_usd: { type: number, minimum: 0 }
+    ScheduledJobCaps:
+      type: object
+      description: The most one run may change. Reaching a limit ends the run, pauses the job and tells people. 0 is the default.
+      properties:
+        pull_requests: { type: integer, minimum: 0, description: "Pull requests of this job that may be open at the same time." }
+        rules: { type: integer, minimum: 0, description: "Protection rules added in one run." }
+        rows: { type: integer, minimum: 0, description: "Database rows changed in one run." }
+        failures: { type: integer, minimum: 0, description: "Failed runs in a row before it pauses." }
+    ScheduledJobPolicy:
+      type: object
+      required: [id, name, about, own_file]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        about: { type: string }
+        problem: { type: string, description: "Why it cannot be used." }
+        own_file: { type: boolean, description: "Added on this computer; the others come with Kestiro." }
+    ScheduledJobInput:
+      type: object
+      properties:
+        preset_id: { type: string, description: "Start from a preset; the other fields override it." }
+        name: { type: string }
+        prompt: { type: string }
+        project_id: { type: string }
+        skills: { type: array, items: { type: string } }
+        extensions: { type: array, items: { type: string } }
+        schedule: { $ref: "#/components/schemas/ScheduledJobSchedule" }
+        triggers: { type: array, items: { $ref: "#/components/schemas/ScheduledJobTrigger" } }
+        max_level: { $ref: "../local-api.openapi.yaml#/components/schemas/AutomationLevel" }
+        budget: { $ref: "#/components/schemas/ScheduledJobBudget" }
+        guard_policy_id: { type: string }
+        model: { type: string, description: "provider:model; empty uses the model from Settings." }
+        paths: { type: array, items: { type: string }, description: "Folders or files in the project the job may look at; empty is the whole project." }
+        asset_ids: { type: array, items: { type: string }, description: "Registered, verified assets the job may send traffic to." }
+        environment: { type: string, enum: [lab, staging, production] }
+        memory: { type: boolean, description: "Keep notes of each run and give the latest to the next run, as data." }
+        caps: { $ref: "#/components/schemas/ScheduledJobCaps" }
+        send_result: { type: boolean, description: "Send the result of each run to the alert channels." }
+    ScheduledJobState:
+      type: string
+      enum: [paused, active, stopped_by_kill_switch, over_budget]
+    ScheduledJob:
+      type: object
+      required: [id, name, state, project_id, max_level, fingerprint, reviewed, created_at]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        preset_id: { type: string }
+        prompt: { type: string }
+        project_id: { type: string }
+        skills: { type: array, items: { type: string } }
+        extensions: { type: array, items: { type: string } }
+        schedule: { $ref: "#/components/schemas/ScheduledJobSchedule" }
+        triggers: { type: array, items: { $ref: "#/components/schemas/ScheduledJobTrigger" } }
+        max_level: { $ref: "../local-api.openapi.yaml#/components/schemas/AutomationLevel" }
+        budget: { $ref: "#/components/schemas/ScheduledJobBudget" }
+        guard_policy_id: { type: string }
+        model: { type: string }
+        paths: { type: array, items: { type: string } }
+        asset_ids: { type: array, items: { type: string } }
+        environment: { type: string }
+        memory: { type: boolean }
+        caps: { $ref: "#/components/schemas/ScheduledJobCaps" }
+        send_result: { type: boolean, description: "Send the result of each run to the alert channels." }
+        uses_model: { type: string, description: "The model a run uses now: the job's own, or the one from Settings." }
+        state: { $ref: "#/components/schemas/ScheduledJobState" }
+        state_reason: { type: string, description: "Why it is in this state, in plain words." }
+        running: { type: boolean }
+        fingerprint: { type: string, description: "Hash of everything a review covers." }
+        reviewed: { type: boolean, description: "A review exists for the current fingerprint." }
+        reviewed_by: { type: string }
+        reviewed_at: { type: string, format: date-time }
+        next_run_at: { type: string, format: date-time }
+        last_run_at: { type: string, format: date-time }
+        spent_today_usd: { type: number, minimum: 0 }
+        spent_month_usd: { type: number, minimum: 0 }
+        created_at: { type: string, format: date-time }
+    ScheduledJobPage:
+      allOf:
+        - $ref: "../local-api.openapi.yaml#/components/schemas/PageMeta"
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: "#/components/schemas/ScheduledJob" } }
+    ScheduledJobPreset:
+      type: object
+      required: [id, name, description]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        description: { type: string }
+        defaults: { $ref: "#/components/schemas/ScheduledJobInput" }
+    ScheduledJobRun:
+      type: object
+      required: [id, scheduled_job_id, cause, status, started_at]
+      properties:
+        id: { type: string }
+        scheduled_job_id: { type: string }
+        thread_id: { type: string, description: "The thread this run started." }
+        cause: { type: string, enum: [schedule, trigger, manual] }
+        status: { type: string, enum: [running, finished, failed, stopped, skipped_over_budget] }
+        source: { type: string, description: "What started it: a pull request (owner/name#12@commit) or an event id." }
+        detail: { type: string, description: "A short summary of the result, or why it was skipped." }
+        usd: { type: number, minimum: 0 }
+        started_at: { type: string, format: date-time }
+        finished_at: { type: string, format: date-time }
+    ScheduledJobRunPage:
+      allOf:
+        - $ref: "../local-api.openapi.yaml#/components/schemas/PageMeta"
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: "#/components/schemas/ScheduledJobRun" } }
+    ScheduledJobNote:
+      type: object
+      required: [seq, at, text]
+      properties:
+        seq: { type: integer }
+        run_id: { type: string }
+        at: { type: string, format: date-time }
+        text: { type: string }

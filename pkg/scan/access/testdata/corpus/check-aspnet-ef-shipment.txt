@@ -1,0 +1,52 @@
+rule: other-users-record
+kind: logic
+-- Models/Shipment.cs --
+namespace Ship.Models;
+public class Shipment
+{
+    public int Id { get; set; }
+    public string SenderId { get; set; } = "";
+    public string Destination { get; set; } = "";
+    public string Status { get; set; } = "created";
+}
+-- Data/ShipContext.cs --
+using Microsoft.EntityFrameworkCore;
+using Ship.Models;
+namespace Ship.Data;
+public class ShipContext : DbContext
+{
+    public ShipContext(DbContextOptions<ShipContext> o) : base(o) { }
+    public DbSet<Shipment> Shipments => Set<Shipment>();
+}
+-- Controllers/ShipmentsController.cs --
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Ship.Data;
+namespace Ship.Controllers;
+public record AddressDto(string Destination);
+[ApiController]
+[Authorize]
+[Route("api/[controller]")]
+public class ShipmentsController : ControllerBase
+{
+    private readonly ShipContext _context;
+    public ShipmentsController(ShipContext context) => _context = context;
+    private string UserId => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
+
+    [HttpGet]
+    public async Task<IActionResult> List() =>
+        Ok(await _context.Shipments.Where(s => s.SenderId == UserId).ToListAsync());
+
+    [HttpPut("{id:int}/address")]
+    public async Task<IActionResult> ChangeAddress(int id, [FromBody] AddressDto dto)
+    {
+-|        var shipment = await _context.Shipments.FindAsync(id);
++|        var shipment = await _context.Shipments.SingleOrDefaultAsync(s => s.Id == id && s.SenderId == UserId);
+        if (shipment is null) return NotFound();
+        shipment.Destination = dto.Destination;
+        await _context.SaveChangesAsync();
+        return NoContent();
+    }
+}

@@ -1,0 +1,62 @@
+rule: missing-role-check
+kind: access
+-- src/auth.js --
+export const authenticated = (req, res, next) => (req.user ? next() : res.status(401).end());
+
+export const allow = (...roles) => (req, res, next) => {
+  if (!roles.includes(req.user.role)) return res.status(403).end();
+  return next();
+};
+-- src/payments.js --
+import { Router } from 'express';
+import passport from 'passport';
+import { Payment } from './models.js';
+import { authenticated, allow } from './auth.js';
+
+const payments = Router();
+payments.use(passport.authenticate('jwt', { session: false }), authenticated);
+
+payments.get('/', async (req, res) => {
+  res.json(await Payment.findAll({ where: { customerId: req.user.id } }));
+});
+
+payments.post('/:id/capture', allow('finance', 'admin'), async (req, res) => {
+  const payment = await Payment.findByPk(req.params.id);
+  payment.status = 'captured';
+  await payment.save();
+  res.json(payment);
+});
+
+-|payments.post('/:id/void', allow('finance', 'admin'), async (req, res) => {
+-|  const payment = await Payment.findByPk(req.params.id);
+-|  payment.status = 'void';
+-|  await payment.save();
+-|  res.json(payment);
+-|});
+-|
+-|payments.post('/:id/refund', async (req, res) => {
++|payments.post('/:id/refund', allow('finance', 'admin'), async (req, res) => {
+  const payment = await Payment.findByPk(req.params.id);
+  payment.status = 'refunded';
+  await payment.save();
+  res.json(payment);
+});
+
+export default payments;
+-- src/models.js --
+import { DataTypes } from 'sequelize';
+import { sequelize } from './db.js';
+
+export const Payment = sequelize.define('Payment', {
+  customerId: DataTypes.INTEGER,
+  cents: DataTypes.INTEGER,
+  status: DataTypes.STRING,
+});
+-- src/index.js --
+import express from 'express';
+import payments from './payments.js';
+
+const app = express();
+app.use(express.json());
+app.use('/payments', payments);
+app.listen(4000);

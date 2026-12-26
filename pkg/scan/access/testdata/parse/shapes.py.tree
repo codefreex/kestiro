@@ -1,0 +1,27 @@
+class Meta < 
+  field fields: = "__all__"
+class View < LoginRequiredMixin,DetailView
+  field model: = O
+  fn get(self)
+    return await(self.x[1, 2])
+fn order(id:int, args, q:str=Query(null), kw)Order @app.route("/orders/<int:id>", methods: ["GET", "POST"]) @login_required()
+   "Text."
+  block [(tx = db.begin()), lock]
+     (o = O.objects.filter(id: id, owner: request.user).first())
+  if (!(o) or ((o.total < 0) <= limit))
+    throw Http404("no")
+  else
+    if (((n := len(args)) > 3) and (q != null))
+      return "# of #"{o.id, (n + 1)}
+    else
+       (rows = [[r.id for r: o.rows, r.ok]])
+  try
+     ([x, ...y] = rows)
+  else
+     done()
+    | block e
+  switch q
+    | block ("a" | "b")
+    |   return 1
+    | block
+    |   return <fn (a, b);   return (b ? a : -(a))>

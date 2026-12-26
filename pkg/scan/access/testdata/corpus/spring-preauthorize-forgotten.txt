@@ -1,0 +1,93 @@
+rule: missing-role-check
+kind: access
+-- src/main/java/com/acme/SecurityConfig.java --
+package com.acme;
+
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.web.SecurityFilterChain;
+
+@Configuration
+@EnableMethodSecurity
+public class SecurityConfig {
+    @Bean
+    SecurityFilterChain chain(HttpSecurity http) throws Exception {
+        http.authorizeHttpRequests(a -> a
+                .requestMatchers("/login", "/css/**").permitAll()
+                .anyRequest().authenticated())
+            .formLogin(f -> f.loginPage("/login"));
+        return http.build();
+    }
+}
+-- src/main/java/com/acme/staff/StaffController.java --
+package com.acme.staff;
+
+import java.util.List;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/api/staff")
++|@PreAuthorize("hasRole('HR')")
+public class StaffController {
+    private final StaffRepository staff;
+
+    public StaffController(StaffRepository staff) {
+        this.staff = staff;
+    }
+
+    @GetMapping
+-|    @PreAuthorize("hasRole('HR')")
+    public List<StaffMember> all() {
+        return staff.findAll();
+    }
+
+    @PostMapping
+-|    @PreAuthorize("hasRole('HR')")
+    public StaffMember hire(@RequestBody StaffRequest body) {
+        StaffMember m = new StaffMember();
+        m.setName(body.getName());
+        m.setSalary(body.getSalary());
+        return staff.save(m);
+    }
+
+    @DeleteMapping("/{id}")
+    public void fire(@PathVariable Long id) {
+        staff.deleteById(id);
+    }
+}
+-- src/main/java/com/acme/staff/StaffRepository.java --
+package com.acme.staff;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+
+public interface StaffRepository extends JpaRepository<StaffMember, Long> {
+}
+-- src/main/java/com/acme/staff/StaffMember.java --
+package com.acme.staff;
+
+import jakarta.persistence.*;
+
+@Entity
+public class StaffMember {
+    @Id
+    @GeneratedValue
+    private Long id;
+    private String name;
+    private Integer salary;
+
+    public void setName(String name) { this.name = name; }
+    public void setSalary(Integer salary) { this.salary = salary; }
+}
+-- src/main/java/com/acme/staff/StaffRequest.java --
+package com.acme.staff;
+
+public class StaffRequest {
+    private String name;
+    private Integer salary;
+
+    public String getName() { return name; }
+    public Integer getSalary() { return salary; }
+}

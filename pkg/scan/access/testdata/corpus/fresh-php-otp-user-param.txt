@@ -1,0 +1,25 @@
+rule: session-without-proof
+kind: access
+-- verify.php --
+<?php
+session_start();
+require_once 'config/db.php';
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+-|    $username = $_POST['username'];
++|    $username = $_SESSION['pending_username'] ?? '';
+    $stmt = $pdo->prepare('SELECT * FROM users WHERE username = ?');
+-|    $stmt->execute([$username]);
+-|    $user = $stmt->fetch();
+-|    if ($user && $_POST['otp'] === $_SESSION['otp']) {
++|    $stmt->execute([$username]);
++|    $user = $stmt->fetch();
++|    if ($user && hash_equals($_SESSION['otp'] ?? random_bytes(8), $_POST['otp'])) {
+        session_regenerate_id(true);
+        $_SESSION['user_id'] = $user['id'];
+        header('Location: dashboard.php');
+        exit;
+    }
+    $error = 'Wrong code';
+}
+include 'views/verify.php';

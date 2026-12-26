@@ -1,0 +1,39 @@
+{
+  "$id": "https://kestiro.io/schemas/cli/config.get.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "value": {}
+      },
+      "required": [
+        "name",
+        "value"
+      ],
+      "type": "object"
+    },
+    {
+      "properties": {
+        "exists": {
+          "type": "boolean"
+        },
+        "path": {
+          "type": "string"
+        },
+        "settings": {}
+      },
+      "required": [
+        "exists",
+        "path",
+        "settings"
+      ],
+      "type": "object"
+    }
+  ],
+  "description": "Show a setting (or every setting, defaults included)",
+  "title": "kestiro config get --json",
+  "x-kestiro-output": "document"
+}

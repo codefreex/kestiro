@@ -1,0 +1,77 @@
+{
+  "$defs": {
+    "knowledge.Source": {
+      "properties": {
+        "chunks": {
+          "type": "integer"
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "indexed_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "kind": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "project_id": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "chunks",
+        "created_at",
+        "id",
+        "kind",
+        "label",
+        "project_id",
+        "status"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/knowledge.add.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Add a folder of documents inside the project to the index",
+  "properties": {
+    "sources": {
+      "items": {
+        "$ref": "#/$defs/knowledge.Source"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "sources"
+  ],
+  "title": "kestiro knowledge add --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

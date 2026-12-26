@@ -1,0 +1,35 @@
+want: GET /feed open
+want: GET /inbox signed in
+-- package.json --
+{"dependencies": {"express": "^4.19.0", "jsonwebtoken": "^9.0.0"}}
+-- app.js --
+const express = require('express');
+const jwt = require('jsonwebtoken');
+const app = express();
+
+// Knows the reader when a token is sent, and lets everybody else pass.
+function whoIsIt(req, res, next) {
+  const header = req.headers.authorization;
+  if (header) {
+    try {
+      req.user = jwt.verify(header.split(' ')[1], process.env.TOKEN_KEY);
+    } catch (err) {
+      return res.status(401).end();
+    }
+  }
+  next();
+}
+
+function mustSignIn(req, res, next) {
+  const token = req.headers.authorization;
+  if (!token) return res.sendStatus(401);
+  lookup(token, (err, user) => {
+    if (err) return res.sendStatus(401);
+    req.user = user;
+    next();
+  });
+}
+
+app.get('/feed', whoIsIt, (req, res) => res.json(db.query('SELECT * FROM posts')));
+app.get('/inbox', mustSignIn, (req, res) => res.json(db.query('SELECT * FROM messages')));
+app.listen(3000);

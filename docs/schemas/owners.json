@@ -1,0 +1,159 @@
+{
+  "$defs": {
+    "cli.row": {
+      "properties": {
+        "assignee": {
+          "type": "string"
+        },
+        "file": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "owner_source": {
+          "type": "string"
+        },
+        "owner_why": {
+          "type": "string"
+        },
+        "suggested": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "file",
+        "id"
+      ],
+      "type": "object"
+    },
+    "owners.File": {
+      "properties": {
+        "host": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "problems": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "sections": {
+          "items": {
+            "$ref": "#/$defs/owners.Section"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "host",
+        "path",
+        "sections"
+      ],
+      "type": "object"
+    },
+    "owners.Line": {
+      "properties": {
+        "exclude": {
+          "type": "boolean"
+        },
+        "line": {
+          "type": "integer"
+        },
+        "owners": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "pattern": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "line",
+        "owners",
+        "pattern"
+      ],
+      "type": "object"
+    },
+    "owners.Section": {
+      "properties": {
+        "default": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "lines": {
+          "items": {
+            "$ref": "#/$defs/owners.Line"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "needs": {
+          "type": "integer"
+        },
+        "optional": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "lines"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/owners.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Show who looks after each finding",
+  "properties": {
+    "codeowners": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/owners.File"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "findings": {
+      "items": {
+        "$ref": "#/$defs/cli.row"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "codeowners",
+    "findings"
+  ],
+  "title": "kestiro owners --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

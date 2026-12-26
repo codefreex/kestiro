@@ -1,0 +1,28 @@
+{
+  "$id": "https://kestiro.io/schemas/cli/guard.policy.sign.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Sign a policy so it can enforce",
+  "properties": {
+    "file": {
+      "type": "string"
+    },
+    "key_id": {
+      "type": "string"
+    },
+    "mode": {
+      "type": "string"
+    },
+    "signature": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "file",
+    "key_id",
+    "mode",
+    "signature"
+  ],
+  "title": "kestiro guard policy sign --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

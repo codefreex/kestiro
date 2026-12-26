@@ -1,0 +1,112 @@
+# Kestiro Copyright 2026. Licensed under the Apache License, Version 2.0.
+#
+# Checks of the public repository. scripts/export-cli of the main project puts
+# this file at .github/workflows/ci.yml. No step has a secret, so it can run on
+# a change from anybody.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CGO_ENABLED: "0"
+  KESTIRO_NO_UPDATE: "1"
+
+defaults:
+  run:
+    working-directory: kestiro
+
+jobs:
+  sign-off:
+    name: Sign-off
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: kestiro
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Every commit is signed off by its author (CONTRIBUTING.md)
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          bash packaging/test/signoff.sh
+          bash scripts/check-signoff "$BASE" "$HEAD"
+
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: kestiro
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: kestiro/go.mod
+          cache-dependency-path: kestiro/go.sum
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: kestiro/package.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: lts/*
+      - name: Put the shared files where the build and the tests look for them
+        run: |
+          cp -R shared/assets shared/docs shared/examples shared/integrations ..
+          if [ -d sdks ]; then cp -R sdks ..; fi
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm -r build
+      - run: pnpm -r test
+      - name: gofmt
+        run: |
+          list="$(gofmt -l .)"
+          [ -z "$list" ] || { echo "Run gofmt on:"; echo "$list"; exit 1; }
+      - run: go vet ./...
+      - run: go test -short ./...
+      - name: Documentation and output schemas match the commands
+        run: |
+          go run ./scripts/gendocs -check
+          go run ./scripts/genschemas -check
+
+  runs:
+    name: Runs on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+        working-directory: kestiro
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: kestiro
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: kestiro/go.mod
+          cache-dependency-path: kestiro/go.sum
+      - run: go build -trimpath -o kestiro-test ./cmd/kestiro
+      - run: ./kestiro-test version --json
+      - name: A scan finds a planted flaw
+        run: |
+          mkdir -p "$RUNNER_TEMP/app"
+          printf 'from flask import Flask, request\nimport os\napp = Flask(__name__)\n@app.route("/p")\ndef p():\n    os.system("ping " + request.args["h"])\n    return "ok"\n' > "$RUNNER_TEMP/app/app.py"
+          ./kestiro-test scan "$RUNNER_TEMP/app" --json > scan.json || [ $? -eq 1 ]
+          grep -q '"CWE-78"' scan.json

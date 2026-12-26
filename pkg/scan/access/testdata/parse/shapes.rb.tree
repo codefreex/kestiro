@@ -1,0 +1,24 @@
+class OrdersController < ApplicationController
+  call before_action("find_order", only: ["show", "update"])
+  call rescue_from(ActiveRecord.RecordNotFound, with: "missing")
+  fn show()
+    if !((this.order.user_id == current_user.id))
+      return head("forbidden")
+    return render(json: this.order, status: "ok")
+  fn update(name=null, rest, key, opts, block)
+    try
+       this.order.update!(params.require("order").permit("title", tags: []))
+       (names = this.order.rows.map(<fn (r);   return "#: #"{r.id, r.name}>).join(", "))
+      if (names.empty? && !(rest.any?))
+        return (flash["notice"] = "none")
+      else
+        if (names =~ "/a+/")
+          throw ArgumentError
+        else
+          return Order.transaction(<fn ();   return this.order.lock!>)
+    else
+       done
+      | block e
+      |    logger.error(e)
+  fn find_order()
+    return (this.order = Order.find(params["id"]))

@@ -1,0 +1,49 @@
+rule: race-on-balance
+kind: logic
+-- shop/models.py --
+from django.conf import settings
+from django.db import models
+
+
+class Voucher(models.Model):
+    code = models.CharField(max_length=20, unique=True)
+    value = models.DecimalField(max_digits=8, decimal_places=2)
+    redeemed = models.BooleanField(default=False)
+
+
+class Wallet(models.Model):
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    balance = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+-- shop/views.py --
+from django.contrib.auth.mixins import LoginRequiredMixin
++|from django.db import transaction
+from django.db.models import F
+from django.http import JsonResponse
+from django.shortcuts import get_object_or_404
+from django.views import View
+
+from .models import Voucher, Wallet
+
+
+class RedeemView(LoginRequiredMixin, View):
+    def post(self, request):
+-|        voucher = get_object_or_404(Voucher, code=request.POST["code"])
+-|        if voucher.redeemed:
+-|            return JsonResponse({"error": "already used"}, status=409)
+-|        voucher.redeemed = True
+-|        voucher.save()
+-|        Wallet.objects.filter(user=request.user).update(balance=F("balance") + voucher.value)
++|        with transaction.atomic():
++|            voucher = get_object_or_404(Voucher.objects.select_for_update(), code=request.POST["code"])
++|            if voucher.redeemed:
++|                return JsonResponse({"error": "already used"}, status=409)
++|            voucher.redeemed = True
++|            voucher.save()
++|            Wallet.objects.filter(user=request.user).update(balance=F("balance") + voucher.value)
+        return JsonResponse({"ok": True})
+-- shop/urls.py --
+from django.urls import path
+
+from .views import RedeemView
+
+urlpatterns = [path("voucher/redeem/", RedeemView.as_view())]

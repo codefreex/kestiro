@@ -1,0 +1,52 @@
+rule: other-users-record
+kind: logic
+-- tasks/views.py --
+from django.contrib.auth.mixins import LoginRequiredMixin
+from django.urls import reverse_lazy
+from django.views.generic import CreateView, DeleteView, ListView, UpdateView
+
+from .models import Task
+
+
+class TaskList(LoginRequiredMixin, ListView):
+    model = Task
+
+    def get_queryset(self):
+        return Task.objects.filter(owner=self.request.user)
+
+
+class TaskCreate(LoginRequiredMixin, CreateView):
+    model = Task
+    fields = ["title", "due"]
+    success_url = reverse_lazy("task-list")
+
+    def form_valid(self, form):
+        form.instance.owner = self.request.user
+        return super().form_valid(form)
+
+
+class TaskDelete(LoginRequiredMixin, DeleteView):
+    model = Task
+    success_url = reverse_lazy("task-list")
++|
++|    def get_queryset(self):
++|        return super().get_queryset().filter(owner=self.request.user)
+-- tasks/models.py --
+from django.conf import settings
+from django.db import models
+
+
+class Task(models.Model):
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    title = models.CharField(max_length=200)
+    due = models.DateField(null=True)
+-- tasks/urls.py --
+from django.urls import path
+
+from . import views
+
+urlpatterns = [
+    path("", views.TaskList.as_view(), name="task-list"),
+    path("new/", views.TaskCreate.as_view(), name="task-new"),
+    path("<int:pk>/delete/", views.TaskDelete.as_view(), name="task-delete"),
+]

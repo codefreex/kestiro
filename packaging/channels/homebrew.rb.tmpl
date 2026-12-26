@@ -1,0 +1,41 @@
+# Kestiro Copyright 2026. Licensed under the Apache License, Version 2.0.
+# Written by scripts/release from the signed release <<.Version>>.
+class Kestiro < Formula
+  desc "<<.OneLine>>"
+  homepage "<<.Homepage>>"
+  version "<<.Version>>"
+  license "Apache-2.0"
+
+  on_macos do
+    on_arm do
+      url "<<.URL (.Archive "darwin" "arm64")>>"
+      sha256 "<<.Sum (.Archive "darwin" "arm64")>>"
+    end
+    on_intel do
+      url "<<.URL (.Archive "darwin" "amd64")>>"
+      sha256 "<<.Sum (.Archive "darwin" "amd64")>>"
+    end
+  end
+
+  on_linux do
+    on_arm do
+      url "<<.URL (.Archive "linux" "arm64")>>"
+      sha256 "<<.Sum (.Archive "linux" "arm64")>>"
+    end
+    on_intel do
+      url "<<.URL (.Archive "linux" "amd64")>>"
+      sha256 "<<.Sum (.Archive "linux" "amd64")>>"
+    end
+  end
+
+  def install
+    bin.install "kestiro"
+    bin.install_symlink "kestiro" => "kst"
+    doc.install "NOTICE", "THIRD_PARTY_LICENSES"
+    generate_completions_from_executable(bin/"kestiro", "completion")
+  end
+
+  test do
+    assert_match version.to_s, shell_output("#{bin}/kestiro version --json")
+  end
+end

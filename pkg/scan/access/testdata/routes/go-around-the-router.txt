@@ -1,0 +1,135 @@
+want: POST /api/session open
+want: GET /api/invoices signed in
+want: DELETE /api/drafts signed in
+-- go.mod --
+module example.com/app
+
+go 1.22
+-- main.go --
+package main
+
+import (
+	"crypto/rand"
+	"crypto/sha256"
+	"database/sql"
+	"encoding/hex"
+	"encoding/json"
+	"net/http"
+	"strings"
+	"sync"
+	"time"
+)
+
+var db *sql.DB
+
+type session struct {
+	user string
+	exp  time.Time
+}
+
+type auth struct {
+	mu       sync.Mutex
+	sessions map[[32]byte]session
+}
+
+func (a *auth) start() string {
+	b := make([]byte, 32)
+	rand.Read(b)
+	id := hex.EncodeToString(b)
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.sessions[sha256.Sum256([]byte(id))] = session{user: "owner", exp: time.Now().Add(time.Hour)}
+	return id
+}
+
+func (a *auth) valid(r *http.Request) bool {
+	c, err := r.Cookie("sid")
+	if err != nil || c.Value == "" {
+		return false
+	}
+	d := sha256.Sum256([]byte(c.Value))
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	ss, ok := a.sessions[d]
+	if !ok {
+		return false
+	}
+	if time.Now().After(ss.exp) {
+		delete(a.sessions, d)
+		return false
+	}
+	return true
+}
+
+type server struct {
+	mux  *http.ServeMux
+	auth *auth
+}
+
+func (s *server) guard(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !strings.HasPrefix(r.URL.Path, "/api/") && r.URL.Path != "/api" {
+			if changes(r.Method) {
+				http.Error(w, "only reading", 405)
+				return
+			}
+			next.ServeHTTP(w, r)
+			return
+		}
+		if !(r.Method == http.MethodPost && r.URL.Path == "/api/session") {
+			if !s.auth.valid(r) {
+				http.Error(w, "sign in", 401)
+				return
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func (s *server) invoices(w http.ResponseWriter, r *http.Request) {
+	rows, _ := db.Query("SELECT id, total FROM invoices")
+	json.NewEncoder(w).Encode(rows)
+}
+
+func (s *server) drop(w http.ResponseWriter, r *http.Request) {
+	db.Exec("DELETE FROM drafts")
+}
+
+func (s *server) login(w http.ResponseWriter, r *http.Request) {
+	id := s.auth.start()
+	http.SetCookie(w, &http.Cookie{Name: "sid", Value: id, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode})
+	w.WriteHeader(204)
+}
+
+func changes(m string) bool { return m != http.MethodGet && m != http.MethodHead }
+
+func (s *server) serve(w http.ResponseWriter, r *http.Request) {
+	if strings.HasPrefix(r.URL.Path, "/api/") {
+		s.mux.ServeHTTP(w, r)
+		return
+	}
+	http.FileServer(http.Dir("web")).ServeHTTP(w, r)
+}
+
+func (s *server) mountDrafts(mux *http.ServeMux) {
+	mux.HandleFunc("DELETE /api/drafts", s.drop)
+}
+
+func (s *server) routes() {
+	h := func(pattern string, f http.HandlerFunc) { s.mux.HandleFunc(pattern, f) }
+	h("POST /api/session", s.login)
+	h("GET /api/invoices", s.invoices)
+	s.mountDrafts(s.mux)
+}
+
+func newServer() http.Handler {
+	s := &server{auth: &auth{sessions: map[[32]byte]session{}}}
+	s.mux = http.NewServeMux()
+	s.routes()
+	return s.guard(http.HandlerFunc(s.serve))
+}
+
+func main() {
+	srv := &http.Server{Addr: "127.0.0.1:8080", Handler: newServer()}
+	srv.ListenAndServe()
+}

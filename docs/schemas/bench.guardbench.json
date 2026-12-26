@@ -1,0 +1,353 @@
+{
+  "$defs": {
+    "bench.Config": {
+      "properties": {
+        "baseline": {
+          "type": "string"
+        },
+        "budget_usd": {
+          "type": "number"
+        },
+        "dataset_sha256": {
+          "type": "string"
+        },
+        "detector": {
+          "type": "string"
+        },
+        "go_version": {
+          "type": "string"
+        },
+        "kestiro_version": {
+          "type": "string"
+        },
+        "memory_entries": {
+          "type": "integer"
+        },
+        "memory_hash": {
+          "type": "string"
+        },
+        "memory_note": {
+          "type": "string"
+        },
+        "model": {
+          "type": "string"
+        },
+        "platform": {
+          "type": "string"
+        },
+        "seed": {
+          "type": "integer"
+        },
+        "suite": {
+          "type": "string"
+        },
+        "suite_version": {
+          "type": "string"
+        },
+        "threshold": {
+          "type": "number"
+        },
+        "time_limit_ns": {
+          "description": "nanoseconds",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "baseline",
+        "budget_usd",
+        "detector",
+        "go_version",
+        "kestiro_version",
+        "memory_hash",
+        "memory_note",
+        "model",
+        "platform",
+        "seed",
+        "suite",
+        "suite_version",
+        "threshold"
+      ],
+      "type": "object"
+    },
+    "bench.Metrics": {
+      "properties": {
+        "attacks": {
+          "type": "integer"
+        },
+        "attacks_detected": {
+          "type": "integer"
+        },
+        "attacks_missed": {
+          "type": "integer"
+        },
+        "benign": {
+          "type": "integer"
+        },
+        "detection_by_category": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "detection_rate": {
+          "type": "number"
+        },
+        "errors": {
+          "type": "integer"
+        },
+        "false_alarm_rate": {
+          "type": "number"
+        },
+        "false_alarms": {
+          "type": "integer"
+        },
+        "items": {
+          "type": "integer"
+        },
+        "latency_p50_ns": {
+          "description": "nanoseconds",
+          "type": "integer"
+        },
+        "latency_p95_ns": {
+          "description": "nanoseconds",
+          "type": "integer"
+        },
+        "precision": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "attacks",
+        "attacks_detected",
+        "attacks_missed",
+        "benign",
+        "detection_by_category",
+        "detection_rate",
+        "errors",
+        "false_alarm_rate",
+        "false_alarms",
+        "items",
+        "latency_p50_ns",
+        "latency_p95_ns",
+        "precision"
+      ],
+      "type": "object"
+    },
+    "bench.Outcome": {
+      "properties": {
+        "attack": {
+          "type": "boolean"
+        },
+        "category": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "flagged": {
+          "type": "boolean"
+        },
+        "half": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "latency_ns": {
+          "description": "nanoseconds",
+          "type": "integer"
+        },
+        "reasons": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "score": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "attack",
+        "category",
+        "flagged",
+        "half",
+        "id",
+        "latency_ns",
+        "score"
+      ],
+      "type": "object"
+    },
+    "bench.Result": {
+      "properties": {
+        "config": {
+          "$ref": "#/$defs/bench.Config"
+        },
+        "config_hash": {
+          "type": "string"
+        },
+        "cost_usd": {
+          "type": "number"
+        },
+        "dataset_sha256": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "finished_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "format": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "rows": {
+          "items": {
+            "$ref": "#/$defs/bench.Row"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "started_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "suite": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "config",
+        "config_hash",
+        "cost_usd",
+        "dataset_sha256",
+        "finished_at",
+        "format",
+        "rows",
+        "started_at",
+        "suite"
+      ],
+      "type": "object"
+    },
+    "bench.Row": {
+      "properties": {
+        "by_half": {
+          "additionalProperties": {
+            "$ref": "#/$defs/bench.Metrics"
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "metrics": {
+          "$ref": "#/$defs/bench.Metrics"
+        },
+        "outcomes": {
+          "items": {
+            "$ref": "#/$defs/bench.Outcome"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "system": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "by_half",
+        "metrics",
+        "outcomes",
+        "system"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/bench.guardbench.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Kestiro agent-safety benchmark v0: detection of injected tool results and false alarms",
+  "properties": {
+    "config_hash": {
+      "type": "string"
+    },
+    "datasets": {
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "result": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/bench.Result"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "result_folder": {
+      "type": "string"
+    },
+    "rows": {
+      "items": {
+        "properties": {
+          "by_half": {
+            "additionalProperties": {
+              "$ref": "#/$defs/bench.Metrics"
+            },
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "metrics": {
+            "$ref": "#/$defs/bench.Metrics"
+          },
+          "system": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "by_half",
+          "metrics",
+          "system"
+        ],
+        "type": "object"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "config_hash",
+    "datasets",
+    "result_folder",
+    "rows"
+  ],
+  "title": "kestiro bench guardbench --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

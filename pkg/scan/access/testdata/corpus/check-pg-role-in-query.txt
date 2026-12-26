@@ -1,0 +1,28 @@
+rule: other-users-record
+kind: access
+-- app.js --
+const express = require('express')
+const jwt = require('jsonwebtoken')
+const db = require('./db')
+const app = express()
+app.use(express.json())
+app.use((req, res, next) => {
+  try {
+    req.user = jwt.verify((req.headers.authorization || '').slice(7), process.env.JWT_KEY, { algorithms: ['HS256'] })
+    next()
+  } catch (e) {
+    res.sendStatus(401)
+  }
+})
+app.get('/orgs/:org/reports', async (req, res) => {
+  const { rows } = await db.query('SELECT r.* FROM reports r JOIN members m ON m.org_id = r.org_id WHERE r.org_id = $1 AND m.user_id = $2', [req.params.org, req.user.id])
+  res.json(rows)
+})
+app.delete('/orgs/:org/reports/:id', async (req, res) => {
+  const mine = await db.query("SELECT 1 FROM members WHERE org_id = $1 AND user_id = $2 AND role = 'admin'", [req.params.org, req.user.id])
+  if (mine.rowCount === 0) return res.sendStatus(404)
+-|  await db.query('DELETE FROM reports WHERE id = $1', [req.params.id])
++|  await db.query('DELETE FROM reports WHERE id = $1 AND org_id = $2', [req.params.id, req.params.org])
+  res.sendStatus(204)
+})
+app.listen(3000)

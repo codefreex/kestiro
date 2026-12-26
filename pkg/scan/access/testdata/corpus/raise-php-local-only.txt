@@ -1,0 +1,16 @@
+rule: claimed-identity
+kind: access
+-- admin/tools.php --
+<?php
+session_start();
+require '../db.php';
+-|$from = $_SERVER['HTTP_X_FORWARDED_FOR'] ?? $_SERVER['REMOTE_ADDR'];
+-|if ($from !== '127.0.0.1') {
++|if (($_SESSION['role'] ?? '') !== 'admin') {
+    http_response_code(403);
+    exit('Not allowed');
+}
+$rows = $db->query('SELECT id, email, created_at FROM customers ORDER BY id')->fetchAll();
+foreach ($rows as $row) {
+    echo '<tr><td>' . (int) $row['id'] . '</td><td>' . htmlspecialchars($row['email']) . '</td></tr>';
+}

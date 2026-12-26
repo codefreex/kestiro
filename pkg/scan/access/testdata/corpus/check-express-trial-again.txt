@@ -1,0 +1,21 @@
+rule: repeatable-benefit
+kind: logic
+-- app.js --
+const express = require('express')
+const session = require('express-session')
+const { Subscription } = require('./models')
+
+const app = express()
+app.use(express.json())
+app.use(session({ secret: process.env.SESSION_SECRET, resave: false, saveUninitialized: false, cookie: { sameSite: 'lax' } }))
+
+const signedIn = (req, res, next) => (req.session.userId ? next() : res.status(401).end())
+
+app.post('/trial', signedIn, async (req, res) => {
++|  const before = await Subscription.findOne({ where: { userId: req.session.userId } })
++|  if (before) return res.status(409).json({ error: 'You already had a trial.' })
+  const sub = await Subscription.create({ userId: req.session.userId, plan: 'trial', endsAt: new Date(Date.now() + 14 * 864e5) })
+  res.status(201).json(sub)
+})
+
+module.exports = app

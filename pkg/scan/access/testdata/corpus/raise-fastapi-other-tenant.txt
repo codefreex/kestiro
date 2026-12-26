@@ -1,0 +1,57 @@
+rule: other-users-record
+kind: access
+-- app/routers/members.py --
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.orm import Session
+
+from app.auth import current_member
+from app.db import get_db
+from app.models import Member
+from app.schemas import MemberOut, SeatChange
+
+router = APIRouter(prefix="/members")
+
+
+def org_admin(me: Member = Depends(current_member)) -> Member:
+    if me.role != "admin":
+        raise HTTPException(status_code=403)
+    return me
+
+
+@router.get("", response_model=list[MemberOut])
+def list_members(me: Member = Depends(org_admin), db: Session = Depends(get_db)):
+    return db.query(Member).filter(Member.org_id == me.org_id).all()
+
+
+@router.patch("/{member_id}", response_model=MemberOut)
+def change_seat(member_id: int, body: SeatChange, me: Member = Depends(org_admin), db: Session = Depends(get_db)):
+-|    member = db.query(Member).filter(Member.id == member_id).first()
++|    member = db.query(Member).filter(Member.id == member_id, Member.org_id == me.org_id).first()
+    if member is None:
+        raise HTTPException(status_code=404)
+    member.seat = body.seat
+    db.commit()
+    return member
+-- app/auth.py --
+import os
+
+import jwt
+from fastapi import Depends, HTTPException
+from fastapi.security import HTTPBearer
+from sqlalchemy.orm import Session
+
+from app.db import get_db
+from app.models import Member
+
+bearer = HTTPBearer()
+
+
+def current_member(token=Depends(bearer), db: Session = Depends(get_db)) -> Member:
+    try:
+        claims = jwt.decode(token.credentials, os.environ["JWT_KEY"], algorithms=["HS256"])
+    except jwt.PyJWTError:
+        raise HTTPException(status_code=401)
+    member = db.get(Member, claims["sub"])
+    if member is None:
+        raise HTTPException(status_code=401)
+    return member

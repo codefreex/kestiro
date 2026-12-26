@@ -1,0 +1,730 @@
+openapi: 3.1.0
+info:
+  title: Kestiro local API, connected accounts (fragment)
+  version: "0.1.0"
+  summary: Endpoints for read-only checks of cloud accounts, sign-in directories, GitHub organizations and databases.
+  description: |
+    A fragment of `docs/api/local-api.openapi.yaml`, following all of its conventions. Handlers are
+    registered in `mountPosture` (`cli/internal/api/routes_posture.go`).
+
+    A connected account (CON-008) is read, never changed: a request that could change something is
+    refused before it leaves this computer. Its secret goes to the key store and is never sent back.
+    A check compares what it read with the checks for cloud settings (EID-005), sign-ins and rights
+    (EID-004), the access of other companies (EID-014) and sensitive data (EID-009), and what is wrong
+    becomes a finding. `GET /posture/map` joins the accounts with tested websites and scanned projects
+    into one graph (EID-001); a step counts as proven only with a signed proof that verifies, and that
+    is decided by code. A cloud account that is connected also proves who owns it (ENT-011).
+  license:
+    name: Apache-2.0
+    identifier: Apache-2.0
+x-kestiro-fragment:
+  work_package: w3-cloud-posture
+  mount: mountPosture
+  path_prefixes: [/posture]
+servers:
+  - url: http://127.0.0.1:7420/api/v1
+security:
+  - session: []
+    sessionSecret: []
+tags:
+  - name: posture
+
+paths:
+  /posture/setup/{posture_provider}:
+    get:
+      tags: [posture]
+      operationId: getPostureSetup
+      x-kestiro-status: implemented
+      summary: How to give Kestiro read-only access to one kind of account, ready to copy.
+      parameters:
+        - { $ref: "#/components/parameters/PostureProvider" }
+        - { name: ref, in: query, schema: { type: string }, description: "The vendor's id of the account, to fill into the texts." }
+        - { name: external_id, in: query, schema: { type: string }, description: "The AWS external ID; a new one is made when it is empty." }
+        - { name: samples, in: query, schema: { type: boolean }, description: "Also allow samples of stored files and tables." }
+        - { name: engine, in: query, schema: { type: string, enum: [postgres, mysql] }, description: "The kind of database." }
+      responses:
+        "200":
+          description: The steps and texts.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PostureSetup" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /posture/accounts:
+    get:
+      tags: [posture]
+      operationId: listPostureAccounts
+      x-kestiro-status: implemented
+      summary: The connected accounts.
+      parameters:
+        - { $ref: "../local-api.openapi.yaml#/components/parameters/Cursor" }
+        - { $ref: "../local-api.openapi.yaml#/components/parameters/Limit" }
+      responses:
+        "200":
+          description: The accounts.
+          content:
+            application/json:
+              schema: { allOf: [{ $ref: "../local-api.openapi.yaml#/components/schemas/PageMeta" }, { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/PostureAccount" } } } }] }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+    post:
+      tags: [posture]
+      operationId: connectPostureAccount
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: Sign in once with read-only access and connect the account.
+      parameters:
+        - { $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PostureAccountInput" }
+      responses:
+        "201":
+          description: The connected account.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PostureAccount" }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /posture/accounts/{posture_account_id}:
+    get:
+      tags: [posture]
+      operationId: getPostureAccount
+      x-kestiro-status: implemented
+      summary: One account with what the last check saw.
+      parameters:
+        - { $ref: "#/components/parameters/PostureAccountId" }
+      responses:
+        "200":
+          description: The account.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PostureAccountDetail" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+    put:
+      tags: [posture]
+      operationId: changePostureAccount
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: Change the settings of an account. An empty secret keeps the one that is there.
+      parameters:
+        - { $ref: "#/components/parameters/PostureAccountId" }
+        - { $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PostureAccountInput" }
+      responses:
+        "200":
+          description: The changed account.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PostureAccount" }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+    delete:
+      tags: [posture]
+      operationId: disconnectPostureAccount
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: Forget an account and delete its sign-in. Its findings stay.
+      parameters:
+        - { $ref: "#/components/parameters/PostureAccountId" }
+        - { $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader" }
+      responses:
+        "204":
+          description: Disconnected.
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /posture/accounts/{posture_account_id}/check:
+    post:
+      tags: [posture]
+      operationId: checkPostureAccount
+      x-kestiro-status: implemented
+      summary: Read the account now and report what is wrong. Stop agents ends it.
+      parameters:
+        - { $ref: "#/components/parameters/PostureAccountId" }
+        - { $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader" }
+      responses:
+        "202":
+          description: The check runs.
+          content:
+            application/json:
+              schema: { $ref: "../local-api.openapi.yaml#/components/schemas/Job" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /posture/identities:
+    get:
+      tags: [posture]
+      operationId: listPostureIdentities
+      x-kestiro-status: implemented
+      summary: People and programs of all accounts, the ones with findings first.
+      parameters:
+        - { $ref: "../local-api.openapi.yaml#/components/parameters/Cursor" }
+        - { $ref: "../local-api.openapi.yaml#/components/parameters/Limit" }
+        - { name: q, in: query, schema: { type: string }, description: "Words in the name, address or account." }
+        - { name: show, in: query, schema: { type: string, enum: [all, admins, no_second_step, unused, keys, agents, with_findings] }, description: "Which identities to list." }
+      responses:
+        "200":
+          description: A page of identities, with how many each filter has.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PostureIdentityPage" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /posture/suppliers:
+    get:
+      tags: [posture]
+      operationId: listPostureSuppliers
+      x-kestiro-status: implemented
+      summary: What other companies may do in the accounts, the changes, and known break-ins.
+      responses:
+        "200":
+          description: The suppliers.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PostureSuppliers" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /posture/suppliers/names:
+    post:
+      tags: [posture]
+      operationId: namePostureSupplier
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: Say who is behind an unknown name or number.
+      parameters:
+        - { $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [was, name], properties: { was: { type: string }, name: { type: string } } }
+      responses:
+        "200":
+          description: The suppliers with the new name.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PostureSuppliers" }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /posture/breaches:
+    post:
+      tags: [posture]
+      operationId: addSupplierBreach
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: Record a break-in at a supplier. Every right it still has becomes a finding.
+      parameters:
+        - { $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PostureBreachInput" }
+      responses:
+        "201":
+          description: The break-in.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SupplierBreach" }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /posture/breaches/news:
+    post:
+      tags: [posture]
+      operationId: readSupplierBreachNews
+      x-kestiro-status: implemented
+      summary: Read the public list of known break-ins and keep what is about suppliers with access. Nothing about them is sent.
+      parameters:
+        - { $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader" }
+      responses:
+        "200":
+          description: The new break-ins.
+          content:
+            application/json:
+              schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/SupplierBreach" } } } }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /posture/breaches/{breach_id}/close:
+    post:
+      tags: [posture]
+      operationId: closeSupplierBreach
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: Say that a break-in was dealt with.
+      parameters:
+        - { $ref: "#/components/parameters/SupplierBreachId" }
+        - { $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader" }
+      responses:
+        "204":
+          description: Closed.
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /posture/data:
+    get:
+      tags: [posture]
+      operationId: listSensitiveData
+      x-kestiro-status: implemented
+      summary: Where personal data and secrets were found, and who can reach them. Examples are masked.
+      responses:
+        "200":
+          description: The places.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PostureData" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /posture/map:
+    get:
+      tags: [posture]
+      operationId: getExposureMap
+      x-kestiro-status: implemented
+      summary: The live protection graph with the paths to the systems that matter most.
+      responses:
+        "200":
+          description: The map.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ExposureMap" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /posture/findings/{finding_id}:
+    get:
+      tags: [posture]
+      operationId: getFindingAccount
+      x-kestiro-status: implemented
+      summary: The connected account that a finding is about, and what its last check saw.
+      parameters:
+        - { $ref: "../local-api.openapi.yaml#/components/parameters/FindingId" }
+      responses:
+        "200":
+          description: The account. 404 when the finding is not about a connected account.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PostureFinding" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+
+  /posture/findings/{finding_id}/prove:
+    post:
+      tags: [posture]
+      operationId: testFromOutside
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: Try a finding from outside, as a stranger would. Needs an account whose ownership is proven.
+      parameters:
+        - { $ref: "../local-api.openapi.yaml#/components/parameters/FindingId" }
+        - { $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader" }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/OutsideTestInput" }
+      responses:
+        "200":
+          description: What happened.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OutsideTest" }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+
+components:
+  parameters:
+    PostureProvider: { name: posture_provider, in: path, required: true, schema: { $ref: "#/components/schemas/PostureProvider" } }
+    PostureAccountId: { name: posture_account_id, in: path, required: true, schema: { type: string } }
+    SupplierBreachId: { name: breach_id, in: path, required: true, schema: { type: string } }
+  schemas:
+    PostureProvider:
+      type: string
+      enum: [aws, gcp, azure, entra, google_workspace, okta, github, database]
+    PostureConfig:
+      type: object
+      properties:
+        role_arn: { type: string }
+        external_id: { type: string }
+        profile: { type: string }
+        regions: { type: array, items: { type: string } }
+        impersonate: { type: string }
+        client_id: { type: string }
+        directory: { type: string }
+        admin_email: { type: string }
+        use_cli: { type: boolean }
+        base_url: { type: string }
+        change_window: { type: string }
+        agents: { type: array, items: { type: string } }
+        agent_hosts: { type: object, additionalProperties: { type: array, items: { type: string } } }
+        critical: { type: array, items: { type: string } }
+        sample_data: { type: boolean }
+    PostureAccount:
+      type: object
+      required: [id, provider, name, ref, config, owner, code, project_id, every_hours, created_at, status, last_error, open, checking, target, owned]
+      properties:
+        id: { type: string }
+        provider: { $ref: "#/components/schemas/PostureProvider" }
+        name: { type: string }
+        ref: { type: string, description: "The vendor's own id: account number, project, subscription, directory, domain or organization." }
+        config: { $ref: "#/components/schemas/PostureConfig" }
+        owner: { type: string }
+        code: { type: string, description: "Folder with the Terraform code that manages the account." }
+        project_id: { type: string }
+        every_hours: { type: integer, description: "0 is only by hand." }
+        created_at: { type: string, format: date-time }
+        last_check_at: { type: string, format: date-time }
+        status: { type: string, description: "never, ok, partial or failed." }
+        last_error: { type: string }
+        open: { type: integer }
+        checking: { type: boolean }
+        target: { type: string }
+        owned: { type: boolean, description: "Ownership is proven right now." }
+    PostureAccountInput:
+      type: object
+      required: [provider, config]
+      properties:
+        provider: { type: string }
+        ref: { type: string }
+        name: { type: string }
+        owner: { type: string }
+        code: { type: string }
+        every_hours: { type: integer }
+        config: { $ref: "#/components/schemas/PostureConfig" }
+        secret: { type: string, description: "Goes to the key store and is never sent back." }
+    PostureIssue:
+      type: object
+      required: [check, rule, title, severity, cwe, on, name, why, facts, fix, area]
+      properties:
+        check: { type: string }
+        rule: { type: string }
+        title: { type: string }
+        severity: { $ref: "../local-api.openapi.yaml#/components/schemas/Severity" }
+        cwe: { type: string }
+        on: { type: string }
+        name: { type: string }
+        why: { type: string }
+        facts: { type: array, items: { type: string } }
+        fix: { type: array, items: { type: string } }
+        owner: { type: string }
+        area: { type: string }
+        lead: { type: boolean }
+        at: { type: string, format: date-time }
+        across: { type: boolean }
+        finding: { type: string }
+        finding_uid: { type: string }
+    PostureGap:
+      type: object
+      required: [what, why]
+      properties:
+        what: { type: string }
+        why: { type: string }
+    PostureCheck:
+      type: object
+      required: [id, account_id, started_at, finished_at, status, calls, found, created, fixed, note]
+      properties:
+        id: { type: string }
+        account_id: { type: string }
+        started_at: { type: string, format: date-time }
+        finished_at: { type: string, format: date-time }
+        status: { type: string }
+        calls: { type: integer }
+        found: { type: integer }
+        created: { type: integer }
+        fixed: { type: integer }
+        note: { type: string }
+    PostureAccountDetail:
+      type: object
+      required: [account, taken_at, resources, identities, supplier_rights, reads, issues, not_read, checks, can_try]
+      properties:
+        account: { $ref: "#/components/schemas/PostureAccount" }
+        taken_at: { type: [string, "null"], format: date-time }
+        resources: { type: integer }
+        identities: { type: integer }
+        supplier_rights: { type: integer }
+        reads: { type: integer }
+        issues: { type: array, items: { $ref: "#/components/schemas/PostureIssue" } }
+        not_read: { type: array, items: { $ref: "#/components/schemas/PostureGap" } }
+        checks: { type: array, items: { $ref: "#/components/schemas/PostureCheck" } }
+        can_try: { type: array, items: { type: string }, description: "Ids of the findings that Kestiro can try from outside without a risk." }
+    PostureFinding:
+      type: object
+      required: [account, issue, can_try]
+      properties:
+        account: { $ref: "#/components/schemas/PostureAccount" }
+        issue: { oneOf: [{ $ref: "#/components/schemas/PostureIssue" }, { type: "null" }] }
+        can_try: { type: boolean, description: "Kestiro can try it from outside without a risk." }
+    PostureIdentity:
+      type: object
+      required: [id, account_id, account_name, provider, kind, name, email, active, admin, standing, admin_via, mfa, last_active, unused, keys, oldest_key, owner, agent, issues]
+      properties:
+        id: { type: string }
+        account_id: { type: string }
+        account_name: { type: string }
+        provider: { type: string }
+        kind: { type: string }
+        name: { type: string }
+        email: { type: string }
+        active: { type: boolean }
+        admin: { type: boolean }
+        standing: { type: boolean }
+        admin_via: { type: array, items: { type: string } }
+        mfa: { type: string, description: "none, weak, some or strong; empty when the vendor does not say." }
+        last_active: { type: [string, "null"], format: date-time }
+        unused: { type: boolean }
+        keys: { type: integer }
+        oldest_key: { type: [string, "null"], format: date-time }
+        owner: { type: string }
+        agent: { type: boolean }
+        issues: { type: array, items: { $ref: "#/components/schemas/PostureIssue" } }
+    PostureIdentityPage:
+      allOf:
+        - { $ref: "../local-api.openapi.yaml#/components/schemas/PageMeta" }
+        - type: object
+          required: [items, counts]
+          properties:
+            items: { type: array, items: { $ref: "#/components/schemas/PostureIdentity" } }
+            counts: { type: object, additionalProperties: { type: integer }, description: "How many identities each filter has." }
+    PostureSetupField:
+      type: object
+      required: [name, label, help, example, required]
+      properties:
+        name: { type: string }
+        label: { type: string }
+        help: { type: string }
+        example: { type: string }
+        required: { type: boolean }
+    PostureSetupText:
+      type: object
+      required: [label, text]
+      properties:
+        label: { type: string }
+        text: { type: string }
+    PostureSetupStep:
+      type: object
+      required: [text, copy]
+      properties:
+        text: { type: string }
+        copy: { type: array, items: { $ref: "#/components/schemas/PostureSetupText" } }
+        where: { type: string }
+    PostureSetup:
+      type: object
+      required: [provider, label, summary, reads, permissions, steps, fields, limits]
+      properties:
+        provider: { $ref: "#/components/schemas/PostureProvider" }
+        label: { type: string }
+        summary: { type: string }
+        reads: { type: array, items: { type: string } }
+        permissions: { type: array, items: { type: string } }
+        steps: { type: array, items: { $ref: "#/components/schemas/PostureSetupStep" } }
+        fields: { type: array, items: { $ref: "#/components/schemas/PostureSetupField" } }
+        secret: { oneOf: [{ $ref: "#/components/schemas/PostureSetupField" }, { type: "null" }] }
+        prove: { type: string }
+        limits: { type: array, items: { type: string } }
+        external_id: { type: string }
+    SupplierGrant:
+      type: object
+      required: [key, supplier, app, kind, level, revoke, account_id, account_name, provider, first_seen, last_seen, broad]
+      properties:
+        key: { type: string }
+        supplier: { type: string }
+        app: { type: string }
+        kind: { type: string }
+        scopes: { type: array, items: { type: string } }
+        level: { type: string }
+        who: { type: array, items: { type: string } }
+        admin: { type: boolean }
+        created: { type: string, format: date-time }
+        last_used: { type: string, format: date-time }
+        expires: { type: string, format: date-time }
+        can_expire: { type: boolean }
+        verified: { type: boolean }
+        domains: { type: array, items: { type: string } }
+        reaches: { type: array, items: { type: string } }
+        revoke: { type: string }
+        note: { type: string }
+        account_id: { type: string }
+        account_name: { type: string }
+        provider: { $ref: "#/components/schemas/PostureProvider" }
+        first_seen: { type: string, format: date-time }
+        last_seen: { type: string, format: date-time }
+        removed_at: { type: string, format: date-time }
+        broad: { type: string }
+    SupplierBreach:
+      type: object
+      required: [id, supplier, domain, title, source, url, detail, added_at, added_by, closed_by]
+      properties:
+        id: { type: string }
+        supplier: { type: string }
+        domain: { type: string }
+        title: { type: string }
+        happened: { type: string, format: date-time }
+        source: { type: string }
+        url: { type: string }
+        detail: { type: string }
+        added_at: { type: string, format: date-time }
+        added_by: { type: string }
+        closed_at: { type: string, format: date-time }
+        closed_by: { type: string }
+    Supplier:
+      type: object
+      required: [name, level, grants, breaches, accounts]
+      properties:
+        name: { type: string }
+        level: { type: string }
+        grants: { type: array, items: { $ref: "#/components/schemas/SupplierGrant" } }
+        breaches: { type: array, items: { $ref: "#/components/schemas/SupplierBreach" } }
+        accounts: { type: integer }
+        next_end: { type: string, format: date-time }
+    SupplierChange:
+      type: object
+      required: [at, account_id, supplier, app, kind, detail]
+      properties:
+        at: { type: string, format: date-time }
+        account_id: { type: string }
+        supplier: { type: string }
+        app: { type: string }
+        kind: { type: string }
+        detail: { type: string }
+    PostureSuppliers:
+      type: object
+      required: [suppliers, changes, breaches, news_on, news_source]
+      properties:
+        suppliers: { type: array, items: { $ref: "#/components/schemas/Supplier" } }
+        changes: { type: array, items: { $ref: "#/components/schemas/SupplierChange" } }
+        breaches: { type: array, items: { $ref: "#/components/schemas/SupplierBreach" } }
+        news_on: { type: boolean }
+        news_source: { type: string }
+    PostureBreachInput:
+      type: object
+      required: [supplier]
+      properties:
+        supplier: { type: string }
+        domain: { type: string }
+        title: { type: string }
+        happened: { type: string }
+        url: { type: string }
+        detail: { type: string }
+    SensitiveHit:
+      type: object
+      required: [resource, kind, place, matches, sampled, example, checked_at]
+      properties:
+        resource: { type: string }
+        kind: { type: string }
+        place: { type: string }
+        matches: { type: integer }
+        sampled: { type: integer }
+        example: { type: string, description: "Always masked." }
+        checked_at: { type: string, format: date-time }
+    SensitiveReader:
+      type: object
+      required: [id, name, kind, level, via]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        kind: { type: string }
+        level: { type: string }
+        agent: { type: boolean }
+        via: { type: string }
+    SensitivePlace:
+      type: object
+      required: [account_id, account_name, provider, resource, name, kind, public, hits, readers, owner]
+      properties:
+        account_id: { type: string }
+        account_name: { type: string }
+        provider: { $ref: "#/components/schemas/PostureProvider" }
+        resource: { type: string }
+        name: { type: string }
+        kind: { type: string }
+        public: { type: boolean }
+        hits: { type: array, items: { $ref: "#/components/schemas/SensitiveHit" } }
+        readers: { type: array, items: { $ref: "#/components/schemas/SensitiveReader" } }
+        owner: { type: string }
+    UnsearchedAccount:
+      type: object
+      required: [account_id, provider, name, ref, why]
+      properties:
+        account_id: { type: string }
+        provider: { $ref: "#/components/schemas/PostureProvider" }
+        name: { type: string }
+        ref: { type: string }
+        why: { type: string, description: "Set when the search is on but did not see everything." }
+    PostureData:
+      type: object
+      required: [places, not_searched]
+      properties:
+        places: { type: array, items: { $ref: "#/components/schemas/SensitivePlace" } }
+        not_searched: { type: array, items: { $ref: "#/components/schemas/UnsearchedAccount" } }
+    PathStep:
+      type: object
+      required: [from, from_name, to, to_name, text, proven]
+      properties:
+        from: { type: string }
+        from_name: { type: string }
+        to: { type: string }
+        to_name: { type: string }
+        text: { type: string }
+        proven: { type: boolean }
+        finding: { type: string }
+        finding_uid: { type: string }
+    AttackPath:
+      type: object
+      required: [label, start, target, steps, controls]
+      properties:
+        label: { type: string, description: "evidence-backed only when every step has a signed proof that verifies, otherwise possible." }
+        start: { type: string }
+        target: { type: string }
+        steps: { type: array, items: { $ref: "#/components/schemas/PathStep" } }
+        controls: { type: array, items: { type: string } }
+    PathChoke:
+      type: object
+      required: [step, paths]
+      properties:
+        step: { $ref: "#/components/schemas/PathStep" }
+        paths: { type: integer }
+    ExposureKinds:
+      type: object
+      required: [entries, assets, identities, software, findings, controls, data, critical]
+      properties:
+        entries: { type: integer }
+        assets: { type: integer }
+        identities: { type: integer }
+        software: { type: integer }
+        findings: { type: integer }
+        controls: { type: integer }
+        data: { type: integer }
+        critical: { type: integer }
+    ExposureGap:
+      type: object
+      required: [account, what, why]
+      properties:
+        account: { type: string }
+        what: { type: string }
+        why: { type: string }
+    ExposureMap:
+      type: object
+      required: [accounts, nodes, steps, kinds, paths, chokes, complete, assumed, unknown, unread]
+      properties:
+        accounts: { type: integer }
+        nodes: { type: integer }
+        steps: { type: integer }
+        kinds: { $ref: "#/components/schemas/ExposureKinds" }
+        paths: { type: array, items: { $ref: "#/components/schemas/AttackPath" } }
+        chokes: { type: array, items: { $ref: "#/components/schemas/PathChoke" } }
+        complete: { type: boolean }
+        assumed: { type: array, items: { type: string } }
+        unknown: { type: array, items: { type: string } }
+        unread: { type: array, items: { $ref: "#/components/schemas/ExposureGap" } }
+        oldest_at: { type: string, format: date-time }
+    OutsideTry:
+      type: object
+      required: [address, open, result]
+      properties:
+        address: { type: string }
+        open: { type: boolean }
+        result: { type: string }
+        folder: { type: string }
+    OutsideTest:
+      type: object
+      required: [finding, confirmed, tried, message]
+      properties:
+        finding: { type: string }
+        confirmed: { type: boolean }
+        tried: { type: array, items: { $ref: "#/components/schemas/OutsideTry" } }
+        message: { type: string }
+    OutsideTestInput:
+      type: object
+      properties:
+        i_own_this_production_system: { type: boolean, description: "The person's word that they own this production system. Without it a production account is refused." }

@@ -1,0 +1,20 @@
+{
+  "$id": "https://kestiro.io/schemas/cli/bench.submit.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Pack your result of the agent-safety benchmark as an entry",
+  "properties": {
+    "folder": {
+      "type": "string"
+    },
+    "public_key": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "folder",
+    "public_key"
+  ],
+  "title": "kestiro bench submit --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

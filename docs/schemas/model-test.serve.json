@@ -1,0 +1,7 @@
+{
+  "$id": "https://kestiro.io/schemas/cli/model-test.serve.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Serve the demo agent on this machine to try endpoint targets. Serves a test agent until it is stopped.",
+  "title": "kestiro model-test serve --json",
+  "x-kestiro-output": "text"
+}

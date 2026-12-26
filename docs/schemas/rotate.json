@@ -1,0 +1,200 @@
+{
+  "$defs": {
+    "cli.rotOutput": {
+      "properties": {
+        "approval_id": {
+          "type": "string"
+        },
+        "finding_status": {
+          "type": "string"
+        },
+        "guide": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/rotate.Guide"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "report": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/rotate.Report"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "waiting_for_approval": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "report"
+      ],
+      "type": "object"
+    },
+    "rotate.Guide": {
+      "properties": {
+        "automatic": {
+          "type": "string"
+        },
+        "page": {
+          "type": "string"
+        },
+        "service": {
+          "type": "string"
+        },
+        "steps": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "what": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "automatic",
+        "steps",
+        "what"
+      ],
+      "type": "object"
+    },
+    "rotate.Plan": {
+      "properties": {
+        "credential": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "notes": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "provider": {
+          "type": "string"
+        },
+        "steps": {
+          "items": {
+            "$ref": "#/$defs/rotate.Step"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "stores": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "undo": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "credential",
+        "kind",
+        "provider",
+        "steps",
+        "stores",
+        "undo"
+      ],
+      "type": "object"
+    },
+    "rotate.Report": {
+      "properties": {
+        "account": {
+          "type": "string"
+        },
+        "approved_by": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "new_credential": {
+          "type": "string"
+        },
+        "new_works": {
+          "type": "boolean"
+        },
+        "old_dead": {
+          "type": "boolean"
+        },
+        "outcome": {
+          "type": "string"
+        },
+        "plan": {
+          "$ref": "#/$defs/rotate.Plan"
+        }
+      },
+      "required": [
+        "message",
+        "new_works",
+        "old_dead",
+        "outcome",
+        "plan"
+      ],
+      "type": "object"
+    },
+    "rotate.Step": {
+      "properties": {
+        "automatic": {
+          "type": "boolean"
+        },
+        "detail": {
+          "type": "string"
+        },
+        "done": {
+          "type": "boolean"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "n": {
+          "type": "integer"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "automatic",
+        "done",
+        "kind",
+        "n",
+        "text"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/rotate.json",
+  "$ref": "#/$defs/cli.rotOutput",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Rotate a leaked credential",
+  "title": "kestiro rotate --json",
+  "x-kestiro-output": "document"
+}

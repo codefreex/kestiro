@@ -1,0 +1,17 @@
+{
+    "name": "kestiro/session",
+    "description": "Mark an AI agent's database work, so Kestiro Recovery can undo exactly that work.",
+    "type": "library",
+    "license": "Apache-2.0",
+    "require": {
+        "php": ">=8.1"
+    },
+    "autoload": {
+        "psr-4": {
+            "Kestiro\\Session\\": "src/"
+        }
+    },
+    "archive": {
+        "exclude": ["/tests", "/proof"]
+    }
+}

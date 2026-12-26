@@ -1,0 +1,108 @@
+{
+  "$defs": {
+    "cloudclient.Org": {
+      "properties": {
+        "current": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string"
+        },
+        "org_id": {
+          "type": "string"
+        },
+        "region": {
+          "type": "string"
+        },
+        "role": {
+          "type": "string"
+        },
+        "role_label": {
+          "type": "string"
+        },
+        "slug": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "current",
+        "name",
+        "org_id",
+        "region",
+        "role",
+        "role_label",
+        "slug",
+        "status"
+      ],
+      "type": "object"
+    },
+    "cloudclient.User": {
+      "properties": {
+        "email": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "two_factor_enabled": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "email",
+        "id",
+        "name",
+        "two_factor_enabled"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/cloud.whoami.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Show who is signed in and which organization is used",
+  "properties": {
+    "auth": {
+      "type": "string"
+    },
+    "machine": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "org_id": {
+      "type": "string"
+    },
+    "organization": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/cloudclient.Org"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "server": {
+      "type": "string"
+    },
+    "user": {
+      "$ref": "#/$defs/cloudclient.User"
+    }
+  },
+  "required": [
+    "server"
+  ],
+  "title": "kestiro cloud whoami --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

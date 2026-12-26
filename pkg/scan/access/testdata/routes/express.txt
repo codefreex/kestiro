@@ -1,0 +1,56 @@
+want: GET /health open
+want: GET /api/orders signed in, owner
+want: GET /api/orders/{id} signed in, owner
+want: DELETE /api/admin/users/{id} signed in, role
+-- package.json --
+{"dependencies": {"express": "^4.19.0", "jsonwebtoken": "^9.0.0", "mongoose": "^8.0.0"}}
+-- src/app.js --
+const express = require('express');
+const { requireAuth, requireRole } = require('./middleware/auth');
+const orders = require('./routes/orders');
+const User = require('./models/user');
+
+const app = express();
+app.use(express.json());
+app.get('/health', (req, res) => res.json({ ok: true }));
+app.use('/api/orders', requireAuth, orders);
+
+const admin = express.Router();
+admin.use(requireAuth, requireRole('admin'));
+admin.delete('/users/:id', async (req, res) => {
+  await User.findByIdAndDelete(req.params.id);
+  res.status(204).end();
+});
+app.use('/api/admin', admin);
+app.listen(3000);
+-- src/middleware/auth.js --
+const jwt = require('jsonwebtoken');
+exports.requireAuth = (req, res, next) => {
+  const token = (req.headers.authorization || '').replace('Bearer ', '');
+  try {
+    req.user = jwt.verify(token, process.env.JWT_KEY);
+  } catch (err) {
+    return res.status(401).json({ error: 'sign in first' });
+  }
+  next();
+};
+exports.requireRole = (role) => (req, res, next) => {
+  if (req.user.role !== role) return res.status(403).json({ error: 'not allowed' });
+  next();
+};
+-- src/routes/orders.js --
+const router = require('express').Router();
+const Order = require('../models/order');
+router.get('/', async (req, res) => res.json(await Order.find({ customer: req.user.id })));
+router.get('/:id', async (req, res) => {
+  const order = await Order.findOne({ _id: req.params.id, customer: req.user.id });
+  if (!order) return res.status(404).end();
+  res.json(order);
+});
+module.exports = router;
+-- src/models/order.js --
+const mongoose = require('mongoose');
+module.exports = mongoose.model('Order', new mongoose.Schema({ customer: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }, total: Number }));
+-- src/models/user.js --
+const mongoose = require('mongoose');
+module.exports = mongoose.model('User', new mongoose.Schema({ email: String, role: String }));

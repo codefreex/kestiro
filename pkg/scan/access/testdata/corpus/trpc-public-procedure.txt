@@ -1,0 +1,40 @@
+rule: missing-sign-in
+kind: access
+-- src/server/trpc.ts --
+import { initTRPC, TRPCError } from '@trpc/server';
+import type { Context } from './context';
+
+const t = initTRPC.context<Context>().create();
+
+const isAuthed = t.middleware(({ ctx, next }) => {
+  if (!ctx.session?.user) {
+    throw new TRPCError({ code: 'UNAUTHORIZED' });
+  }
+  return next({ ctx: { session: ctx.session, user: ctx.session.user } });
+});
+
+export const router = t.router;
+export const publicProcedure = t.procedure;
+export const protectedProcedure = t.procedure.use(isAuthed);
+-- src/server/routers/task.ts --
+import { z } from 'zod';
+import { router, protectedProcedure, publicProcedure } from '../trpc';
+
+export const taskRouter = router({
++|  ping: publicProcedure.query(() => 'pong'),
+  list: protectedProcedure.query(({ ctx }) => ctx.prisma.task.findMany({ where: { userId: ctx.user.id } })),
+  add: protectedProcedure
+    .input(z.object({ title: z.string() }))
+    .mutation(({ ctx, input }) => ctx.prisma.task.create({ data: { title: input.title, userId: ctx.user.id } })),
+-|  remove: publicProcedure
++|  remove: protectedProcedure
+    .input(z.object({ id: z.string() }))
+-|    .mutation(({ ctx, input }) => ctx.prisma.task.delete({ where: { id: input.id } })),
++|    .mutation(({ ctx, input }) => ctx.prisma.task.deleteMany({ where: { id: input.id, userId: ctx.user.id } })),
+});
+-- src/server/routers/_app.ts --
+import { router } from '../trpc';
+import { taskRouter } from './task';
+
+export const appRouter = router({ task: taskRouter });
+export type AppRouter = typeof appRouter;

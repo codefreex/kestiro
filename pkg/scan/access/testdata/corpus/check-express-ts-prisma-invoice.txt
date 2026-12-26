@@ -1,0 +1,79 @@
+rule: other-users-record
+kind: logic
+-- prisma/schema.prisma --
+model User {
+  id       String    @id @default(cuid())
+  email    String    @unique
+  password String
+  invoices Invoice[]
+}
+model Invoice {
+  id         String   @id @default(cuid())
+  customerId String
+  customer   User     @relation(fields: [customerId], references: [id])
+  totalCents Int
+  pdfUrl     String?
+  createdAt  DateTime @default(now())
+}
+-- src/lib/prisma.ts --
+import { PrismaClient } from '@prisma/client';
+export const prisma = new PrismaClient();
+-- src/middleware/authenticate.ts --
+import { Request, Response, NextFunction } from 'express';
+import jwt from 'jsonwebtoken';
+export interface AuthedRequest extends Request { userId?: string }
+export function authenticate(req: AuthedRequest, res: Response, next: NextFunction) {
+  const header = req.headers.authorization;
+  if (!header?.startsWith('Bearer ')) return res.status(401).json({ message: 'Unauthorized' });
+  try {
+    const payload = jwt.verify(header.slice(7), process.env.JWT_SECRET!) as { sub: string };
+    req.userId = payload.sub;
+    return next();
+  } catch {
+    return res.status(401).json({ message: 'Unauthorized' });
+  }
+}
+-- src/services/invoice.service.ts --
+import { prisma } from '../lib/prisma';
+export class InvoiceService {
+  list(customerId: string) {
+    return prisma.invoice.findMany({ where: { customerId }, orderBy: { createdAt: 'desc' } });
+  }
+-|  getById(id: string) {
+-|    return prisma.invoice.findUnique({ where: { id } });
++|  getById(id: string, customerId: string) {
++|    return prisma.invoice.findFirst({ where: { id, customerId } });
+  }
+}
+-- src/controllers/invoice.controller.ts --
+import { Response } from 'express';
+import { AuthedRequest } from '../middleware/authenticate';
+import { InvoiceService } from '../services/invoice.service';
+export class InvoiceController {
+  constructor(private readonly service = new InvoiceService()) {}
+  index = async (req: AuthedRequest, res: Response) => {
+    res.json(await this.service.list(req.userId!));
+  };
+  show = async (req: AuthedRequest, res: Response) => {
+-|    const invoice = await this.service.getById(req.params.id);
++|    const invoice = await this.service.getById(req.params.id, req.userId!);
+    if (!invoice) return res.status(404).json({ message: 'Not found' });
+    return res.json(invoice);
+  };
+}
+-- src/routes/invoice.routes.ts --
+import { Router } from 'express';
+import { authenticate } from '../middleware/authenticate';
+import { InvoiceController } from '../controllers/invoice.controller';
+const router = Router();
+const controller = new InvoiceController();
+router.get('/', authenticate, controller.index);
+router.get('/:id', authenticate, controller.show);
+export default router;
+-- src/index.ts --
+import express from 'express';
+import invoices from './routes/invoice.routes';
+const app = express();
+app.use(express.json());
+app.use('/api/invoices', invoices);
+app.listen(4000);

@@ -1,0 +1,56 @@
+{
+  "$defs": {
+    "cloudclient.Org": {
+      "properties": {
+        "current": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string"
+        },
+        "org_id": {
+          "type": "string"
+        },
+        "region": {
+          "type": "string"
+        },
+        "role": {
+          "type": "string"
+        },
+        "role_label": {
+          "type": "string"
+        },
+        "slug": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "current",
+        "name",
+        "org_id",
+        "region",
+        "role",
+        "role_label",
+        "slug",
+        "status"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/cloud.org.use.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/cloudclient.Org"
+    },
+    {
+      "type": "null"
+    }
+  ],
+  "description": "Choose the organization this machine uses",
+  "title": "kestiro cloud org use --json",
+  "x-kestiro-output": "document"
+}

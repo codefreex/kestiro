@@ -1,0 +1,53 @@
+{
+  "$defs": {
+    "approvals.Person": {
+      "properties": {
+        "added_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "added_by": {
+          "type": "string"
+        },
+        "email": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "roles": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "slack_team": {
+          "type": "string"
+        },
+        "slack_user": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "roles"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/alerts.people.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Who is told about held actions, and which Slack member is which approver",
+  "items": {
+    "$ref": "#/$defs/approvals.Person"
+  },
+  "title": "kestiro alerts people --json",
+  "type": [
+    "array",
+    "null"
+  ],
+  "x-kestiro-output": "document"
+}

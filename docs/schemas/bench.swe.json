@@ -1,0 +1,257 @@
+{
+  "$defs": {
+    "bench.Metric": {
+      "properties": {
+        "better": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "main": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string"
+        },
+        "of": {
+          "type": "number"
+        },
+        "unit": {
+          "type": "string"
+        },
+        "value": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "better",
+        "id",
+        "name",
+        "value"
+      ],
+      "type": "object"
+    },
+    "budget.CostPlan": {
+      "properties": {
+        "budgets": {
+          "items": {
+            "$ref": "#/$defs/budget.WindowStatus"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "fits": {
+          "type": "boolean"
+        },
+        "high_usd": {
+          "type": "number"
+        },
+        "lines": {
+          "items": {
+            "$ref": "#/$defs/budget.PlanLine"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "low_usd": {
+          "type": "number"
+        },
+        "may_stop_early": {
+          "type": "boolean"
+        },
+        "notes": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "remaining_usd": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "budgets",
+        "fits",
+        "high_usd",
+        "lines",
+        "low_usd",
+        "may_stop_early",
+        "remaining_usd"
+      ],
+      "type": "object"
+    },
+    "budget.PlanLine": {
+      "properties": {
+        "calls": {
+          "type": "integer"
+        },
+        "high_usd": {
+          "type": "number"
+        },
+        "input_tokens": {
+          "type": "integer"
+        },
+        "label": {
+          "type": "string"
+        },
+        "low_usd": {
+          "type": "number"
+        },
+        "max_output_tokens": {
+          "type": "integer"
+        },
+        "model": {
+          "type": "string"
+        },
+        "price": {
+          "$ref": "#/$defs/budget.Price"
+        }
+      },
+      "required": [
+        "calls",
+        "high_usd",
+        "input_tokens",
+        "label",
+        "low_usd",
+        "max_output_tokens",
+        "model",
+        "price"
+      ],
+      "type": "object"
+    },
+    "budget.Price": {
+      "properties": {
+        "input_per_mtok": {
+          "type": "number"
+        },
+        "known": {
+          "type": "boolean"
+        },
+        "output_per_mtok": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "input_per_mtok",
+        "known",
+        "output_per_mtok"
+      ],
+      "type": "object"
+    },
+    "budget.WindowStatus": {
+      "properties": {
+        "limit_usd": {
+          "type": "number"
+        },
+        "period": {
+          "type": "string"
+        },
+        "remaining_usd": {
+          "type": "number"
+        },
+        "spent_usd": {
+          "type": "number"
+        },
+        "team": {
+          "type": "string"
+        },
+        "window": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "limit_usd",
+        "period",
+        "remaining_usd",
+        "spent_usd",
+        "window"
+      ],
+      "type": "object"
+    },
+    "cli.row": {
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "metrics": {
+          "items": {
+            "$ref": "#/$defs/bench.Metric"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "system": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "metrics",
+        "system"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/bench.swe.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/budget.CostPlan"
+    },
+    {
+      "type": "null"
+    },
+    {
+      "properties": {
+        "cannot_be_published": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "config_hash": {
+          "type": "string"
+        },
+        "result_folder": {
+          "type": "string"
+        },
+        "suite": {
+          "type": "string"
+        },
+        "systems": {
+          "items": {
+            "$ref": "#/$defs/cli.row"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "cannot_be_published",
+        "config_hash",
+        "result_folder",
+        "suite",
+        "systems"
+      ],
+      "type": "object"
+    }
+  ],
+  "description": "SWE-bench Verified: repairs of ordinary bugs, checked by the suite",
+  "title": "kestiro bench swe --json",
+  "x-kestiro-output": "document"
+}

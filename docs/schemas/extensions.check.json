@@ -1,0 +1,31 @@
+{
+  "$defs": {
+    "cli.commandDone": {
+      "properties": {
+        "messages": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "ok": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "messages",
+        "ok"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/extensions.check.json",
+  "$ref": "#/$defs/cli.commandDone",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Start the extension's servers through Guard and compare their tools with your approval",
+  "title": "kestiro extensions check --json",
+  "x-kestiro-output": "document"
+}

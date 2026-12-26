@@ -1,0 +1,58 @@
+rule: repeatable-benefit
+kind: logic
+-- routes/web.php --
+<?php
+
+use App\Http\Controllers\OrderController;
+use Illuminate\Support\Facades\Route;
+
+Route::middleware('auth')->group(function () {
+    Route::get('/orders', [OrderController::class, 'index']);
+    Route::post('/orders/{order}/refund', [OrderController::class, 'refund']);
+});
+-- app/Http/Controllers/OrderController.php --
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Order;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+
+class OrderController extends Controller
+{
+    public function index(Request $request)
+    {
+        return view('orders.index', ['orders' => $request->user()->orders()->latest()->get()]);
+    }
+
+    public function refund(Request $request, Order $order)
+    {
+        abort_unless($order->user_id === $request->user()->id, 403);
+
+        DB::transaction(function () use ($request, $order) {
++|            $fresh = Order::whereKey($order->id)->lockForUpdate()->first();
++|            abort_unless($fresh->status === 'paid', 409);
+            $request->user()->increment('wallet_balance', $order->total);
+            $order->update(['status' => 'refunded']);
+        });
+
+        return redirect('/orders')->with('status', 'Refunded to your wallet.');
+    }
+}
+-- app/Models/Order.php --
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class Order extends Model
+{
+    protected $fillable = ['status', 'total'];
+
+    public function user()
+    {
+        return $this->belongsTo(User::class);
+    }
+}

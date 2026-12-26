@@ -1,0 +1,73 @@
+{
+  "$defs": {
+    "cli.uninstallReport": {
+      "properties": {
+        "dry_run": {
+          "type": "boolean"
+        },
+        "next": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "steps": {
+          "items": {
+            "$ref": "#/$defs/cli.uninstallStep"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "dry_run",
+        "next",
+        "ok",
+        "steps"
+      ],
+      "type": "object"
+    },
+    "cli.uninstallStep": {
+      "properties": {
+        "detail": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "what": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "status",
+        "what"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/uninstall.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/cli.uninstallReport"
+    },
+    {
+      "type": "null"
+    }
+  ],
+  "description": "Remove Kestiro from this computer",
+  "title": "kestiro uninstall --json",
+  "x-kestiro-output": "document"
+}

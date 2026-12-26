@@ -1,0 +1,91 @@
+rule: other-users-record
+kind: access
+-- routes/api.php --
+<?php
+
+use App\Http\Controllers\PetController;
+use Illuminate\Support\Facades\Route;
+
+Route::middleware('auth:sanctum')->group(function () {
+    Route::apiResource('pets', PetController::class)->only(['index', 'show', 'update', 'destroy']);
+});
+-- app/Http/Controllers/PetController.php --
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Pet;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
+
+class PetController extends Controller
+{
+    public function index(Request $request)
+    {
+        return $request->user()->pets()->paginate();
+    }
+
+    public function show(Pet $pet)
+    {
+        Gate::authorize('view', $pet);
+
+        return $pet;
+    }
+
+    public function update(Request $request, Pet $pet)
+    {
+        Gate::authorize('update', $pet);
+        $pet->update($request->validate(['name' => 'required|string', 'breed' => 'nullable|string']));
+
+        return $pet;
+    }
+
+    public function destroy(Pet $pet)
+    {
++|        Gate::authorize('delete', $pet);
+        $pet->delete();
+
+        return response()->noContent();
+    }
+}
+-- app/Policies/PetPolicy.php --
+<?php
+
+namespace App\Policies;
+
+use App\Models\Pet;
+use App\Models\User;
+
+class PetPolicy
+{
+    public function view(User $user, Pet $pet): bool
+    {
+        return $user->id === $pet->user_id;
+    }
+
+    public function update(User $user, Pet $pet): bool
+    {
+        return $user->id === $pet->user_id;
+    }
+
+    public function delete(User $user, Pet $pet): bool
+    {
+        return $user->id === $pet->user_id;
+    }
+}
+-- app/Models/Pet.php --
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class Pet extends Model
+{
+    protected $fillable = ['name', 'breed'];
+
+    public function user()
+    {
+        return $this->belongsTo(User::class);
+    }
+}

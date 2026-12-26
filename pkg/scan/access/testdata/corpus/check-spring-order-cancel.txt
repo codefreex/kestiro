@@ -1,0 +1,102 @@
+rule: other-users-record
+kind: access
+-- src/main/java/shop/OrderController.java --
+package shop;
+
+import java.security.Principal;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
+
+@RestController
+@RequestMapping("/api/orders")
+public class OrderController {
+    private final OrderService service;
+
+    public OrderController(OrderService service) {
+        this.service = service;
+    }
+
+    @GetMapping("/{id}")
+    public Order show(@PathVariable Long id, Principal principal) {
+        return service.ownOrder(id, principal.getName());
+    }
+
+    @PostMapping("/{id}/cancel")
+    public Order cancel(@PathVariable Long id, Principal principal) {
+-|        return service.cancel(id);
++|        return service.cancel(id, principal.getName());
+    }
+}
+-- src/main/java/shop/OrderService.java --
+package shop;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+@Service
+public class OrderService {
+    private final OrderRepository orders;
+
+    public OrderService(OrderRepository orders) {
+        this.orders = orders;
+    }
+
+    public Order ownOrder(Long id, String email) {
+        return orders.findByIdAndCustomerEmail(id, email)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    }
+
+    @Transactional
+-|    public Order cancel(Long id) {
+-|        Order order = orders.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
++|    public Order cancel(Long id, String email) {
++|        Order order = ownOrder(id, email);
+        order.setStatus("CANCELLED");
+        return orders.save(order);
+    }
+}
+-- src/main/java/shop/OrderRepository.java --
+package shop;
+
+import java.util.Optional;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+public interface OrderRepository extends JpaRepository<Order, Long> {
+    Optional<Order> findByIdAndCustomerEmail(Long id, String customerEmail);
+}
+-- src/main/java/shop/Order.java --
+package shop;
+
+import jakarta.persistence.*;
+
+@Entity
+@Table(name = "orders")
+public class Order {
+    @Id @GeneratedValue private Long id;
+    private String customerEmail;
+    private String status;
+
+    public void setStatus(String status) { this.status = status; }
+}
+-- src/main/java/shop/SecurityConfig.java --
+package shop;
+
+import org.springframework.context.annotation.*;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.web.SecurityFilterChain;
+
+@Configuration
+public class SecurityConfig {
+    @Bean
+    SecurityFilterChain chain(HttpSecurity http) throws Exception {
+        return http.csrf(c -> c.disable())
+            .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+            .authorizeHttpRequests(a -> a.anyRequest().authenticated())
+            .oauth2ResourceServer(o -> o.jwt(j -> {}))
+            .build();
+    }
+}

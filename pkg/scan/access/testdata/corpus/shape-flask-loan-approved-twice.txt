@@ -1,0 +1,31 @@
+rule: repeatable-benefit
+kind: logic
+-- app.py --
+from flask import Flask, abort, jsonify, session
+
+from db import conn
+
+app = Flask(__name__)
+app.config["SESSION_COOKIE_SAMESITE"] = "Strict"
+
+
+def only_staff():
+    if "uid" not in session:
+        abort(401)
+    if not session.get("is_admin"):
+        abort(403)
+
+
+@app.post("/admin/loans/<int:loan_id>/approve")
+def approve(loan_id):
+    only_staff()
+    cur = conn.cursor()
+-|    cur.execute("SELECT id, user_id, amount FROM loans WHERE id = %s", (loan_id,))
++|    cur.execute("SELECT id, user_id, amount FROM loans WHERE id = %s AND status = 'pending' FOR UPDATE", (loan_id,))
+    loan = cur.fetchone()
+    if loan is None:
+        abort(404)
+    cur.execute("UPDATE loans SET status = 'approved' WHERE id = %s", (loan_id,))
+    cur.execute("UPDATE users SET balance = balance + %s WHERE id = %s", (loan[2], loan[1]))
+    conn.commit()
+    return jsonify(ok=True)

@@ -1,0 +1,201 @@
+{
+  "$defs": {
+    "cli.packagesWatched": {
+      "properties": {
+        "advisories_known": {
+          "type": "integer"
+        },
+        "dependencies": {
+          "type": "integer"
+        },
+        "duration_ns": {
+          "description": "nanoseconds",
+          "type": "integer"
+        },
+        "errors": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "findings": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/findings.IngestResult"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "lockfiles": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "matches": {
+          "items": {
+            "$ref": "#/$defs/pkgfw.WatchMatch"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "scan_id": {
+          "type": "string"
+        },
+        "upgrades": {
+          "items": {
+            "$ref": "#/$defs/deliver.UpgradeOutcome"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "deliver.UpgradeOutcome": {
+      "properties": {
+        "action": {
+          "type": "string"
+        },
+        "finding_id": {
+          "type": "string"
+        },
+        "fix_id": {
+          "type": "string"
+        },
+        "package": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "action",
+        "finding_id",
+        "package",
+        "text"
+      ],
+      "type": "object"
+    },
+    "findings.IngestResult": {
+      "properties": {
+        "created": {
+          "type": "integer"
+        },
+        "downgraded": {
+          "type": "integer"
+        },
+        "ids": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "reopened": {
+          "type": "integer"
+        },
+        "seen_again": {
+          "type": "integer"
+        },
+        "skipped": {
+          "type": "integer"
+        },
+        "warnings": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "created",
+        "downgraded",
+        "ids",
+        "reopened",
+        "seen_again",
+        "skipped"
+      ],
+      "type": "object"
+    },
+    "pkgfw.WatchMatch": {
+      "properties": {
+        "advisory": {
+          "type": "string"
+        },
+        "ecosystem": {
+          "type": "string"
+        },
+        "file": {
+          "type": "string"
+        },
+        "finding": {
+          "type": "string"
+        },
+        "fixed_in": {
+          "type": "string"
+        },
+        "has_install_script": {
+          "type": "boolean"
+        },
+        "line": {
+          "type": "integer"
+        },
+        "malicious": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string"
+        },
+        "severity": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "advisory",
+        "ecosystem",
+        "file",
+        "name",
+        "severity",
+        "version"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/packages.watch.json",
+  "$ref": "#/$defs/cli.packagesWatched",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Open a finding when a new advisory affects a dependency",
+  "title": "kestiro packages watch --json",
+  "x-kestiro-output": "document"
+}

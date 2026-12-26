@@ -1,0 +1,103 @@
+{
+  "$defs": {
+    "bench.Metric": {
+      "properties": {
+        "better": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "main": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string"
+        },
+        "of": {
+          "type": "number"
+        },
+        "unit": {
+          "type": "string"
+        },
+        "value": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "better",
+        "id",
+        "name",
+        "value"
+      ],
+      "type": "object"
+    },
+    "cli.row": {
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "metrics": {
+          "items": {
+            "$ref": "#/$defs/bench.Metric"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "system": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "metrics",
+        "system"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/bench.recovery.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Recovery test suite: undoing agent damage while keeping human edits",
+  "properties": {
+    "cannot_be_published": {
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "config_hash": {
+      "type": "string"
+    },
+    "result_folder": {
+      "type": "string"
+    },
+    "suite": {
+      "type": "string"
+    },
+    "systems": {
+      "items": {
+        "$ref": "#/$defs/cli.row"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "cannot_be_published",
+    "config_hash",
+    "result_folder",
+    "suite",
+    "systems"
+  ],
+  "title": "kestiro bench recovery --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

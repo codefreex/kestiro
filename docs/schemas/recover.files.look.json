@@ -1,0 +1,41 @@
+{
+  "$id": "https://kestiro.io/schemas/cli/recover.files.look.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "properties": {
+        "changes": {
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "changes",
+        "name"
+      ],
+      "type": "object"
+    },
+    {
+      "properties": {
+        "problems": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "problems"
+      ],
+      "type": "object"
+    }
+  ],
+  "description": "Look for changes now",
+  "title": "kestiro recover files look --json",
+  "x-kestiro-output": "document"
+}

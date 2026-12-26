@@ -1,0 +1,71 @@
+rule: missing-sign-in
+kind: access
+-- app/controllers/application_controller.rb --
+class ApplicationController < ActionController::Base
+  private
+
+  def current_user
+    @current_user ||= User.find_by(id: session[:user_id])
+  end
+
+  def require_login
+    redirect_to login_path unless current_user
+  end
+end
+-- app/controllers/listings_controller.rb --
+class ListingsController < ApplicationController
+-|  before_action :require_login, only: %i[new create edit update]
++|  before_action :require_login, except: %i[index show]
+  before_action :set_listing, only: %i[show]
+  before_action :set_own_listing, only: %i[edit update destroy]
+
+  def index
+    @listings = Listing.published
+  end
+
+  def show; end
+
+  def create
+    @listing = current_user.listings.new(listing_params)
+    @listing.save ? redirect_to(@listing) : render(:new)
+  end
+
+  def update
+    @listing.update(listing_params) ? redirect_to(@listing) : render(:edit)
+  end
+
+  def destroy
+-|    Listing.find(params[:id]).destroy
++|    @listing.destroy
+    redirect_to listings_path
+  end
+
+  private
+
+  def set_listing
+    @listing = Listing.find(params[:id])
+  end
+
+  def set_own_listing
+-|    @listing = current_user.listings.find(params[:id]) if current_user
++|    @listing = current_user.listings.find(params[:id])
+  end
+
+  def listing_params
+    params.require(:listing).permit(:title, :body, :price)
+  end
+end
+-- app/models/listing.rb --
+class Listing < ApplicationRecord
+  belongs_to :user
+  scope :published, -> { where(published: true) }
+end
+-- app/models/user.rb --
+class User < ApplicationRecord
+  has_secure_password
+  has_many :listings
+end
+-- config/routes.rb --
+Rails.application.routes.draw do
+  resources :listings
+end

@@ -1,0 +1,16 @@
+{
+  "$id": "https://kestiro.io/schemas/cli/recover.files.off.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Record only the folders you add",
+  "properties": {
+    "automatic": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "automatic"
+  ],
+  "title": "kestiro recover files off --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

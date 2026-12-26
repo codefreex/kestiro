@@ -1,0 +1,61 @@
+rule: role-from-request
+kind: access
+-- routes/web.php --
+<?php
+
+use App\Http\Controllers\InviteController;
+use Illuminate\Support\Facades\Route;
+
+Route::post('/invites/{invite:token}/accept', [InviteController::class, 'accept'])->middleware('guest');
+-- app/Http/Controllers/InviteController.php --
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Invite;
+use App\Models\User;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
+
+class InviteController extends Controller
+{
+    public function accept(Request $request, Invite $invite)
+    {
+        $request->validate(['name' => 'required|string', 'password' => 'required|min:12']);
+
+        $user = new User();
+        $user->name = $request->input('name');
+        $user->email = $invite->email;
+        $user->password = Hash::make($request->input('password'));
+-|        $user->role = $request->input('role', $invite->role);
++|        $user->role = $invite->role;
+        $user->save();
+        $invite->delete();
+        Auth::login($user);
+
+        return redirect('/dashboard');
+    }
+}
+-- app/Models/Invite.php --
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class Invite extends Model
+{
+    protected $fillable = ['email', 'role', 'token'];
+}
+-- app/Models/User.php --
+<?php
+
+namespace App\Models;
+
+use Illuminate\Foundation\Auth\User as Authenticatable;
+
+class User extends Authenticatable
+{
+    protected $fillable = ['name', 'email', 'password'];
+}

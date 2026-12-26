@@ -1,0 +1,15 @@
+rule: open-row-rules
+kind: access
+-- database.rules.json --
+{
+  "rules": {
+    "messages": {
+      "$room": {
+-|        ".read": true,
+-|        ".write": true
++|        ".read": "root.child('members').child($room).child(auth.uid).exists()",
++|        ".write": "root.child('members').child($room).child(auth.uid).exists()"
+      }
+    }
+  }
+}

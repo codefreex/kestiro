@@ -1,0 +1,16 @@
+{
+  "$id": "https://kestiro.io/schemas/cli/disclose.on.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Turn disclosure on",
+  "properties": {
+    "on": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "on"
+  ],
+  "title": "kestiro disclose on --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

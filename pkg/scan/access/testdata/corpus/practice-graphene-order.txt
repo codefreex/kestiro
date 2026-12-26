@@ -1,0 +1,40 @@
+rule: other-users-record
+kind: logic
+-- shop/schema.py --
+import graphene
+from graphene_django import DjangoObjectType
+from graphql_jwt.decorators import login_required
+
+from .models import Order
+
+
+class OrderType(DjangoObjectType):
+    class Meta:
+        model = Order
+        fields = ("id", "total", "address")
+
+
+class Query(graphene.ObjectType):
+    my_orders = graphene.List(OrderType)
+    order = graphene.Field(OrderType, id=graphene.ID(required=True))
+
+    @login_required
+    def resolve_my_orders(self, info):
+        return Order.objects.filter(user=info.context.user)
+
+    @login_required
+    def resolve_order(self, info, id):
+-|        return Order.objects.get(pk=id)
++|        return Order.objects.get(pk=id, user=info.context.user)
+
+
+schema = graphene.Schema(query=Query)
+-- shop/models.py --
+from django.contrib.auth.models import User
+from django.db import models
+
+
+class Order(models.Model):
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    total = models.IntegerField()
+    address = models.TextField()

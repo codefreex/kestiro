@@ -1,0 +1,708 @@
+openapi: 3.1.0
+info:
+  title: Kestiro local API, recovery checks and sites (fragment)
+  version: "0.1.0"
+  summary: Endpoints for backup checks, early warnings, comparisons of payments and orders, unfinished jobs, data health, and the inventory of websites and shops.
+  description: |
+    A fragment of `docs/api/local-api.openapi.yaml`, following all of its conventions. Handlers are
+    registered in `mountResilience` (`cli/internal/api/h_resilience.go`).
+
+    A check has a kind and settings of that kind. `backup` asks whether backups exist, are recent, are
+    out of reach of an attacker, and restore (EID-010); the recovery time is measured by restoring one.
+    `watch` notices files being encrypted or deleted in bulk, keeps the state from before and asks a
+    person whether to cut the computer off. `compare` compares Stripe, the shop and the database
+    (REC-008, REC-010), `jobs` finds work that stopped halfway (REC-009), and `health` finds data that
+    contradicts itself (DET-026). What is wrong becomes a finding.
+
+    A repair is a plan. It is written only after a person approved exactly that plan, and never moves
+    money: refunds and charges are steps for a person. `/sites` is the inventory of connected WordPress,
+    WooCommerce, Shopify and Stripe accounts (CON-007).
+  license:
+    name: Apache-2.0
+    identifier: Apache-2.0
+x-kestiro-fragment:
+  work_package: w3-resilience
+  mount: mountResilience
+  path_prefixes: [/resilience, /sites]
+servers:
+  - url: http://127.0.0.1:7420/api/v1
+security:
+  - session: []
+    sessionSecret: []
+tags:
+  - name: resilience
+  - name: sites
+
+paths:
+  /resilience/places:
+    get:
+      tags: [resilience]
+      operationId: getResiliencePlaces
+      x-kestiro-status: implemented
+      summary: What checks can look at, for the forms.
+      responses:
+        "200":
+          description: The recorded places.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ResiliencePlaces" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /resilience/checks:
+    get:
+      tags: [resilience]
+      operationId: listResilienceChecks
+      x-kestiro-status: implemented
+      summary: The checks, each with its last result.
+      parameters:
+        - { name: kind, in: query, schema: { $ref: "#/components/schemas/ResilienceKind" } }
+        - { $ref: "../local-api.openapi.yaml#/components/parameters/Cursor" }
+        - { $ref: "../local-api.openapi.yaml#/components/parameters/Limit" }
+      responses:
+        "200":
+          description: The checks.
+          content:
+            application/json:
+              schema: { allOf: [{ $ref: "../local-api.openapi.yaml#/components/schemas/PageMeta" }, { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/ResilienceCheck" } } } }] }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+    post:
+      tags: [resilience]
+      operationId: createResilienceCheck
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: Set up a check and run it.
+      parameters:
+        - { $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ResilienceCheckInput" }
+      responses:
+        "201":
+          description: The new check.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ResilienceCheck" }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /resilience/checks/{resilience_check_id}:
+    get:
+      tags: [resilience]
+      operationId: getResilienceCheck
+      x-kestiro-status: implemented
+      summary: One check with its last result.
+      parameters:
+        - { $ref: "#/components/parameters/ResilienceCheckId" }
+      responses:
+        "200":
+          description: The check.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ResilienceCheck" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+    put:
+      tags: [resilience]
+      operationId: changeResilienceCheck
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: Change the settings of a check. Its kind and name stay.
+      parameters:
+        - { $ref: "#/components/parameters/ResilienceCheckId" }
+        - { $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ResilienceCheckInput" }
+      responses:
+        "200":
+          description: The changed check.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ResilienceCheck" }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+    delete:
+      tags: [resilience]
+      operationId: removeResilienceCheck
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: Remove a check with its results, and close its findings.
+      parameters:
+        - { $ref: "#/components/parameters/ResilienceCheckId" }
+        - { $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader" }
+      responses:
+        "204":
+          description: Removed.
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /resilience/checks/{resilience_check_id}/runs:
+    get:
+      tags: [resilience]
+      operationId: listResilienceRuns
+      x-kestiro-status: implemented
+      summary: The newest results of a check.
+      parameters:
+        - { $ref: "#/components/parameters/ResilienceCheckId" }
+        - { name: what, in: query, schema: { type: string, enum: [check, restore, burst] } }
+        - { $ref: "../local-api.openapi.yaml#/components/parameters/Cursor" }
+        - { $ref: "../local-api.openapi.yaml#/components/parameters/Limit" }
+      responses:
+        "200":
+          description: The results.
+          content:
+            application/json:
+              schema: { allOf: [{ $ref: "../local-api.openapi.yaml#/components/schemas/PageMeta" }, { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/ResilienceRun" } } } }] }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /resilience/checks/{resilience_check_id}/run:
+    post:
+      tags: [resilience]
+      operationId: runResilienceCheck
+      x-kestiro-status: implemented
+      summary: Check now. Stop agents ends it.
+      parameters:
+        - { $ref: "#/components/parameters/ResilienceCheckId" }
+        - { $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader" }
+      responses:
+        "202":
+          description: The job.
+          content:
+            application/json:
+              schema: { $ref: "../local-api.openapi.yaml#/components/schemas/Job" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /resilience/checks/{resilience_check_id}/restore-test:
+    post:
+      tags: [resilience]
+      operationId: testResilienceRestore
+      x-kestiro-status: implemented
+      summary: Restore the newest backup into a throwaway database, check it and measure the time.
+      parameters:
+        - { $ref: "#/components/parameters/ResilienceCheckId" }
+        - { $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader" }
+      responses:
+        "202":
+          description: The job.
+          content:
+            application/json:
+              schema: { $ref: "../local-api.openapi.yaml#/components/schemas/Job" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /resilience/checks/{resilience_check_id}/tested:
+    post:
+      tags: [resilience]
+      operationId: recordResilienceRestore
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: Write down a restore that a person did.
+      parameters:
+        - { $ref: "#/components/parameters/ResilienceCheckId" }
+        - { $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ResilienceTestedInput" }
+      responses:
+        "200":
+          description: The backup.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ResilienceCheck" }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /resilience/checks/{resilience_check_id}/close:
+    post:
+      tags: [resilience]
+      operationId: closeResilienceWarning
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: Close an early warning that a person looked at.
+      parameters:
+        - { $ref: "#/components/parameters/ResilienceCheckId" }
+        - { $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader" }
+      responses:
+        "200":
+          description: The early warning.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ResilienceCheck" }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /resilience/checks/{resilience_check_id}/repairs:
+    get:
+      tags: [resilience]
+      operationId: listResilienceRepairs
+      x-kestiro-status: implemented
+      summary: The newest repairs of a check.
+      parameters:
+        - { $ref: "#/components/parameters/ResilienceCheckId" }
+        - { $ref: "../local-api.openapi.yaml#/components/parameters/Cursor" }
+        - { $ref: "../local-api.openapi.yaml#/components/parameters/Limit" }
+      responses:
+        "200":
+          description: The repairs.
+          content:
+            application/json:
+              schema: { allOf: [{ $ref: "../local-api.openapi.yaml#/components/schemas/PageMeta" }, { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/ResilienceRepair" } } } }] }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+    post:
+      tags: [resilience]
+      operationId: planResilienceRepair
+      x-kestiro-status: implemented
+      summary: Plan how to put cases right. Nothing is written.
+      parameters:
+        - { $ref: "#/components/parameters/ResilienceCheckId" }
+        - { $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ResilienceRepairInput" }
+      responses:
+        "201":
+          description: The plan.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ResilienceRepair" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /resilience/repairs/{repair_id}:
+    get:
+      tags: [resilience]
+      operationId: getResilienceRepair
+      x-kestiro-status: implemented
+      summary: One repair.
+      parameters:
+        - { $ref: "#/components/parameters/ResilienceRepairId" }
+      responses:
+        "200":
+          description: The repair.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ResilienceRepair" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /resilience/repairs/{repair_id}/apply:
+    post:
+      tags: [resilience]
+      operationId: applyResilienceRepair
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: Ask for the approval of a repair. It is written once a person gave it.
+      parameters:
+        - { $ref: "#/components/parameters/ResilienceRepairId" }
+        - { $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader" }
+      responses:
+        "202":
+          description: The repair, waiting for approval.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ResilienceRepair" }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /resilience/repairs/{repair_id}/undo:
+    post:
+      tags: [resilience]
+      operationId: undoResilienceRepair
+      x-kestiro-status: implemented
+      summary: Plan how to take a repair back. Nothing is written.
+      parameters:
+        - { $ref: "#/components/parameters/ResilienceRepairId" }
+        - { $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader" }
+      responses:
+        "201":
+          description: The new plan.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ResilienceRepair" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /resilience/repairs/{repair_id}/steps/{step}/done:
+    post:
+      tags: [resilience]
+      operationId: closeResilienceRepairStep
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: Close a step that a person did.
+      parameters:
+        - { $ref: "#/components/parameters/ResilienceRepairId" }
+        - { $ref: "#/components/parameters/ResilienceRepairStepNumber" }
+        - { $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader" }
+      responses:
+        "200":
+          description: The repair.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ResilienceRepair" }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /sites:
+    get:
+      tags: [sites]
+      operationId: listSites
+      x-kestiro-status: implemented
+      summary: The connected and recorded websites, shops and payment accounts.
+      parameters:
+        - { $ref: "../local-api.openapi.yaml#/components/parameters/Cursor" }
+        - { $ref: "../local-api.openapi.yaml#/components/parameters/Limit" }
+      responses:
+        "200":
+          description: The sites.
+          content:
+            application/json:
+              schema: { allOf: [{ $ref: "../local-api.openapi.yaml#/components/schemas/PageMeta" }, { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/Site" } } } }] }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /sites/{site_id}:
+    get:
+      tags: [sites]
+      operationId: getSite
+      x-kestiro-status: implemented
+      summary: One site with its inventory.
+      parameters:
+        - { $ref: "#/components/parameters/SiteId" }
+      responses:
+        "200":
+          description: The site.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Site" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /sites/{site_id}/look:
+    post:
+      tags: [sites]
+      operationId: lookAtSite
+      x-kestiro-status: implemented
+      summary: Read the site now and report what is wrong. It changes nothing.
+      parameters:
+        - { $ref: "#/components/parameters/SiteId" }
+        - { $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader" }
+      responses:
+        "202":
+          description: The job.
+          content:
+            application/json:
+              schema: { $ref: "../local-api.openapi.yaml#/components/schemas/Job" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /sites/{site_id}/record:
+    post:
+      tags: [sites]
+      operationId: recordSite
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: Record changes from now on, so that they can be undone.
+      parameters:
+        - { $ref: "#/components/parameters/SiteId" }
+        - { $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader" }
+      responses:
+        "200":
+          description: The site.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Site" }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+components:
+  parameters:
+    ResilienceCheckId: { name: resilience_check_id, in: path, required: true, schema: { type: string } }
+    ResilienceRepairId: { name: repair_id, in: path, required: true, schema: { type: string } }
+    ResilienceRepairStepNumber: { name: step, in: path, required: true, schema: { type: integer, minimum: 0 }, description: "Counted from 0." }
+    SiteId: { name: site_id, in: path, required: true, schema: { type: string }, description: "Its id; the service (wordpress, stripe) finds the first of that kind." }
+  schemas:
+    ResilienceKind: { type: string, enum: [backup, watch, compare, jobs, health] }
+    ResilienceCheck:
+      type: object
+      required: [id, kind, kind_label, name, config, every_minutes, created_at, updated_at, last_run, running, proven_ms, proven_at, looked_at, files, problem]
+      properties:
+        id: { type: string }
+        kind: { $ref: "#/components/schemas/ResilienceKind" }
+        kind_label: { type: string }
+        name: { type: string }
+        config: { type: object, additionalProperties: true, description: "The settings of this kind: ResilienceBackup, ResilienceWatch, ResilienceCompare, ResilienceJobs or ResilienceHealth." }
+        every_minutes: { type: integer, description: "0 is only by hand." }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        last_run: { oneOf: [{ $ref: "#/components/schemas/ResilienceRun" }, { type: "null" }] }
+        last_restore: { $ref: "#/components/schemas/ResilienceRun" }
+        running: { type: boolean }
+        proven_ms: { type: integer, description: "Measured recovery time of the last restore that passed; 0 when there is none." }
+        proven_at: { type: [string, "null"], format: date-time }
+        looked_at: { type: [string, "null"], format: date-time, description: "When an early warning last looked." }
+        files: { type: integer, description: "Files that an early warning watches." }
+        problem: { type: string, description: "Why an early warning cannot look." }
+    ResilienceRun:
+      type: object
+      required: [id, item_id, what, status, summary, result, by, started_at, finished_at]
+      properties:
+        id: { type: string }
+        item_id: { type: string }
+        what: { type: string, enum: [check, restore, burst] }
+        status: { type: string, enum: [ok, attention, failed] }
+        summary: { type: string }
+        result: { type: object, additionalProperties: true, description: "What was seen: ResilienceBackupResult, ResilienceRestoreResult, ResilienceBurst, ResilienceCases or ResilienceHealthResult; {error} when the check failed." }
+        by: { type: string }
+        started_at: { type: string, format: date-time }
+        finished_at: { type: string, format: date-time }
+    ResilienceCheckInput:
+      type: object
+      required: [kind, name, config]
+      properties:
+        kind: { $ref: "#/components/schemas/ResilienceKind" }
+        name: { type: string, maxLength: 80 }
+        every_minutes: { type: integer, minimum: 0, maximum: 44640 }
+        config: { type: object, additionalProperties: true }
+    ResilienceRule:
+      type: object
+      required: [name, sql]
+      properties:
+        name: { type: string }
+        sql: { type: string, description: "A statement that returns the rows that are wrong." }
+    ResilienceBackup:
+      type: object
+      properties:
+        holds: { type: string, enum: [postgres, mysql, files, storage, cloud] }
+        protects: { type: string }
+        folder: { type: string }
+        storage: { type: string }
+        prefix: { type: string }
+        account: { type: string }
+        resource: { type: string }
+        pattern: { type: string }
+        max_age_hours: { type: integer }
+        test_every_days: { type: integer }
+        goal_minutes: { type: integer }
+        image: { type: string }
+        rules: { type: [array, "null"], items: { $ref: "#/components/schemas/ResilienceRule" } }
+    ResilienceWatch:
+      type: object
+      properties:
+        folder: { type: string }
+        storage: { type: string }
+        prefix: { type: string }
+        action: { type: string, enum: [alert, hold] }
+        min_files: { type: integer }
+        playbook: { type: string }
+        device: { type: string }
+    ResilienceCompare:
+      type: object
+      properties:
+        stripe: { type: string }
+        store: { type: string }
+        database: { type: string }
+        table: { type: object, additionalProperties: true, description: "The table with the orders and its columns; empty columns are found by name." }
+        days: { type: integer }
+        wait_minutes: { type: integer }
+    ResilienceJobs:
+      type: object
+      properties:
+        agents: { type: boolean }
+        place: { type: string }
+        table: { type: string }
+        key: { type: string }
+        moved: { type: string }
+        only: { type: string }
+        stuck_minutes: { type: integer }
+        steps: { type: [array, "null"], items: { type: object, additionalProperties: true } }
+        back: { type: object, additionalProperties: true }
+        days: { type: integer }
+    ResilienceHealth:
+      type: object
+      properties:
+        place: { type: string }
+        rules: { type: [array, "null"], items: { $ref: "#/components/schemas/ResilienceRule" } }
+        ignore: { type: [array, "null"], items: { type: string } }
+    ResilienceBackupResult:
+      type: object
+      properties:
+        newest: { type: [object, "null"], additionalProperties: true }
+        oldest: { type: [object, "null"], additionalProperties: true }
+        copies: { type: integer }
+        tests: { type: array, items: { type: object, properties: { id: { type: string }, title: { type: string }, state: { type: string, enum: [good, bad, unknown] }, detail: { type: string }, fix: { type: string }, severity: { type: string } } } }
+        proven_ms: { type: integer }
+        proven_at: { type: [string, "null"], format: date-time }
+        issues: { type: [array, "null"], items: { type: object, additionalProperties: true } }
+    ResilienceRestoreResult:
+      type: object
+      properties:
+        copy: { type: object, additionalProperties: true }
+        passed: { type: boolean }
+        image: { type: string }
+        fetch_ms: { type: integer }
+        start_ms: { type: integer }
+        load_ms: { type: integer }
+        check_ms: { type: integer }
+        total_ms: { type: integer }
+        tables: { type: array, items: { type: object, additionalProperties: true } }
+        rows: { type: integer }
+        files: { type: integer }
+        compared: { type: integer }
+        problems: { type: [array, "null"], items: { type: string } }
+        notes: { type: [array, "null"], items: { type: string } }
+        manual: { type: boolean }
+    ResilienceBurst:
+      type: object
+      properties:
+        kind: { type: string, enum: [encryption, deletion] }
+        session: { type: string, description: "Undo everything of it as this session." }
+        first_at: { type: string, format: date-time }
+        found_at: { type: string, format: date-time }
+        last_at: { type: string, format: date-time }
+        files: { type: integer }
+        of: { type: integer }
+        suffix: { type: string }
+        note: { type: string }
+        examples: { type: [array, "null"], items: { type: string } }
+        place: { type: string }
+        host: { type: string }
+        device: { type: string }
+        incident_id: { type: string }
+        approval_id: { type: string }
+        answered: { type: boolean }
+        recorded: { type: integer }
+        safe_ms: { type: integer, description: "Time until the state from before was safe." }
+        asked_ms: { type: integer, description: "Time until the plan ran or a person was asked." }
+        steps: { type: array, items: { type: object, properties: { what: { type: string }, state: { type: string, enum: [done, asked, failed] }, detail: { type: string }, at: { type: string, format: date-time } } } }
+        handled_by: { type: string }
+    ResilienceCase:
+      type: object
+      properties:
+        id: { type: string }
+        rule: { type: string }
+        title: { type: string }
+        explain: { type: string }
+        severity: { type: string, enum: [critical, high, medium, low, info] }
+        amount: { type: string }
+        at: { type: [string, "null"], format: date-time }
+        refs: { type: [array, "null"], items: { type: object, properties: { where: { type: string }, id: { type: string }, link: { type: string } } } }
+        options: { type: [array, "null"], items: { type: object, properties: { id: { type: string }, label: { type: string }, steps: { type: array, items: { $ref: "#/components/schemas/ResilienceRepairStep" } } } } }
+        finding_id: { type: string }
+        finding_uid: { type: string }
+    ResilienceCases:
+      type: object
+      description: What a comparison or job check saw.
+      properties:
+        cases: { type: [array, "null"], items: { $ref: "#/components/schemas/ResilienceCase" } }
+        notes: { type: [array, "null"], items: { type: string } }
+        since: { type: string, format: date-time }
+        payments: { type: integer }
+        orders: { type: integer }
+        rows: { type: integer }
+        matching: { type: integer }
+        different: { type: integer }
+        columns: { type: [object, "null"], additionalProperties: true }
+        looked: { type: integer }
+        finished: { type: integer }
+        stopped_after: { type: [object, "null"], additionalProperties: { type: integer } }
+    ResilienceHealthResult:
+      type: object
+      properties:
+        tables: { type: integer }
+        rows: { type: integer }
+        checks: { type: integer }
+        faults:
+          type: [array, "null"]
+          items:
+            type: object
+            properties:
+              rule: { type: string }
+              table: { type: string }
+              column: { type: string }
+              title: { type: string }
+              detail: { type: string }
+              fix: { type: string }
+              rows: { type: integer }
+              of: { type: integer }
+              examples: { type: [array, "null"], items: { type: string } }
+              severity: { type: string, enum: [critical, high, medium, low, info] }
+              sure: { type: boolean, description: "False when the rule was worked out from names or from most rows." }
+              finding_id: { type: string }
+              finding_uid: { type: string }
+        skipped: { type: [array, "null"], items: { type: string } }
+    ResilienceTestedInput:
+      type: object
+      required: [minutes, passed]
+      properties:
+        minutes: { type: number, exclusiveMinimum: 0 }
+        passed: { type: boolean }
+        note: { type: string }
+    ResilienceRepairInput:
+      type: object
+      required: [choices]
+      properties:
+        choices: { type: object, additionalProperties: { type: string }, description: "The way (option id) for each case id." }
+    ResilienceRepairStep:
+      type: object
+      required: [kind, case, text, state]
+      properties:
+        kind: { type: string, enum: [write, task], description: "write is done by Kestiro after approval; task is for a person, always so for money." }
+        case: { type: string }
+        text: { type: string }
+        link: { type: string }
+        place: { type: string }
+        store: { type: boolean }
+        table: { type: string }
+        key: { type: string }
+        row: { type: string }
+        from: { type: object, additionalProperties: { type: string } }
+        to: { type: object, additionalProperties: { type: string } }
+        state: { type: string }
+        detail: { type: string }
+    ResilienceRepair:
+      type: object
+      required: [id, item_id, run_id, status, digest, steps, approved_by, approval_id, note, created_at, updated_at]
+      properties:
+        id: { type: string }
+        item_id: { type: string }
+        run_id: { type: string }
+        status: { type: string, enum: [draft, waiting, applying, applied, partly, failed] }
+        digest: { type: string }
+        steps: { type: array, items: { $ref: "#/components/schemas/ResilienceRepairStep" } }
+        approved_by: { type: string }
+        approval_id: { type: string }
+        note: { type: string }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    ResiliencePlace:
+      type: object
+      required: [name, kind, label, where]
+      properties:
+        name: { type: string }
+        kind: { type: string }
+        label: { type: string }
+        where: { type: string }
+    ResiliencePlaces:
+      type: object
+      required: [databases, shops, stripe, storage, folders, accounts, plans, can_restore, restore_why]
+      properties:
+        databases: { type: array, items: { $ref: "#/components/schemas/ResiliencePlace" } }
+        shops: { type: array, items: { $ref: "#/components/schemas/ResiliencePlace" } }
+        stripe: { type: array, items: { $ref: "#/components/schemas/ResiliencePlace" } }
+        storage: { type: array, items: { $ref: "#/components/schemas/ResiliencePlace" } }
+        folders: { type: array, items: { $ref: "#/components/schemas/ResiliencePlace" } }
+        accounts: { type: array, items: { $ref: "#/components/schemas/ResiliencePlace" } }
+        plans: { type: array, items: { type: string } }
+        can_restore: { type: boolean }
+        restore_why: { type: string }
+    Site:
+      type: object
+      required: [id, service, service_name, name, url, connected, recorded, report, problem, looked_at]
+      properties:
+        id: { type: string }
+        service: { type: string, enum: [wordpress, woocommerce, shopify, stripe] }
+        service_name: { type: string }
+        name: { type: string }
+        url: { type: string }
+        connected: { type: boolean }
+        recorded: { type: string, description: "The name under which its changes are recorded; empty when they are not." }
+        report: { oneOf: [{ $ref: "#/components/schemas/SiteReport" }, { type: "null" }] }
+        problem: { type: string }
+        looked_at: { type: [string, "null"], format: date-time }
+    SiteReport:
+      type: object
+      required: [service, name, url, account, version, taken_at, items, issues, not_read, checks]
+      properties:
+        service: { type: string }
+        name: { type: string }
+        url: { type: string }
+        account: { type: string }
+        version: { type: string }
+        taken_at: { type: string, format: date-time }
+        items: { type: array, items: { type: object, required: [kind, name], properties: { kind: { type: string }, name: { type: string }, version: { type: string }, state: { type: string }, detail: { type: string } } } }
+        issues: { type: array, items: { type: object, required: [rule, title, on, why, fix, severity], properties: { rule: { type: string }, title: { type: string }, on: { type: string }, why: { type: string }, fix: { type: string }, severity: { type: string, enum: [critical, high, medium, low, info] } } } }
+        not_read: { type: array, items: { type: string } }
+        checks: { type: integer }

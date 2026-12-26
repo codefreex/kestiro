@@ -1,0 +1,78 @@
+{
+  "$defs": {
+    "ti.SourceState": {
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "enabled_by_default": {
+          "type": "boolean"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "last_error": {
+          "type": "string"
+        },
+        "last_sync": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "receives": {
+          "type": "string"
+        },
+        "records": {
+          "type": "integer"
+        },
+        "sends": {
+          "type": "string"
+        },
+        "tier": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "enabled",
+        "enabled_by_default",
+        "kind",
+        "name",
+        "receives",
+        "records",
+        "sends",
+        "tier",
+        "title",
+        "url"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/coverage.intel.sources.disable.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Disable a source",
+  "properties": {
+    "sources": {
+      "items": {
+        "$ref": "#/$defs/ti.SourceState"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "sources"
+  ],
+  "title": "kestiro coverage intel sources disable --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

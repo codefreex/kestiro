@@ -1,0 +1,63 @@
+rule: other-users-record
+kind: access
+-- config/routes.rb --
+Rails.application.routes.draw do
+  resources :contracts, only: %i[index show update]
+end
+-- app/controllers/application_controller.rb --
+class ApplicationController < ActionController::Base
+  include Pundit::Authorization
+  before_action :require_login
+  rescue_from Pundit::NotAuthorizedError, with: :not_found
+
+  private
+
+  def require_login
+    redirect_to login_path unless current_user
+  end
+
+  def current_user
+    @current_user ||= User.find_by(id: session[:user_id])
+  end
+
+  def not_found
+    head :not_found
+  end
+end
+-- app/controllers/contracts_controller.rb --
+class ContractsController < ApplicationController
+  def index
+    @contracts = policy_scope(Contract)
+  end
+
+  def show
+    @contract = Contract.find(params[:id])
+-|    render json: @contract
++|    authorize @contract
++|    render json: @contract
+  end
+
+  def update
+    @contract = authorize Contract.find(params[:id])
+    @contract.update!(params.require(:contract).permit(:title, :body))
+    render json: @contract
+  end
+end
+-- app/policies/contract_policy.rb --
+class ContractPolicy < ApplicationPolicy
+  def show? = record.user_id == user.id
+  def update? = record.user_id == user.id
+
+  class Scope < Scope
+    def resolve = scope.where(user_id: user.id)
+  end
+end
+-- app/models/contract.rb --
+class Contract < ApplicationRecord
+  belongs_to :user
+end
+-- app/models/user.rb --
+class User < ApplicationRecord
+  has_many :contracts
+  has_secure_password
+end

@@ -1,0 +1,71 @@
+{
+  "$defs": {
+    "desk.Pause": {
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "lift_reason": {
+          "type": "string"
+        },
+        "liftable_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "lifted_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "lifted_by": {
+          "type": "string"
+        },
+        "paused_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "paused_by": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "scope": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "liftable_at",
+        "paused_at",
+        "paused_by",
+        "reason",
+        "scope"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/disclose.resume.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/desk.Pause"
+    },
+    {
+      "type": "null"
+    }
+  ],
+  "description": "End a pause",
+  "title": "kestiro disclose resume --json",
+  "x-kestiro-output": "document"
+}

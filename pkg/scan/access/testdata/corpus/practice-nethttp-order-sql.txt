@@ -1,0 +1,84 @@
+rule: other-users-record
+kind: logic
+-- internal/web/orders.go --
+package web
+
+import (
+	"database/sql"
+	"encoding/json"
+	"net/http"
+)
+
+type Order struct {
+	ID     int64
+	UserID int64
+	Total  int64
+}
+
+type Server struct{ db *sql.DB }
+
+func (s *Server) Routes() http.Handler {
+	mux := http.NewServeMux()
+	mux.Handle("GET /orders", s.requireUser(http.HandlerFunc(s.listOrders)))
+	mux.Handle("GET /orders/{id}", s.requireUser(http.HandlerFunc(s.getOrder)))
+	return mux
+}
+
+func (s *Server) listOrders(w http.ResponseWriter, r *http.Request) {
+	rows, err := s.db.QueryContext(r.Context(), `SELECT id, user_id, total FROM orders WHERE user_id = $1`, userID(r.Context()))
+	if err != nil {
+		http.Error(w, "internal", http.StatusInternalServerError)
+		return
+	}
+	defer rows.Close()
+	var out []Order
+	for rows.Next() {
+		var o Order
+		rows.Scan(&o.ID, &o.UserID, &o.Total)
+		out = append(out, o)
+	}
+	json.NewEncoder(w).Encode(out)
+}
+
+func (s *Server) getOrder(w http.ResponseWriter, r *http.Request) {
+	var o Order
+-|	err := s.db.QueryRowContext(r.Context(), `SELECT id, user_id, total FROM orders WHERE id = $1`, r.PathValue("id")).Scan(&o.ID, &o.UserID, &o.Total)
++|	err := s.db.QueryRowContext(r.Context(), `SELECT id, user_id, total FROM orders WHERE id = $1 AND user_id = $2`, r.PathValue("id"), userID(r.Context())).Scan(&o.ID, &o.UserID, &o.Total)
+	if err == sql.ErrNoRows {
+		http.NotFound(w, r)
+		return
+	}
+	json.NewEncoder(w).Encode(o)
+}
+-- internal/web/auth.go --
+package web
+
+import (
+	"context"
+	"net/http"
+)
+
+type ctxKey int
+
+const userKey ctxKey = 1
+
+func userID(ctx context.Context) int64 {
+	id, _ := ctx.Value(userKey).(int64)
+	return id
+}
+
+func (s *Server) requireUser(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		c, err := r.Cookie("session")
+		if err != nil {
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			return
+		}
+		var id int64
+		if err := s.db.QueryRowContext(r.Context(), `SELECT user_id FROM sessions WHERE token = $1 AND expires_at > now()`, c.Value).Scan(&id); err != nil {
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			return
+		}
+		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), userKey, id)))
+	})
+}

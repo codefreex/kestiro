@@ -1,0 +1,102 @@
+{
+  "$defs": {
+    "shield.TempRule": {
+      "properties": {
+        "allow_pattern": {
+          "type": "string"
+        },
+        "attack": {
+          "type": "string"
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "created_by": {
+          "type": "string"
+        },
+        "expires_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "finding": {
+          "type": "string"
+        },
+        "finding_uid": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "method": {
+          "type": "string"
+        },
+        "mode": {
+          "type": "string"
+        },
+        "param": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "path_match": {
+          "type": "string"
+        },
+        "project_id": {
+          "type": "string"
+        },
+        "removed_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "removed_reason": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "attack",
+        "created_at",
+        "id",
+        "mode",
+        "path",
+        "path_match",
+        "source",
+        "title"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/runtime.rules.list.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "List temporary block rules",
+  "items": {
+    "$ref": "#/$defs/shield.TempRule"
+  },
+  "title": "kestiro runtime rules list --json",
+  "type": [
+    "array",
+    "null"
+  ],
+  "x-kestiro-output": "document"
+}

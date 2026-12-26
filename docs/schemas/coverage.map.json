@@ -1,0 +1,176 @@
+{
+  "$defs": {
+    "dome.Control": {
+      "properties": {
+        "domain": {
+          "type": "string"
+        },
+        "healthy": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "mode": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "vendor": {
+          "type": "string"
+        },
+        "verified_at": {
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "domain",
+        "mode",
+        "name"
+      ],
+      "type": "object"
+    },
+    "dome.CoverageReport": {
+      "properties": {
+        "checked_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "counts": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "critical_systems": {
+          "items": {
+            "$ref": "#/$defs/dome.CriticalCover"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "domains": {
+          "items": {
+            "$ref": "#/$defs/dome.DomainCoverage"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "checked_at",
+        "counts",
+        "domains"
+      ],
+      "type": "object"
+    },
+    "dome.CriticalCover": {
+      "properties": {
+        "covered": {
+          "type": "boolean"
+        },
+        "gaps": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "covered",
+        "name"
+      ],
+      "type": "object"
+    },
+    "dome.Domain": {
+      "properties": {
+        "attacks": {
+          "type": "string"
+        },
+        "example_responses": {
+          "type": "string"
+        },
+        "kestiro_layer": {
+          "type": "string"
+        },
+        "key": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "attacks",
+        "example_responses",
+        "kestiro_layer",
+        "key",
+        "title"
+      ],
+      "type": "object"
+    },
+    "dome.DomainCoverage": {
+      "properties": {
+        "controls": {
+          "items": {
+            "$ref": "#/$defs/dome.Control"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "domain": {
+          "$ref": "#/$defs/dome.Domain"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "domain",
+        "reason",
+        "state"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/coverage.map.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/dome.CoverageReport"
+    },
+    {
+      "type": "null"
+    }
+  ],
+  "description": "Show the coverage map of the twelve security areas",
+  "title": "kestiro coverage map --json",
+  "x-kestiro-output": "document"
+}

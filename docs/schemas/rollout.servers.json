@@ -1,0 +1,31 @@
+{
+  "$defs": {
+    "cli.commandDone": {
+      "properties": {
+        "messages": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "ok": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "messages",
+        "ok"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/rollout.servers.json",
+  "$ref": "#/$defs/cli.commandDone",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Put a new release on your own servers, a part of them at a time",
+  "title": "kestiro rollout servers --json",
+  "x-kestiro-output": "document"
+}

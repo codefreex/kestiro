@@ -1,0 +1,26 @@
+# Model test gates for a pull request, built from this repository's own checkout.
+# Copy to .github/workflows/model-tests.yml. In another repository, install a pinned,
+# checksum-verified kestiro release instead of the build step.
+name: Model tests
+on: [pull_request]
+permissions:
+  contents: read
+jobs:
+  gates:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/setup-go@v5
+        with: { go-version-file: cli/go.mod }
+      - name: Build kestiro from this checkout
+        run: go build -o "$RUNNER_TEMP/kestiro" ./cli/cmd/kestiro && echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: The passing gate passes
+        run: kestiro model-test run --config examples/redteam/langgraph/gate-pass.yaml
+      - name: The failing gate fails (exit code 1)
+        run: |
+          set +e
+          kestiro model-test run --config examples/redteam/langgraph/gate-fail.yaml
+          code=$?
+          test "$code" -eq 1

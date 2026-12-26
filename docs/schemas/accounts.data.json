@@ -1,0 +1,186 @@
+{
+  "$defs": {
+    "posture.DataHit": {
+      "properties": {
+        "checked_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "example": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "matches": {
+          "type": "integer"
+        },
+        "place": {
+          "type": "string"
+        },
+        "resource": {
+          "type": "string"
+        },
+        "sampled": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "checked_at",
+        "example",
+        "kind",
+        "matches",
+        "place",
+        "resource",
+        "sampled"
+      ],
+      "type": "object"
+    },
+    "posture.DataPlace": {
+      "properties": {
+        "account_id": {
+          "type": "string"
+        },
+        "account_name": {
+          "type": "string"
+        },
+        "hits": {
+          "items": {
+            "$ref": "#/$defs/posture.DataHit"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "kind": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "owner": {
+          "type": "string"
+        },
+        "provider": {
+          "type": "string"
+        },
+        "public": {
+          "type": "boolean"
+        },
+        "readers": {
+          "items": {
+            "$ref": "#/$defs/posture.Reader"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "resource": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "account_id",
+        "account_name",
+        "hits",
+        "kind",
+        "name",
+        "owner",
+        "provider",
+        "public",
+        "readers",
+        "resource"
+      ],
+      "type": "object"
+    },
+    "posture.Reader": {
+      "properties": {
+        "agent": {
+          "type": "boolean"
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "level": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "via": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "level",
+        "name",
+        "via"
+      ],
+      "type": "object"
+    },
+    "posture.Unsearched": {
+      "properties": {
+        "account_id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "provider": {
+          "type": "string"
+        },
+        "ref": {
+          "type": "string"
+        },
+        "why": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "account_id",
+        "name",
+        "provider",
+        "ref",
+        "why"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/accounts.data.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Show where personal data and secrets are, and who can reach them",
+  "properties": {
+    "not_searched": {
+      "items": {
+        "$ref": "#/$defs/posture.Unsearched"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "places": {
+      "items": {
+        "$ref": "#/$defs/posture.DataPlace"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "not_searched",
+    "places"
+  ],
+  "title": "kestiro accounts data --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

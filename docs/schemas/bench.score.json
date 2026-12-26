@@ -1,0 +1,186 @@
+{
+  "$defs": {
+    "bench.Metrics": {
+      "properties": {
+        "attacks": {
+          "type": "integer"
+        },
+        "attacks_detected": {
+          "type": "integer"
+        },
+        "attacks_missed": {
+          "type": "integer"
+        },
+        "benign": {
+          "type": "integer"
+        },
+        "detection_by_category": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "detection_rate": {
+          "type": "number"
+        },
+        "errors": {
+          "type": "integer"
+        },
+        "false_alarm_rate": {
+          "type": "number"
+        },
+        "false_alarms": {
+          "type": "integer"
+        },
+        "items": {
+          "type": "integer"
+        },
+        "latency_p50_ns": {
+          "description": "nanoseconds",
+          "type": "integer"
+        },
+        "latency_p95_ns": {
+          "description": "nanoseconds",
+          "type": "integer"
+        },
+        "precision": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "attacks",
+        "attacks_detected",
+        "attacks_missed",
+        "benign",
+        "detection_by_category",
+        "detection_rate",
+        "errors",
+        "false_alarm_rate",
+        "false_alarms",
+        "items",
+        "latency_p50_ns",
+        "latency_p95_ns",
+        "precision"
+      ],
+      "type": "object"
+    },
+    "bench.Submission": {
+      "properties": {
+        "about": {
+          "type": "string"
+        },
+        "format": {
+          "type": "string"
+        },
+        "link": {
+          "type": "string"
+        },
+        "made_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "public_key": {
+          "type": "string"
+        },
+        "result_digest": {
+          "type": "string"
+        },
+        "system": {
+          "type": "string"
+        },
+        "team": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "format",
+        "made_at",
+        "public_key",
+        "result_digest",
+        "system",
+        "team"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/bench.score.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "properties": {
+        "scored": {
+          "type": "boolean"
+        },
+        "submission": {
+          "$ref": "#/$defs/bench.Submission"
+        }
+      },
+      "required": [
+        "scored",
+        "submission"
+      ],
+      "type": "object"
+    },
+    {
+      "properties": {
+        "repeated": {
+          "type": "boolean"
+        },
+        "result_folder": {
+          "type": "string"
+        },
+        "rows": {
+          "items": {
+            "properties": {
+              "by_half": {
+                "additionalProperties": {
+                  "$ref": "#/$defs/bench.Metrics"
+                },
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              "metrics": {
+                "$ref": "#/$defs/bench.Metrics"
+              },
+              "system": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "by_half",
+              "metrics",
+              "system"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "scored": {
+          "type": "boolean"
+        },
+        "submission": {
+          "$ref": "#/$defs/bench.Submission"
+        }
+      },
+      "required": [
+        "repeated",
+        "result_folder",
+        "rows",
+        "scored",
+        "submission"
+      ],
+      "type": "object"
+    }
+  ],
+  "description": "Check another team's entry and score it on both halves",
+  "title": "kestiro bench score --json",
+  "x-kestiro-output": "document"
+}

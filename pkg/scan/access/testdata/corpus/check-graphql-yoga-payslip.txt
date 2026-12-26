@@ -1,0 +1,48 @@
+rule: other-users-record
+kind: access
+-- server.js --
+import { createServer } from 'node:http'
+import { createSchema, createYoga } from 'graphql-yoga'
+import jwt from 'jsonwebtoken'
+import { GraphQLError } from 'graphql'
+import { db } from './db.js'
+
+const typeDefs = `
+  type Payslip { id: ID!, employeeId: ID!, month: String!, net: Int! }
+  type Query { myPayslips: [Payslip!]!, payslip(id: ID!): Payslip }
+`
+
+const signedIn = (ctx) => {
+  if (!ctx.user) throw new GraphQLError('Not signed in')
+  return ctx.user
+}
+
+const resolvers = {
+  Query: {
+    myPayslips: (_parent, _args, ctx) => db.payslip.findMany({ where: { employeeId: signedIn(ctx).id } }),
+    payslip: async (_parent, { id }, ctx) => {
+-|      signedIn(ctx)
+-|      return db.payslip.findUnique({ where: { id } })
++|      const user = signedIn(ctx)
++|      return db.payslip.findFirst({ where: { id, employeeId: user.id } })
+    },
+  },
+}
+
+const yoga = createYoga({
+  schema: createSchema({ typeDefs, resolvers }),
+  context: ({ request }) => {
+    const [scheme, token] = (request.headers.get('authorization') ?? '').split(' ')
+    if (scheme !== 'Bearer') return {}
+    try {
+      return { user: jwt.verify(token, process.env.JWT_SECRET) }
+    } catch {
+      return {}
+    }
+  },
+})
+
+createServer(yoga).listen(4000)
+-- db.js --
+import { PrismaClient } from '@prisma/client'
+export const db = new PrismaClient()

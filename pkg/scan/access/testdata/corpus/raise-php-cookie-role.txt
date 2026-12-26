@@ -1,0 +1,35 @@
+rule: claimed-identity
+kind: access
+-- login.php --
+<?php
+session_start();
+require 'db.php';
+$stmt = $db->prepare('SELECT * FROM accounts WHERE login = ?');
+$stmt->execute([$_POST['login']]);
+$row = $stmt->fetch();
+if ($row && password_verify($_POST['password'], $row['hash'])) {
+    session_regenerate_id(true);
+    $_SESSION['login'] = $row['login'];
+-|    setcookie('level', $row['level'], time() + 3600, '/', '', true, true);
++|    $_SESSION['level'] = $row['level'];
+    header('Location: panel.php');
+    exit;
+}
+echo 'Wrong name or password';
+-- panel.php --
+<?php
+session_start();
+require 'db.php';
+if (!isset($_SESSION['login'])) {
+    header('Location: index.php');
+    exit;
+}
+-|$level = $_COOKIE['level'] ?? 'member';
++|$level = $_SESSION['level'] ?? 'member';
+if ($level === 'admin') {
+    foreach ($db->query('SELECT login, level FROM accounts') as $a) {
+        echo '<li>' . htmlspecialchars($a['login']) . ' ' . htmlspecialchars($a['level']) . '</li>';
+    }
+} else {
+    echo '<p>Hello ' . htmlspecialchars($_SESSION['login']) . '</p>';
+}

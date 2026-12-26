@@ -1,0 +1,69 @@
+want: GET /posts open
+want: GET /drafts signed in, owner
+want: PATCH /drafts/{id} signed in, owner
+want: DELETE /admin/users/{id} signed in, role
+-- config/routes.rb --
+Rails.application.routes.draw do
+  resources :posts, only: [:index]
+  resources :drafts, only: [:index, :update]
+  namespace :admin do
+    resources :users, only: [:destroy]
+  end
+end
+-- app/controllers/application_controller.rb --
+class ApplicationController < ActionController::Base
+  before_action :authenticate_user!
+end
+-- app/controllers/posts_controller.rb --
+class PostsController < ApplicationController
+  skip_before_action :authenticate_user!, only: [:index]
+
+  def index
+    render json: Post.where(published: true)
+  end
+end
+-- app/controllers/drafts_controller.rb --
+class DraftsController < ApplicationController
+  before_action :set_draft, only: [:update]
+
+  def index
+    render json: Draft.where(user_id: current_user.id)
+  end
+
+  def update
+    @draft.update!(params.require(:draft).permit(:title, :body))
+    render json: @draft
+  end
+
+  private
+
+  def set_draft
+    @draft = current_user.drafts.find(params[:id])
+  end
+end
+-- app/controllers/admin/users_controller.rb --
+class Admin::UsersController < ApplicationController
+  before_action :require_admin
+
+  def destroy
+    User.find(params[:id]).destroy
+    head :no_content
+  end
+
+  private
+
+  def require_admin
+    head :forbidden unless current_user.admin?
+  end
+end
+-- app/models/draft.rb --
+class Draft < ApplicationRecord
+  belongs_to :user
+end
+-- app/models/user.rb --
+class User < ApplicationRecord
+  has_many :drafts
+end
+-- app/models/post.rb --
+class Post < ApplicationRecord
+end

@@ -1,0 +1,3953 @@
+openapi: 3.1.0
+info:
+  title: Kestiro local API
+  version: "1.0.0"
+  summary: The REST API that `kestiro ui` serves on 127.0.0.1 for the local console.
+  description: |
+    Served by the `kestiro` Go binary (package `cli/internal/api`) under `/api/v1`, on the same
+    origin as the console (`cli/web/console`, embedded in the binary).
+
+    Read `docs/api/local-api.md` first: it explains auth, errors, pagination, the event stream,
+    the automation levels and how each schema maps to the Go types in `cli/pkg`.
+
+    Conventions
+    - JSON, snake_case, timestamps RFC 3339 in UTC, money in USD as decimal numbers unless the
+      field says `_minor` (integer minor units plus a `currency`).
+    - Errors are RFC 9457 problem documents (`application/problem+json`), the Go type `core.Problem`.
+    - Lists use cursor pagination: `?cursor=&limit=` in, `{items, next_cursor}` out.
+    - Every write needs the header `X-Kestiro-Request: 1` and is written to the audit log.
+    - Every route except `POST /auth/session` needs both halves of the session: the cookie
+      `kestiro_session_<port>` and the header `X-Kestiro-Session` (the secret the console got when it
+      signed in). Only `GET /events/stream` takes the cookie alone (EventSource cannot add headers).
+    - Nothing here returns a secret (model keys, webhook URLs, SMTP passwords). The API says
+      whether one is configured, never what it is.
+  license:
+    name: Apache-2.0
+    identifier: Apache-2.0
+servers:
+  - url: http://127.0.0.1:7420/api/v1
+    description: Default port of `kestiro ui` (it picks another when 7420 is taken and prints it).
+security:
+  - session: []
+    sessionSecret: []
+tags:
+  - name: system
+  - name: auth
+  - name: projects
+  - name: scans
+  - name: findings
+  - name: fixes
+  - name: guard
+  - name: approvals
+  - name: recovery
+  - name: events
+  - name: runtime
+  - name: assets
+  - name: reports
+  - name: evidence
+  - name: settings
+  - name: coverage
+  - name: incidents
+  - name: jobs
+
+paths:
+  # ---------------------------------------------------------------- system
+  /status:
+    get:
+      tags: [system]
+      operationId: getStatus
+      summary: Everything the status bar and the first-run cards need, in one call.
+      description: Cheap (no model calls, no network). The console polls it every 15 s and after reconnecting.
+      responses:
+        "200":
+          description: Current status.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Status" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  # ---------------------------------------------------------------- auth
+  /auth/session:
+    post:
+      tags: [auth]
+      operationId: createSession
+      summary: Exchange the one-time token from the `kestiro ui` link for a session cookie.
+      description: |
+        `kestiro ui` prints `http://127.0.0.1:<port>/auth#token=<one-time token>`. The token sits in
+        the URL fragment, so it never reaches server logs or a Referer header. The console reads it,
+        posts it here once, and removes it from the address bar. The token is single use and
+        expires 10 minutes after it is printed.
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token: { type: string, minLength: 16 }
+      responses:
+        "204":
+          description: |
+            Session created. The session has two halves and the API needs both: the cookie, which
+            the browser keeps, and the secret in `X-Kestiro-Session`, which the console keeps in its
+            own page storage and sends on every request. Browsers send cookies for 127.0.0.1 to every
+            port, so another program listening on 127.0.0.1 could receive the cookie; it never sees the
+            secret, because page storage is kept per origin (per port).
+          headers:
+            Set-Cookie:
+              description: "`kestiro_session_<port>=<opaque>; Path=/; HttpOnly; SameSite=Strict; Max-Age=43200`. The name carries the console's port, so two consoles on one computer keep separate sessions."
+              schema: { type: string }
+            X-Kestiro-Session:
+              description: The session secret (base64url, 32 random bytes). Send it back as the `X-Kestiro-Session` header on every request. Shown once; the server keeps only its SHA-256 digest.
+              schema: { type: string }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        default: { $ref: "#/components/responses/Problem" }
+    delete:
+      tags: [auth]
+      operationId: deleteSession
+      summary: Sign out of this browser.
+      parameters:
+        - $ref: "#/components/parameters/RequestHeader"
+      responses:
+        "204": { description: "Signed out; the session (cookie and secret) ends and the cookie is cleared." }
+        default: { $ref: "#/components/responses/Problem" }
+
+  # ---------------------------------------------------------------- projects
+  /projects:
+    get:
+      tags: [projects]
+      operationId: listProjects
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Projects known on this machine.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectPage" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        default: { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [projects]
+      operationId: createProject
+      parameters:
+        - $ref: "#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [path]
+              properties:
+                path: { type: string, description: "Absolute folder path on this machine." }
+                name: { type: string, description: "Defaults to the folder name." }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Project" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/Invalid" }
+        default: { $ref: "#/components/responses/Problem" }
+  /projects/{project_id}:
+    parameters:
+      - $ref: "#/components/parameters/ProjectId"
+    get:
+      tags: [projects]
+      operationId: getProject
+      responses:
+        "200":
+          description: The project.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Project" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  # ---------------------------------------------------------------- scans
+  /projects/{project_id}/scans:
+    parameters:
+      - $ref: "#/components/parameters/ProjectId"
+    post:
+      tags: [scans]
+      operationId: startScan
+      parameters:
+        - $ref: "#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StartScanRequest" }
+      responses:
+        "202":
+          description: Scan queued.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Scan" }
+        "402": { $ref: "#/components/responses/BudgetExceeded" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/Invalid" }
+        default: { $ref: "#/components/responses/Problem" }
+  /projects/{project_id}/scans/plan:
+    parameters:
+      - $ref: "#/components/parameters/ProjectId"
+    post:
+      tags: [scans]
+      operationId: planScan
+      summary: Cost plan for a scan. Changes nothing and makes no model calls.
+      description: |
+        Counts the files each scan kind would read and estimates the model cost from the price
+        table of the default model, so a person can set a budget before starting. Kinds that make
+        no model calls cost nothing. When the model's price is unknown, `price_known` is false
+        and the estimates are absent: the console says so instead of guessing.
+      parameters:
+        - $ref: "#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StartScanRequest" }
+      responses:
+        "200":
+          description: The plan.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ScanPlan" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/Invalid" }
+        default: { $ref: "#/components/responses/Problem" }
+  /scans:
+    get:
+      tags: [scans]
+      operationId: listScans
+      parameters:
+        - { name: project, in: query, schema: { type: string } }
+        - { name: status, in: query, schema: { $ref: "#/components/schemas/ScanStatus" } }
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Newest first.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ScanPage" }
+        default: { $ref: "#/components/responses/Problem" }
+  /scans/{scan_id}:
+    parameters:
+      - { name: scan_id, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [scans]
+      operationId: getScan
+      responses:
+        "200":
+          description: Status, coverage and spend.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Scan" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        default: { $ref: "#/components/responses/Problem" }
+  /scans/{scan_id}/cancel:
+    parameters:
+      - { name: scan_id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [scans]
+      operationId: cancelScan
+      parameters:
+        - $ref: "#/components/parameters/RequestHeader"
+      responses:
+        "202":
+          description: Cancelling. Findings found so far are kept and the scan ends as `partial`.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Scan" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        default: { $ref: "#/components/responses/Problem" }
+  /scans/{scan_id}/verify:
+    parameters:
+      - { name: scan_id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [scans]
+      operationId: verifyScan
+      description: |
+        Reproduces the critical and high findings of a finished scan, or continues after it stopped
+        (a crash, Cancel, the budget, no Docker, no model). Tests that were already paid for are used again.
+        Works for scans that ran in a terminal too. Follow it on `Scan.verification`.
+      parameters:
+        - $ref: "#/components/parameters/RequestHeader"
+      responses:
+        "202":
+          description: Started. The scan is `running` until this step ends and then has its earlier status again.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Scan" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  # ---------------------------------------------------------------- findings
+  /findings:
+    get:
+      tags: [findings]
+      operationId: listFindings
+      description: |
+        Filters combine with AND; repeated parameters (`severity=critical&severity=high`) combine
+        with OR. `total` counts every match, not just this page.
+      parameters:
+        - { name: project, in: query, schema: { type: string } }
+        - name: status
+          in: query
+          style: form
+          explode: true
+          schema: { type: array, items: { $ref: "#/components/schemas/FindingStatus" } }
+        - name: label
+          in: query
+          style: form
+          explode: true
+          schema: { type: array, items: { $ref: "#/components/schemas/ProofLabel" } }
+        - name: severity
+          in: query
+          style: form
+          explode: true
+          schema: { type: array, items: { $ref: "#/components/schemas/Severity" } }
+        - name: kind
+          in: query
+          style: form
+          explode: true
+          schema: { type: array, items: { $ref: "#/components/schemas/FindingKind" } }
+        - { name: q, in: query, description: "Free text over title, rule, CWE, file and display id.", schema: { type: string } }
+        - { name: file, in: query, description: Path prefix., schema: { type: string } }
+        - name: assignee
+          in: query
+          description: "Findings given to this person (name or email, any case). `me` is the person using this console; `none` keeps findings given to nobody."
+          schema: { type: string, maxLength: 200 }
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: [priority, severity, newest, oldest, file]
+            default: priority
+          description: "`priority` = context score, then severity, then proof label."
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Matching findings.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FindingPage" }
+        "422": { $ref: "#/components/responses/Invalid" }
+        default: { $ref: "#/components/responses/Problem" }
+  /findings/bulk:
+    post:
+      tags: [findings]
+      operationId: bulkUpdateFindingStatus
+      summary: Change the status of many findings at once.
+      description: |
+        Same rules as `PATCH /findings/{id}` for each finding (`accepted` needs `reason`,
+        `approver` and `expires_at` at most 90 days ahead). Each finding succeeds or fails on its
+        own. The response carries an `undo_token` valid for 60 seconds: `POST /findings/bulk/undo`
+        puts every changed finding back exactly as it was, acceptance details included. The
+        literal path segment `bulk` is never a finding id.
+      parameters:
+        - $ref: "#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BulkStatusRequest" }
+      responses:
+        "200":
+          description: Result per finding.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BulkStatusResult" }
+        "422": { $ref: "#/components/responses/Invalid" }
+        default: { $ref: "#/components/responses/Problem" }
+  /findings/bulk/undo:
+    post:
+      tags: [findings]
+      operationId: undoBulkFindingStatus
+      summary: Undo a bulk status change while its token is valid.
+      parameters:
+        - $ref: "#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [undo_token]
+              properties:
+                undo_token: { type: string }
+      responses:
+        "200":
+          description: Restored. `results` lists each finding put back.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BulkStatusResult" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "410":
+          description: The undo token expired or was already used.
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+  /findings/views:
+    get:
+      tags: [findings]
+      operationId: listFindingViews
+      summary: Saved views of the findings list (built-in first, then the person's own).
+      responses:
+        "200":
+          description: Views.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/SavedView" } }
+        default: { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [findings]
+      operationId: saveFindingView
+      parameters:
+        - $ref: "#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SavedViewInput" }
+      responses:
+        "201":
+          description: Saved.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SavedView" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/Invalid" }
+        default: { $ref: "#/components/responses/Problem" }
+  /findings/views/{view_id}:
+    parameters:
+      - { name: view_id, in: path, required: true, schema: { type: string } }
+    delete:
+      tags: [findings]
+      operationId: deleteFindingView
+      description: Built-in views cannot be deleted (409).
+      parameters:
+        - $ref: "#/components/parameters/RequestHeader"
+      responses:
+        "204": { description: Deleted. }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        default: { $ref: "#/components/responses/Problem" }
+  /findings/{finding_id}:
+    parameters:
+      - $ref: "#/components/parameters/FindingId"
+    get:
+      tags: [findings]
+      operationId: getFinding
+      responses:
+        "200":
+          description: Detail with location, data flow, proof, evidence check and history.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FindingDetail" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        default: { $ref: "#/components/responses/Problem" }
+    patch:
+      tags: [findings]
+      operationId: updateFindingStatus
+      description: |
+        Changes the status, the assignee and the business impact note; each only when it is in the
+        body, and every field is checked before anything changes. With none of them, `status` is
+        required. `accepted` needs `reason`, `approver` and `expires_at` (at most 90 days
+        ahead, the `findings.MaxAcceptance` rule); when it expires the finding reopens by itself. `verified` cannot be set here: a
+        finding is confirmed only by a reproduced proof (`POST /findings/{id}/verify`). Assignee and
+        business impact changes are kept in the history (kinds `assignee` and `impact`).
+      parameters:
+        - $ref: "#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateFindingRequest" }
+      responses:
+        "200":
+          description: Updated finding.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FindingDetail" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/Invalid" }
+        default: { $ref: "#/components/responses/Problem" }
+  /findings/{finding_id}/verify:
+    parameters:
+      - $ref: "#/components/parameters/FindingId"
+    post:
+      tags: [findings]
+      operationId: verifyFinding
+      summary: Try to reproduce the finding in the sandbox.
+      parameters:
+        - $ref: "#/components/parameters/RequestHeader"
+      responses:
+        "202":
+          description: Job started. When it ends the finding's label and proof are updated.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Job" }
+        "402": { $ref: "#/components/responses/BudgetExceeded" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+        default: { $ref: "#/components/responses/Problem" }
+  /findings/{finding_id}/fix:
+    parameters:
+      - $ref: "#/components/parameters/FindingId"
+    post:
+      tags: [fixes]
+      operationId: startFix
+      parameters:
+        - $ref: "#/components/parameters/RequestHeader"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                candidates: { type: integer, minimum: 1, maximum: 5, default: 3 }
+                budget_usd: { type: number, minimum: 0 }
+      responses:
+        "202":
+          description: Fix job started.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Fix" }
+        "402": { $ref: "#/components/responses/BudgetExceeded" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  # ---------------------------------------------------------------- fixes
+  /fixes:
+    get:
+      tags: [fixes]
+      operationId: listFixes
+      parameters:
+        - { name: finding, in: query, schema: { type: string } }
+        - { name: project, in: query, schema: { type: string } }
+        - { name: status, in: query, schema: { $ref: "#/components/schemas/FixStatus" } }
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Newest first.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FixPage" }
+        default: { $ref: "#/components/responses/Problem" }
+  /fixes/{fix_id}:
+    parameters:
+      - $ref: "#/components/parameters/FixId"
+    get:
+      tags: [fixes]
+      operationId: getFix
+      responses:
+        "200":
+          description: Candidates, tests and pull request.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Fix" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        default: { $ref: "#/components/responses/Problem" }
+  /fixes/{fix_id}/candidates/{candidate_no}/diff:
+    parameters:
+      - $ref: "#/components/parameters/FixId"
+      - $ref: "#/components/parameters/CandidateNo"
+    get:
+      tags: [fixes]
+      operationId: getFixDiff
+      responses:
+        "200":
+          description: Unified diff (git format).
+          content:
+            text/x-diff:
+              schema: { type: string }
+        "404": { $ref: "#/components/responses/NotFound" }
+        default: { $ref: "#/components/responses/Problem" }
+  /fixes/{fix_id}/candidates/{candidate_no}/tests:
+    parameters:
+      - $ref: "#/components/parameters/FixId"
+      - $ref: "#/components/parameters/CandidateNo"
+    get:
+      tags: [fixes]
+      operationId: getFixTests
+      responses:
+        "200":
+          description: Test run for this candidate.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TestRun" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        default: { $ref: "#/components/responses/Problem" }
+  /fixes/{fix_id}/pull-request:
+    parameters:
+      - $ref: "#/components/parameters/FixId"
+    post:
+      tags: [fixes]
+      operationId: openFixPullRequest
+      description: |
+        Opens a pull request with the chosen candidate, a draft unless `ready` is true. Only a person
+        can do this, from the console page; that click is the approval. Never pushes to the default
+        branch or a protected one. Where it goes is shown before by `GET /fixes/{fix_id}/proposal`
+        (`fragments/fixes.openapi.yaml`).
+      parameters:
+        - $ref: "#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [candidate_no]
+              properties:
+                candidate_no: { type: integer, minimum: 1 }
+                ready: { type: boolean, description: "Open it ready for review instead of as a draft." }
+      responses:
+        "202":
+          description: The pull request is open.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Fix" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/Invalid" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  # ---------------------------------------------------------------- guard
+  /guard/agents:
+    get:
+      tags: [guard]
+      operationId: listAgents
+      parameters:
+        - { name: status, in: query, schema: { $ref: "#/components/schemas/AgentStatus" } }
+        - { name: q, in: query, schema: { type: string } }
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Agents seen by Guard on this machine.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AgentPage" }
+        default: { $ref: "#/components/responses/Problem" }
+  /guard/agents/{agent_id}:
+    parameters:
+      - $ref: "#/components/parameters/AgentId"
+    get:
+      tags: [guard]
+      operationId: getAgent
+      responses:
+        "200":
+          description: The agent.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Agent" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        default: { $ref: "#/components/responses/Problem" }
+    patch:
+      tags: [guard]
+      operationId: setAgentMode
+      summary: Switch one agent between monitor (log only) and enforce (block what the policy denies).
+      description: |
+        `reason` (at least 4 characters) goes to the audit log. Enforce needs a signed policy for
+        the agent: 409 `policy_not_signed` otherwise. Monitor is always allowed.
+      parameters:
+        - $ref: "#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SetAgentModeRequest" }
+      responses:
+        "200":
+          description: The agent with its new mode.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Agent" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/Invalid" }
+        default: { $ref: "#/components/responses/Problem" }
+  /guard/policies:
+    get:
+      tags: [guard]
+      operationId: listPolicies
+      responses:
+        "200":
+          description: Every policy (global, team, agent).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/PolicySummary" } }
+        default: { $ref: "#/components/responses/Problem" }
+  /guard/policies/lint:
+    post:
+      tags: [guard]
+      operationId: lintPolicy
+      summary: Check a policy without saving it.
+      parameters:
+        - $ref: "#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [yaml]
+              properties:
+                yaml: { type: string }
+      responses:
+        "200":
+          description: Lint result (also 200 when the policy has errors).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PolicyLintResult" }
+        default: { $ref: "#/components/responses/Problem" }
+  /guard/policies/{policy_id}:
+    parameters:
+      - { name: policy_id, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [guard]
+      operationId: getPolicy
+      responses:
+        "200":
+          description: The policy with its YAML.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Policy" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        default: { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [guard]
+      operationId: putPolicy
+      description: |
+        Saves a new version. `base_version` must equal the current version (409 otherwise).
+        A local policy can only tighten the central one. A policy that is not signed runs in
+        monitor mode only (`effective_mode`). Invalid YAML is refused with 422 and the lint issues.
+      parameters:
+        - $ref: "#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [yaml, base_version]
+              properties:
+                yaml: { type: string }
+                base_version: { type: integer, minimum: 0 }
+                reason: { type: string }
+      responses:
+        "200":
+          description: Saved.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Policy" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/Invalid" }
+        default: { $ref: "#/components/responses/Problem" }
+  /guard/policies/{policy_id}/sign:
+    parameters:
+      - { name: policy_id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [guard]
+      operationId: signPolicy
+      summary: Sign the saved version of a policy with this machine's signing key.
+      description: |
+        Only a signed policy can enforce (`effective_mode` becomes `mode`). `version` must equal
+        the current version (409 `version_mismatch` otherwise), so what was reviewed is what is
+        signed. A policy with lint errors is refused with 422 and the issues in `errors`. 403 when
+        the person's role may not sign or no signing key is set up (`detail` says which).
+      parameters:
+        - $ref: "#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SignPolicyRequest" }
+      responses:
+        "200":
+          description: Signed.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Policy" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/Invalid" }
+        default: { $ref: "#/components/responses/Problem" }
+  /guard/sessions:
+    get:
+      tags: [guard]
+      operationId: listGuardSessions
+      parameters:
+        - { name: agent, in: query, schema: { type: string } }
+        - { name: since, in: query, schema: { type: string, format: date-time } }
+        - { name: until, in: query, schema: { type: string, format: date-time } }
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Newest first.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GuardSessionPage" }
+        default: { $ref: "#/components/responses/Problem" }
+  /guard/sessions/{session_id}:
+    parameters:
+      - $ref: "#/components/parameters/SessionId"
+    get:
+      tags: [guard]
+      operationId: getGuardSession
+      description: Includes the result of checking the session's hash chain, computed on each request.
+      responses:
+        "200":
+          description: The session.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GuardSessionDetail" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        default: { $ref: "#/components/responses/Problem" }
+  /guard/sessions/{session_id}/calls:
+    parameters:
+      - $ref: "#/components/parameters/SessionId"
+    get:
+      tags: [guard]
+      operationId: listGuardCalls
+      parameters:
+        - { name: decision, in: query, schema: { $ref: "#/components/schemas/GuardDecision" } }
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Calls in sequence order. Arguments and results are already redacted.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GuardCallPage" }
+        default: { $ref: "#/components/responses/Problem" }
+  /guard/sessions/{session_id}/replay:
+    parameters:
+      - $ref: "#/components/parameters/SessionId"
+    post:
+      tags: [guard]
+      operationId: replayGuardSession
+      summary: Safety replay. Re-decides recorded calls under a policy; never calls a real tool.
+      parameters:
+        - $ref: "#/components/parameters/RequestHeader"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                policy_yaml: { type: string, description: "Omit to replay under the current policy." }
+      responses:
+        "200":
+          description: What would have happened.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReplayResult" }
+        "422": { $ref: "#/components/responses/Invalid" }
+        default: { $ref: "#/components/responses/Problem" }
+  /guard/kill:
+    get:
+      tags: [guard]
+      operationId: getKillState
+      responses:
+        "200":
+          description: Which kill switches are on.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/KillState" }
+        default: { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [guard]
+      operationId: kill
+      summary: Kill switch. Stops every agent in scope within one second.
+      description: |
+        Idempotent: engaging a switch that is already on returns 200 with the current state.
+        Guard refuses every new call in scope immediately; in-flight calls finish unless `hard`.
+        Works on every plan and every billing state.
+      parameters:
+        - $ref: "#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/KillRequest" }
+      responses:
+        "200":
+          description: Stopped.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/KillResult" }
+        "422": { $ref: "#/components/responses/Invalid" }
+        default: { $ref: "#/components/responses/Problem" }
+  /guard/resume:
+    post:
+      tags: [guard]
+      operationId: resume
+      parameters:
+        - $ref: "#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ResumeRequest" }
+      responses:
+        "200":
+          description: Resumed. The reason is written to the audit log.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/KillState" }
+        "422": { $ref: "#/components/responses/Invalid" }
+        default: { $ref: "#/components/responses/Problem" }
+  /guard/kill/history:
+    get:
+      tags: [guard]
+      operationId: listKillHistory
+      summary: Past stops (every scope), newest first, each with its resume when there was one.
+      description: Read from the audit log, so stops from the terminal, Slack or a phone are here too.
+      parameters:
+        - { name: scope, in: query, schema: { $ref: "#/components/schemas/KillScope" } }
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Stops, newest first.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/KillEventPage" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  # ---------------------------------------------------------------- runtime monitoring
+  /runtime/block-rules:
+    get:
+      tags: [runtime]
+      operationId: listBlockRules
+      summary: Temporary block rules (internal name "virtual patch") that stop an attack until the fix ships.
+      parameters:
+        - name: state
+          in: query
+          schema: { type: string, enum: [active, ended, all], default: active }
+      responses:
+        "200":
+          description: Rules, active first, then newest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/BlockRule" } }
+        default: { $ref: "#/components/responses/Problem" }
+  /runtime/block-rules/{rule_id}/remove:
+    parameters:
+      - { name: rule_id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [runtime]
+      operationId: removeBlockRule
+      summary: End a temporary block rule early. The reason (at least 4 characters) goes to the audit log.
+      parameters:
+        - $ref: "#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReasonRequest" }
+      responses:
+        "200":
+          description: The rule, now ended.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BlockRule" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/Invalid" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  # ---------------------------------------------------------------- approvals
+  /approvals:
+    get:
+      tags: [approvals]
+      operationId: listApprovals
+      parameters:
+        - name: state
+          in: query
+          schema:
+            type: string
+            enum: [pending, decided, all]
+            default: pending
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Pending approvals sorted by expiry (soonest first); decided ones newest first.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApprovalPage" }
+        default: { $ref: "#/components/responses/Problem" }
+  /approvals/{approval_id}:
+    parameters:
+      - $ref: "#/components/parameters/ApprovalId"
+    get:
+      tags: [approvals]
+      operationId: getApproval
+      responses:
+        "200":
+          description: The approval.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Approval" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        default: { $ref: "#/components/responses/Problem" }
+  /approvals/{approval_id}/decide:
+    parameters:
+      - $ref: "#/components/parameters/ApprovalId"
+    post:
+      tags: [approvals]
+      operationId: decideApproval
+      description: 409 when it was already decided or has expired (expiry always means deny).
+      parameters:
+        - $ref: "#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DecideApprovalRequest" }
+      responses:
+        "200":
+          description: Decided.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Approval" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/Invalid" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  # ---------------------------------------------------------------- recovery
+  /recovery/sources:
+    get:
+      tags: [recovery]
+      operationId: listCaptureSources
+      description: Databases and stores whose changes Kestiro records. Set up with `kestiro rewind capture`.
+      responses:
+        "200":
+          description: Capture sources.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/CaptureSource" } }
+        default: { $ref: "#/components/responses/Problem" }
+  /recovery/sources/{source_id}/check:
+    parameters:
+      - { name: source_id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [recovery]
+      operationId: checkCaptureSource
+      summary: Re-run the readiness checks (replication settings, permissions, retention).
+      parameters:
+        - $ref: "#/components/parameters/RequestHeader"
+      responses:
+        "200":
+          description: Updated source.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CaptureSource" }
+        default: { $ref: "#/components/responses/Problem" }
+  /recovery/sessions:
+    get:
+      tags: [recovery]
+      operationId: listRecoverySessions
+      description: Agent sessions that changed data in a capture source, newest first.
+      parameters:
+        - { name: agent, in: query, schema: { type: string } }
+        - { name: source, in: query, schema: { type: string } }
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Sessions with changes.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RecoverySessionPage" }
+        default: { $ref: "#/components/responses/Problem" }
+  /recoveries:
+    get:
+      tags: [recovery]
+      operationId: listRecoveries
+      parameters:
+        - { name: status, in: query, schema: { $ref: "#/components/schemas/RecoveryStatus" } }
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Newest first.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RecoveryPage" }
+        default: { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [recovery]
+      operationId: createRecovery
+      summary: Start a recovery for one or more agent sessions. Builds the preview in the background.
+      parameters:
+        - $ref: "#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [session_ids]
+              properties:
+                session_ids: { type: array, minItems: 1, items: { type: string } }
+                incident_id: { type: string }
+      responses:
+        "202":
+          description: Draft created; status `building` until the preview is ready.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Recovery" }
+        "422": { $ref: "#/components/responses/Invalid" }
+        default: { $ref: "#/components/responses/Problem" }
+  /recoveries/{recovery_id}:
+    parameters:
+      - $ref: "#/components/parameters/RecoveryId"
+    get:
+      tags: [recovery]
+      operationId: getRecovery
+      responses:
+        "200":
+          description: The recovery.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Recovery" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        default: { $ref: "#/components/responses/Problem" }
+  /recoveries/{recovery_id}/preview:
+    parameters:
+      - $ref: "#/components/parameters/RecoveryId"
+    get:
+      tags: [recovery]
+      operationId: getRecoveryPreview
+      description: |
+        The deterministic plan. Applying it produces exactly what it shows; `plan_hash` identifies
+        it and must be sent back to apply. Operations are paged with the usual cursor.
+      parameters:
+        - { name: action, in: query, schema: { $ref: "#/components/schemas/RecoveryAction" } }
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: The preview document.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RecoveryPreview" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        default: { $ref: "#/components/responses/Problem" }
+  /recoveries/{recovery_id}/apply:
+    parameters:
+      - $ref: "#/components/parameters/RecoveryId"
+    post:
+      tags: [recovery]
+      operationId: applyRecovery
+      description: |
+        Asks a person to approve the recovery. Once approved it runs in the background: Kestiro
+        saves the affected rows, applies the plan in one transaction per database (or as a
+        resumable batch for stores), then checks the result. Follow `status` on the recovery.
+        The response is 202. Usually `status` is `waiting_for_approval` and `approval_id` names
+        the approval. When choices were sent and the new plan takes longer than a few seconds,
+        `status` is `building`: read the recovery again until it changes. If the choices could
+        not be used, it goes back to `draft` and `failure_reasons` says why.
+        409 when `plan_hash` no longer matches (data changed since the preview), or when tables
+        or rows still need a decision (`undecided` in the preview).
+      parameters:
+        - $ref: "#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApplyRecoveryRequest" }
+      responses:
+        "202":
+          description: Waiting for approval, or the new plan is still being built.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Recovery" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/Invalid" }
+        default: { $ref: "#/components/responses/Problem" }
+  /recoveries/{recovery_id}/undo:
+    parameters:
+      - $ref: "#/components/parameters/RecoveryId"
+    post:
+      tags: [recovery]
+      operationId: undoRecovery
+      summary: Put the rows back to how they were just before the recovery (from its snapshot).
+      parameters:
+        - $ref: "#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/ReasonRequest"
+                - type: object
+                  properties:
+                    approval_id: { type: string, description: The request the person confirmed on their device. Without it the answer is 403 `device_confirmation`. }
+      responses:
+        "202":
+          description: Undoing.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Recovery" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        default: { $ref: "#/components/responses/Problem" }
+  /recoveries/{recovery_id}/verify:
+    parameters:
+      - $ref: "#/components/parameters/RecoveryId"
+    post:
+      tags: [recovery]
+      operationId: verifyRecovery
+      summary: Re-read the rows and run the invariant checks again.
+      parameters:
+        - $ref: "#/components/parameters/RequestHeader"
+      responses:
+        "200":
+          description: Check result.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RecoveryCheckResult" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        default: { $ref: "#/components/responses/Problem" }
+  /recoveries/{recovery_id}/continue:
+    parameters:
+      - $ref: "#/components/parameters/RecoveryId"
+    post:
+      tags: [recovery]
+      operationId: continueRecovery
+      summary: Continue an approved recovery that stopped partway, under the same approval.
+      parameters:
+        - $ref: "#/components/parameters/RequestHeader"
+      responses:
+        "202":
+          description: Applying the rest of the plan.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Recovery" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  # ---------------------------------------------------------------- events
+  /events:
+    get:
+      tags: [events]
+      operationId: listEvents
+      parameters:
+        - name: source
+          in: query
+          style: form
+          explode: true
+          schema: { type: array, items: { $ref: "#/components/schemas/EventSource" } }
+        - { name: kind, in: query, description: "Exact kind or a prefix ending in a dot: `guard.`", schema: { type: string } }
+        - { name: agent, in: query, schema: { type: string } }
+        - { name: actor, in: query, schema: { $ref: "#/components/schemas/ActorKind" } }
+        - { name: since, in: query, schema: { type: string, format: date-time } }
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Newest first.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RuntimeEventPage" }
+        default: { $ref: "#/components/responses/Problem" }
+  /events/stream:
+    get:
+      tags: [events]
+      operationId: streamEvents
+      summary: Server-sent events. Every new RuntimeEvent as it happens.
+      description: |
+        Each message is `id: <event id>` plus `data: <RuntimeEvent JSON>` (no `event:` line, so it
+        arrives on `EventSource.onmessage`). The server sends `retry: 3000` first and a comment
+        line `: ping` every 15 s. On reconnect the browser sends `Last-Event-ID` and the server
+        replays what was missed (up to 1000 events or 24 h; beyond that it sends one event of
+        kind `stream.gap` and the client refetches its lists).
+        The browser opens it with EventSource, which cannot add headers, so this read-only route
+        takes the session cookie alone (no `X-Kestiro-Session`).
+      security:
+        - session: []
+      parameters:
+        - { name: Last-Event-ID, in: header, schema: { type: string } }
+        - name: last_event_id
+          in: query
+          description: "Same as the Last-Event-ID header, for a new EventSource (which cannot set headers). The header wins when both are sent."
+          schema: { type: string }
+        - name: source
+          in: query
+          style: form
+          explode: true
+          schema: { type: array, items: { $ref: "#/components/schemas/EventSource" } }
+      responses:
+        "200":
+          description: The stream.
+          content:
+            text/event-stream:
+              schema: { type: string }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  # ---------------------------------------------------------------- assets
+  /assets:
+    get:
+      tags: [assets]
+      operationId: listAssets
+      parameters:
+        - { name: kind, in: query, schema: { $ref: "#/components/schemas/AssetKind" } }
+        - { name: env, in: query, schema: { $ref: "#/components/schemas/Environment" } }
+        - { name: status, in: query, schema: { $ref: "#/components/schemas/AssetStatus" } }
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Registered targets. Kestiro tests nothing that is not here and verified.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetPage" }
+        default: { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [assets]
+      operationId: addAsset
+      parameters:
+        - $ref: "#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kind, value, env]
+              properties:
+                kind: { $ref: "#/components/schemas/AssetKind" }
+                value: { type: string }
+                env: { $ref: "#/components/schemas/Environment" }
+      responses:
+        "201":
+          description: Added, not verified yet. `proof_record` says what to publish.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Asset" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/Invalid" }
+        default: { $ref: "#/components/responses/Problem" }
+  /assets/{asset_id}:
+    parameters:
+      - $ref: "#/components/parameters/AssetId"
+    get:
+      tags: [assets]
+      operationId: getAsset
+      responses:
+        "200":
+          description: The asset.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Asset" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        default: { $ref: "#/components/responses/Problem" }
+    delete:
+      tags: [assets]
+      operationId: removeAsset
+      parameters:
+        - $ref: "#/components/parameters/RequestHeader"
+      responses:
+        "204": { description: "Removed. Kestiro stops testing it at once." }
+        "404": { $ref: "#/components/responses/NotFound" }
+        default: { $ref: "#/components/responses/Problem" }
+  /assets/{asset_id}/verify:
+    parameters:
+      - $ref: "#/components/parameters/AssetId"
+    post:
+      tags: [assets]
+      operationId: verifyAsset
+      parameters:
+        - $ref: "#/components/parameters/RequestHeader"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                method: { type: string, enum: [auto, dns, file], default: auto }
+      responses:
+        "200":
+          description: Result (also 200 when the proof was not found; see `verified`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetVerifyResult" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  # ---------------------------------------------------------------- reports
+  /reports:
+    get:
+      tags: [reports]
+      operationId: listReports
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Newest first.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReportPage" }
+        default: { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [reports]
+      operationId: generateReport
+      parameters:
+        - $ref: "#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/GenerateReportRequest" }
+      responses:
+        "202":
+          description: Generating.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Report" }
+        "422": { $ref: "#/components/responses/Invalid" }
+        default: { $ref: "#/components/responses/Problem" }
+  /reports/{report_id}:
+    parameters:
+      - $ref: "#/components/parameters/ReportId"
+    get:
+      tags: [reports]
+      operationId: getReport
+      responses:
+        "200":
+          description: The report.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Report" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        default: { $ref: "#/components/responses/Problem" }
+  /reports/{report_id}/download:
+    parameters:
+      - $ref: "#/components/parameters/ReportId"
+    get:
+      tags: [reports]
+      operationId: downloadReport
+      responses:
+        "200":
+          description: "The file, with a `Content-Disposition: attachment` header that names it."
+          content:
+            application/pdf: { schema: { type: string, format: binary } }
+            text/html: { schema: { type: string } }
+            text/markdown: { schema: { type: string } }
+            text/csv: { schema: { type: string } }
+            application/json: { schema: { type: string } }
+            application/sarif+json: { schema: { type: string } }
+            application/zip: { schema: { type: string, format: binary } }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  # ---------------------------------------------------------------- evidence
+  /evidence/verify:
+    post:
+      tags: [evidence]
+      operationId: verifyEvidence
+      summary: Check a signed evidence file (same answer as `kestiro evidence verify`).
+      parameters:
+        - $ref: "#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: Exactly one of `ref` (an `evidence_ref` from a finding, fix, session or recovery) or `path` (a folder on this machine).
+              properties:
+                ref: { type: string }
+                path: { type: string }
+      responses:
+        "200":
+          description: Result (valid, invalid or inconclusive; all are 200).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EvidenceVerification" }
+        "422": { $ref: "#/components/responses/Invalid" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  # ---------------------------------------------------------------- settings
+  /settings/models:
+    get:
+      tags: [settings]
+      operationId: getModelSettings
+      responses:
+        "200":
+          description: Providers (with whether a key is set, never the key) and the model per task.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ModelSettings" }
+        default: { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [settings]
+      operationId: putModelSettings
+      description: Keys are not set here; `kestiro models connect <provider>` stores them on this machine.
+      parameters:
+        - $ref: "#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ModelChoice" }
+      responses:
+        "200":
+          description: Saved.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ModelSettings" }
+        "422": { $ref: "#/components/responses/Invalid" }
+        default: { $ref: "#/components/responses/Problem" }
+  /settings/models/test:
+    post:
+      tags: [settings]
+      operationId: testModel
+      summary: Send a tiny prompt to one model (costs a fraction of a cent).
+      parameters:
+        - $ref: "#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [model]
+              properties:
+                model: { type: string, description: "`provider:model`", examples: ["anthropic:claude-opus-5-5"] }
+      responses:
+        "200":
+          description: Result (also 200 when the model failed; see `ok`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ModelTestResult" }
+        default: { $ref: "#/components/responses/Problem" }
+  /settings/models/providers/{provider}/key:
+    parameters:
+      - { name: provider, in: path, required: true, schema: { type: string, pattern: "^[a-z0-9][a-z0-9_-]{0,63}$" }, description: "A provider from `GET /settings/models` that needs a key, for example `anthropic`." }
+    put:
+      tags: [settings]
+      operationId: putProviderKey
+      summary: Store your key for a model provider (the console's Connect a model).
+      description: |
+        The same as `kestiro models connect <provider>`: the key goes to the system keychain, or the
+        encrypted key file when `keys.backend` is `file`. It is never logged, never in the audit trail
+        and never returned; the response is the model settings with `key_configured: true`. Only a
+        person can store a key (`403` for an agent session). `422` when the provider is unknown, needs
+        no key, or sits on plain http away from this computer; `503` (`engine_unavailable`) when no key
+        store can be opened on this machine. Choosing the default model stays `PUT /settings/models`.
+      parameters:
+        - $ref: "#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [key]
+              properties:
+                key: { type: string, minLength: 1, maxLength: 4096, format: password, writeOnly: true }
+      responses:
+        "200":
+          description: Stored.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ModelSettings" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Invalid" }
+        default: { $ref: "#/components/responses/Problem" }
+  /settings/budget:
+    get:
+      tags: [settings]
+      operationId: getBudget
+      responses:
+        "200":
+          description: Caps, spend in each window, and usage per model this month.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BudgetSettings" }
+        default: { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [settings]
+      operationId: putBudget
+      parameters:
+        - $ref: "#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BudgetLimits" }
+      responses:
+        "200":
+          description: Saved.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BudgetSettings" }
+        "422": { $ref: "#/components/responses/Invalid" }
+        default: { $ref: "#/components/responses/Problem" }
+  /settings/guard:
+    get:
+      tags: [settings]
+      operationId: getGuardSettings
+      responses:
+        "200":
+          description: The optional AI result check, the models that can run it, and the timeout bounds.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GuardSettings" }
+        default: { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [settings]
+      operationId: putGuardSettings
+      description: Turns the AI result check on or off. A person's action.
+      parameters:
+        - $ref: "#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AICheckSettings" }
+      responses:
+        "200":
+          description: Saved.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GuardSettings" }
+        "422": { $ref: "#/components/responses/Invalid" }
+        default: { $ref: "#/components/responses/Problem" }
+  /settings/automation:
+    get:
+      tags: [settings]
+      operationId: getAutomation
+      responses:
+        "200":
+          description: Level and maximum allowed per environment.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AutomationSettings" }
+        default: { $ref: "#/components/responses/Problem" }
+  /settings/automation/{environment}:
+    parameters:
+      - { name: environment, in: path, required: true, schema: { $ref: "#/components/schemas/Environment" } }
+    put:
+      tags: [settings]
+      operationId: putAutomationLevel
+      description: 422 with code `above_maximum` when `level` is above the environment's `max_level`.
+      parameters:
+        - $ref: "#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [level]
+              properties:
+                level: { $ref: "#/components/schemas/AutomationLevel" }
+      responses:
+        "200":
+          description: Saved.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AutomationSettings" }
+        "422": { $ref: "#/components/responses/Invalid" }
+        default: { $ref: "#/components/responses/Problem" }
+  /settings/automation/{environment}/maximum:
+    parameters:
+      - { name: environment, in: path, required: true, schema: { $ref: "#/components/schemas/Environment" } }
+    put:
+      tags: [settings]
+      operationId: putAutomationMaximum
+      description: |
+        Changes the most Kestiro may do in an environment. Raising it needs a `reason` (at least
+        10 characters) and the Owner role; production above Ask first (2) also needs a safety
+        replay report for playbooks (server-side rule, ADR 0001 D40). Lowering never needs a reason.
+        The current level is lowered to the new maximum when it is above it.
+      parameters:
+        - $ref: "#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [max_level]
+              properties:
+                max_level: { $ref: "#/components/schemas/AutomationLevel" }
+                reason: { type: string }
+                approval_id: { type: string, description: The request the person confirmed on their device. Raising without it is answered 403 `device_confirmation`. }
+      responses:
+        "200":
+          description: Saved.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AutomationSettings" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Invalid" }
+        default: { $ref: "#/components/responses/Problem" }
+  /settings/notifications:
+    get:
+      tags: [settings]
+      operationId: getNotifications
+      responses:
+        "200":
+          description: Which channels are set up (no secrets) and which events notify.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NotificationSettings" }
+        default: { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [settings]
+      operationId: putNotifications
+      description: "Changes which events notify. Channels (Slack, email, webhooks) live in the `notify` section of the Kestiro config file; `kestiro config doctor` checks them."
+      parameters:
+        - $ref: "#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NotificationEvents" }
+      responses:
+        "200":
+          description: Saved.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NotificationSettings" }
+        default: { $ref: "#/components/responses/Problem" }
+  /settings/notifications/test:
+    post:
+      tags: [settings]
+      operationId: testNotification
+      parameters:
+        - $ref: "#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [channel]
+              properties:
+                channel: { $ref: "#/components/schemas/NotificationChannel" }
+      responses:
+        "200":
+          description: Delivery result.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NotificationTestResult" }
+        default: { $ref: "#/components/responses/Problem" }
+  /settings/preferences:
+    get:
+      tags: [settings]
+      operationId: getPreferences
+      responses:
+        "200":
+          description: Per-user preferences.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Preferences" }
+        default: { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [settings]
+      operationId: putPreferences
+      parameters:
+        - $ref: "#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Preferences" }
+      responses:
+        "200":
+          description: Saved.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Preferences" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  # ---------------------------------------------------------------- coverage
+  /coverage:
+    get:
+      tags: [coverage]
+      operationId: getCoverage
+      responses:
+        "200":
+          description: The twelve protection areas and how each is covered.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Coverage" }
+        default: { $ref: "#/components/responses/Problem" }
+  /coverage/controls:
+    get:
+      tags: [coverage]
+      operationId: listControls
+      parameters:
+        - { name: domain, in: query, schema: { $ref: "#/components/schemas/CoverageDomainKey" } }
+        - { name: state, in: query, schema: { $ref: "#/components/schemas/CoverageState" } }
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Controls (tools Kestiro watches or can act through).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ControlPage" }
+        default: { $ref: "#/components/responses/Problem" }
+  /coverage/playbooks:
+    get:
+      tags: [coverage]
+      operationId: listPlaybooks
+      responses:
+        "200":
+          description: Response playbooks.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/Playbook" } }
+        default: { $ref: "#/components/responses/Problem" }
+  /coverage/playbooks/{playbook_id}/simulate:
+    parameters:
+      - { name: playbook_id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [coverage]
+      operationId: simulatePlaybook
+      summary: Safety replay of a playbook over the last 30 days of events. Changes nothing.
+      parameters:
+        - $ref: "#/components/parameters/RequestHeader"
+      responses:
+        "202":
+          description: Job started; the playbook's `simulation` is updated when it ends.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Job" }
+        default: { $ref: "#/components/responses/Problem" }
+  /coverage/intel/alerts:
+    get:
+      tags: [coverage]
+      operationId: listIntelAlerts
+      summary: Early-warning advisory alerts from the continuous CVE-intel runner, newest first.
+      parameters:
+        - { name: project, in: query, description: "Limit to one project (its root path); omit for all.", schema: { type: string } }
+        - { name: include_acked, in: query, description: "Include alerts already marked as seen.", schema: { type: boolean } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 100 } }
+      responses:
+        "200":
+          description: Open advisory alerts.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/IntelAlert" } }
+        default: { $ref: "#/components/responses/Problem" }
+  /coverage/intel/alerts/{alert_id}/ack:
+    parameters:
+      - { name: alert_id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [coverage]
+      operationId: ackIntelAlert
+      summary: Mark an advisory alert as seen.
+      parameters:
+        - $ref: "#/components/parameters/RequestHeader"
+      responses:
+        "204": { description: Marked as seen. }
+        default: { $ref: "#/components/responses/Problem" }
+
+  # ---------------------------------------------------------------- incidents
+  /incidents:
+    get:
+      tags: [incidents]
+      operationId: listIncidents
+      parameters:
+        - { name: status, in: query, schema: { $ref: "#/components/schemas/IncidentStatus" } }
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Newest first.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/IncidentPage" }
+        default: { $ref: "#/components/responses/Problem" }
+  /incidents/{incident_id}:
+    parameters:
+      - $ref: "#/components/parameters/IncidentId"
+    get:
+      tags: [incidents]
+      operationId: getIncident
+      responses:
+        "200":
+          description: The incident.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Incident" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        default: { $ref: "#/components/responses/Problem" }
+  /incidents/{incident_id}/timeline:
+    parameters:
+      - $ref: "#/components/parameters/IncidentId"
+    get:
+      tags: [incidents]
+      operationId: getIncidentTimeline
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Oldest first.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TimelinePage" }
+        default: { $ref: "#/components/responses/Problem" }
+  /incidents/{incident_id}/deadlines:
+    parameters:
+      - $ref: "#/components/parameters/IncidentId"
+    get:
+      tags: [incidents]
+      operationId: getIncidentDeadlines
+      description: Notification deadlines for the regimes this organization declared. Kestiro drafts; people file.
+      responses:
+        "200":
+          description: Deadlines, soonest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/Deadline" } }
+        default: { $ref: "#/components/responses/Problem" }
+  /incidents/{incident_id}/deadlines/{deadline_id}/draft:
+    parameters:
+      - $ref: "#/components/parameters/IncidentId"
+      - { name: deadline_id, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [incidents]
+      operationId: getDeadlineDraft
+      summary: The draft notice for one deadline, for a person to review and file (Go `incident.Draft`).
+      description: |
+        Markdown that contains only facts Kestiro holds; everything else is listed under "You
+        need to add". Kestiro never sends it. Reading the draft does not change the deadline.
+      responses:
+        "200":
+          description: The draft.
+          content:
+            text/markdown:
+              schema: { type: string }
+        "404": { $ref: "#/components/responses/NotFound" }
+        default: { $ref: "#/components/responses/Problem" }
+  /incidents/{incident_id}/deadlines/{deadline_id}/filed:
+    parameters:
+      - $ref: "#/components/parameters/IncidentId"
+      - { name: deadline_id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [incidents]
+      operationId: markDeadlineFiled
+      summary: Record that a person filed the notification. Kestiro never files by itself.
+      parameters:
+        - $ref: "#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reference]
+              properties:
+                reference: { type: string, minLength: 1, description: "Receipt or case number from the regulator." }
+                by: { type: string, description: "Name of the person who filed it (`kestiro incident file --by`). Defaults to the signed-in person." }
+      responses:
+        "200":
+          description: Updated deadline.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Deadline" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  # ---------------------------------------------------------------- jobs
+  /jobs/{job_id}:
+    parameters:
+      - { name: job_id, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [jobs]
+      operationId: getJob
+      responses:
+        "200":
+          description: The job.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Job" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        default: { $ref: "#/components/responses/Problem" }
+
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: kestiro_session_7420
+      description: |
+        Set by `POST /auth/session`. HttpOnly, SameSite=Strict, 12 hours. The name is
+        `kestiro_session_<port>`: `kestiro_session_7420` on the default port, another number when
+        `kestiro ui` picked another port. The cookie alone opens only `GET /events/stream`.
+    sessionSecret:
+      type: apiKey
+      in: header
+      name: X-Kestiro-Session
+      description: |
+        The secret returned in the `X-Kestiro-Session` response header of `POST /auth/session`. The
+        console keeps it in its page storage (per port) and sends it on every request. A request with
+        the cookie but without the matching secret gets 401 `unauthorized`.
+
+  parameters:
+    Cursor:
+      name: cursor
+      in: query
+      description: Opaque cursor from the previous page's `next_cursor`. Omit for the first page.
+      schema: { type: string }
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+    RequestHeader:
+      name: X-Kestiro-Request
+      in: header
+      required: true
+      description: Must be `1` on every write. Browsers cannot send it cross-site without a preflight, which the server refuses.
+      schema: { type: string, const: "1" }
+    ProjectId:
+      { name: project_id, in: path, required: true, schema: { type: string } }
+    FindingId:
+      name: finding_id
+      in: path
+      required: true
+      description: The finding's `uid`, or its display id (`KST-12`) when only one project is open.
+      schema: { type: string }
+    FixId:
+      { name: fix_id, in: path, required: true, schema: { type: string } }
+    CandidateNo:
+      { name: candidate_no, in: path, required: true, schema: { type: integer, minimum: 1 } }
+    AgentId:
+      { name: agent_id, in: path, required: true, schema: { type: string } }
+    SessionId:
+      { name: session_id, in: path, required: true, schema: { type: string } }
+    ApprovalId:
+      { name: approval_id, in: path, required: true, schema: { type: string } }
+    RecoveryId:
+      { name: recovery_id, in: path, required: true, schema: { type: string } }
+    AssetId:
+      { name: asset_id, in: path, required: true, schema: { type: string } }
+    ReportId:
+      { name: report_id, in: path, required: true, schema: { type: string } }
+    IncidentId:
+      { name: incident_id, in: path, required: true, schema: { type: string } }
+
+  responses:
+    Problem:
+      description: Error.
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    Unauthorized:
+      description: No valid session. The console asks the person to open the link `kestiro ui` printed.
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    Forbidden:
+      description: Signed in, but this role may not do this (code `forbidden`).
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    NotFound:
+      description: No such object (code `not_found`).
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    Conflict:
+      description: State conflict (code `conflict`, `version_mismatch`, `already_decided`, `expired`, `plan_changed`).
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    Invalid:
+      description: Validation failed (code `invalid`, `above_maximum`, `reason_required`); `errors` lists fields.
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    BudgetExceeded:
+      description: The model budget would be exceeded (code `budget_exceeded`).
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    Unavailable:
+      description: An engine this needs is not available on this machine (code `engine_unavailable`), e.g. no sandbox.
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+
+  schemas:
+    # ------------------------------------------------------------ common
+    Problem:
+      type: object
+      description: RFC 9457 problem document (Go `core.Problem` plus `errors`).
+      required: [title, status]
+      properties:
+        type: { type: string, description: "URI; `about:blank` or `https://kestiro.io/problems/<code>`" }
+        title: { type: string, description: "Short, plain-language summary safe to show to people." }
+        status: { type: integer }
+        detail: { type: string, description: "What happened and what to do next. Safe to show." }
+        instance: { type: string }
+        code: { type: string, description: "Machine code, e.g. `budget_exceeded`." }
+        request_id: { type: string }
+        approval_id: { type: string, description: "With code `device_confirmation`: the request to confirm on the person's device (devices.openapi.yaml) before trying again." }
+        errors:
+          type: array
+          items:
+            type: object
+            required: [field, message]
+            properties:
+              field: { type: string }
+              message: { type: string }
+    Actor:
+      type: object
+      required: [kind, name]
+      properties:
+        kind: { $ref: "#/components/schemas/ActorKind" }
+        id: { type: string }
+        name: { type: string }
+    ActorKind:
+      type: string
+      enum: [agent, human, kestiro, system, unknown]
+    SubjectRef:
+      type: object
+      description: A link to another object, for "go to" buttons.
+      required: [type, id, label]
+      properties:
+        type: { type: string, enum: [finding, fix, scan, agent, guard_session, approval, recovery, asset, report, incident, policy, playbook, control, project, disclosure_report] }
+        id: { type: string }
+        label: { type: string }
+    Money:
+      type: object
+      required: [amount_minor, currency]
+      properties:
+        amount_minor: { type: integer, description: "Minor units (cents)." }
+        currency: { type: string, description: "ISO 4217 code." }
+    Environment:
+      type: string
+      enum: [lab, staging, production]
+    AutomationLevel:
+      type: integer
+      minimum: 0
+      maximum: 4
+      description: |
+        How much Kestiro may do on its own. 0 Watch only, 1 Suggest, 2 Ask first, 3 Act and tell me,
+        4 Fully automatic. Shown to people only by those names.
+    Job:
+      type: object
+      required: [id, kind, status, created_at]
+      properties:
+        id: { type: string }
+        kind: { type: string, enum: [verify_finding, simulate_playbook, scan, fix, report, recovery, deploy_check] }
+        status: { type: string, enum: [queued, running, done, failed, cancelled] }
+        progress_pct: { type: number, minimum: 0, maximum: 100 }
+        subject: { $ref: "#/components/schemas/SubjectRef" }
+        created_at: { type: string, format: date-time }
+        started_at: { type: string, format: date-time }
+        finished_at: { type: string, format: date-time }
+        error: { $ref: "#/components/schemas/Problem" }
+
+    # ------------------------------------------------------------ status
+    Status:
+      type: object
+      required: [version, api_version, now, engines, model, sandbox, cloud, guard, findings, approvals, kill, automation, setup]
+      properties:
+        version: { type: string, description: "`core.Version`" }
+        commit: { type: string }
+        build_date: { type: string }
+        api_version: { type: string, const: "1" }
+        now: { type: string, format: date-time }
+        project: { $ref: "#/components/schemas/ProjectRef" }
+        engines:
+          type: array
+          items: { $ref: "#/components/schemas/EngineStatus" }
+        model:
+          type: object
+          required: [connected]
+          properties:
+            connected: { type: boolean }
+            default: { type: string, description: "`provider:model`" }
+            provider: { type: string }
+            reason: { type: string, description: "Why not connected, in plain words." }
+        sandbox:
+          type: object
+          required: [available]
+          properties:
+            available: { type: boolean }
+            kind: { type: string, enum: [microvm, separate_kernel, container, process], description: "The strongest isolation on this computer. `separate_kernel` is a container whose programs talk to a system kernel of their own (gVisor)." }
+            reason: { type: string }
+        cloud:
+          type: object
+          required: [linked]
+          properties:
+            linked: { type: boolean }
+            organization: { type: string }
+        guard:
+          type: object
+          required: [agents_guarded, agents_total]
+          properties:
+            agents_guarded: { type: integer }
+            agents_total: { type: integer }
+            hooks_installed: { type: boolean }
+        findings:
+          type: object
+          required: [open_confirmed, open_critical_confirmed, open_total]
+          properties:
+            open_confirmed: { type: integer, description: "Open with proof label `verified`." }
+            open_critical_confirmed: { type: integer }
+            open_total: { type: integer }
+        approvals:
+          type: object
+          required: [pending]
+          properties:
+            pending: { type: integer }
+            next_expires_at: { type: string, format: date-time }
+        kill: { $ref: "#/components/schemas/KillState" }
+        automation:
+          type: array
+          items: { $ref: "#/components/schemas/EnvironmentAutomation" }
+        setup:
+          type: object
+          description: First-run checklist.
+          required: [model_connected, agent_hooks_installed, first_scan_done]
+          properties:
+            model_connected: { type: boolean }
+            agent_hooks_installed: { type: boolean }
+            first_scan_done: { type: boolean }
+    EngineStatus:
+      type: object
+      required: [id, available]
+      properties:
+        id: { type: string, enum: [scan, verify, fix, guard, recovery, runtime, assets, evidence, reports, coverage, incidents] }
+        available: { type: boolean }
+        reason: { type: string }
+
+    # ------------------------------------------------------------ projects and scans
+    ProjectRef:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string }
+        name: { type: string }
+    Project:
+      type: object
+      required: [id, name, path, created_at]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        path: { type: string }
+        repo_url: { type: string }
+        default_branch: { type: string }
+        protected_branches: { type: array, items: { type: string } }
+        environment: { $ref: "#/components/schemas/Environment" }
+        created_at: { type: string, format: date-time }
+        last_scan: { $ref: "#/components/schemas/Scan" }
+    ProjectPage:
+      allOf:
+        - $ref: "#/components/schemas/PageMeta"
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: "#/components/schemas/Project" } }
+    ScanKind:
+      type: string
+      enum: [code, secrets, deps, config, ci, ai, mcp]
+    ScanStatus:
+      type: string
+      enum: [queued, running, done, partial, failed, cancelled]
+    StartScanRequest:
+      type: object
+      properties:
+        kinds: { type: array, items: { $ref: "#/components/schemas/ScanKind" }, description: "Omit for all." }
+        budget_usd: { type: number, minimum: 0 }
+        diff_base: { type: string, description: "Only scan changes since this git ref." }
+        profile: { type: string, description: "A named set of scan settings; it then decides the kinds. With diff_base it is read as it stood before the change." }
+        verify: { type: boolean, default: true, description: "Reproduce the critical and high findings after the scan, within the same budget." }
+    Scan:
+      type: object
+      required: [id, project_id, kinds, status, created_at]
+      properties:
+        id: { type: string }
+        project_id: { type: string }
+        commit: { type: string }
+        kinds: { type: array, items: { $ref: "#/components/schemas/ScanKind" } }
+        status: { $ref: "#/components/schemas/ScanStatus" }
+        progress_pct: { type: number }
+        coverage_pct: { type: number }
+        budget_usd: { type: number }
+        spent_usd: { type: number }
+        counts: { $ref: "#/components/schemas/SeverityCounts" }
+        stop_reason: { type: string, enum: [budget, time, cancelled, error] }
+        files_total: { type: integer, description: "Files the scan will read." }
+        files_done: { type: integer }
+        steps:
+          type: array
+          description: Progress per scan kind, in the order they run.
+          items: { $ref: "#/components/schemas/ScanStep" }
+        verification: { $ref: "#/components/schemas/ScanVerification" }
+        created_at: { type: string, format: date-time }
+        started_at: { type: string, format: date-time }
+        finished_at: { type: string, format: date-time }
+    ScanVerification:
+      type: object
+      description: |
+        Reproducing the critical and high findings, the step after the checks. Absent when nothing in the
+        scan needed it or it was switched off. A finding is Confirmed only with a signed proof; one that a
+        generated test did not reproduce keeps its label and stays open.
+      required: [status, total, done, confirmed]
+      properties:
+        status: { type: string, enum: [waiting, running, done, stopped] }
+        total: { type: integer }
+        done: { type: integer }
+        confirmed: { type: integer }
+        current: { $ref: "#/components/schemas/ScanFinding" }
+        left: { type: array, items: { $ref: "#/components/schemas/ScanFinding" }, description: "Findings that were not tried yet." }
+        live_check: { type: array, items: { $ref: "#/components/schemas/ScanFinding" }, description: "Leaked keys and passwords, which need a live check with the provider." }
+        stop_reason: { type: string, enum: [budget, time, limit, interrupted, no_isolation, no_model, errors, stop_agents] }
+        detail: { type: string, description: "Why it stopped, in plain words." }
+    ScanFinding:
+      type: object
+      required: [id, uid]
+      properties:
+        id: { type: string, description: "Such as KST-12." }
+        uid: { type: string }
+    ScanStep:
+      type: object
+      required: [kind, status]
+      properties:
+        kind: { $ref: "#/components/schemas/ScanKind" }
+        status: { type: string, enum: [queued, running, done, skipped, failed] }
+        progress_pct: { type: number }
+        findings: { type: integer, description: "Findings this kind produced so far." }
+        spent_usd: { type: number }
+        reason: { type: string, description: "Why it was skipped or failed, in plain words." }
+    ScanPlan:
+      type: object
+      required: [project_id, kinds, files_total, price_known, within_budget]
+      properties:
+        project_id: { type: string }
+        model: { type: string, description: "Model reference the estimate uses (`provider:model`)." }
+        price_known: { type: boolean, description: "False when the model's price is not in the price table; estimates are then absent." }
+        files_total: { type: integer }
+        kinds:
+          type: array
+          items:
+            type: object
+            required: [kind, files, uses_model]
+            properties:
+              kind: { $ref: "#/components/schemas/ScanKind" }
+              files: { type: integer }
+              uses_model: { type: boolean, description: "False for rule-only kinds, which cost nothing." }
+              estimated_usd: { type: number }
+              note: { type: string }
+        estimated_usd_low: { type: number }
+        estimated_usd_high: { type: number }
+        budget_usd: { type: number, description: "The budget the scan would run with (requested, or the per-command limit)." }
+        within_budget: { type: boolean, description: "True when the high estimate fits the budget and today's and this month's remaining budget." }
+        day_remaining_usd: { type: number }
+        month_remaining_usd: { type: number }
+        profile: { $ref: "#/components/schemas/ScanProfilePlan" }
+    ScanProfilePlan:
+      type: object
+      description: "What a scan profile makes a scan do; the same on the command line, in CI and here."
+      required: [profile, source, depth, steps, model_review, prove]
+      properties:
+        profile: { type: string }
+        source: { type: string, enum: [built-in, project] }
+        file: { type: string }
+        digest: { type: string }
+        depth: { type: string, enum: [quick, standard, deep] }
+        steps:
+          type: array
+          items:
+            type: object
+            required: [check, name]
+            properties:
+              check: { type: string }
+              name: { type: string }
+        model_review: { type: boolean }
+        review_files: { type: integer }
+        history_commits: { type: integer }
+        prove: { type: boolean }
+        budget_usd: { type: number }
+        exclude: { type: array, items: { type: string } }
+        instructions: { type: string }
+    ScanPage:
+      allOf:
+        - $ref: "#/components/schemas/PageMeta"
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: "#/components/schemas/Scan" } }
+    SeverityCounts:
+      type: object
+      required: [critical, high, medium, low, info]
+      properties:
+        critical: { type: integer }
+        high: { type: integer }
+        medium: { type: integer }
+        low: { type: integer }
+        info: { type: integer }
+    PageMeta:
+      type: object
+      required: [next_cursor]
+      properties:
+        next_cursor: { type: [string, "null"], description: "null on the last page." }
+        total: { type: integer, description: "Count of all matches, when cheap to compute." }
+
+    # ------------------------------------------------------------ findings (Go: core.Finding, findings.Finding)
+    Severity:
+      type: string
+      enum: [critical, high, medium, low, info]
+    ProofLabel:
+      type: string
+      enum: [verified, likely, lead]
+      description: "Shown as Confirmed (proof attached), Likely, Unconfirmed."
+    FindingStatus:
+      type: string
+      enum: [open, fixing, fixed, accepted, not_reproduced]
+    FindingKind:
+      type: string
+      enum: [code, secrets, deps, config, ci, ai, mcp]
+    Location:
+      type: object
+      required: [file, start_line]
+      properties:
+        file: { type: string }
+        start_line: { type: integer }
+        end_line: { type: integer }
+        snippet: { type: string, description: "Redacted." }
+    ContextFactors:
+      type: object
+      required: [reachable, internet_exposed, handles_money_or_personal_data]
+      properties:
+        reachable: { type: boolean }
+        internet_exposed: { type: boolean }
+        handles_money_or_personal_data: { type: boolean }
+    FindingSummary:
+      type: object
+      required: [uid, id, seq, project_id, kind, rule_id, title, severity, label, status, confidence, context_score, location, first_seen, last_seen, updated_at]
+      properties:
+        uid: { type: string, description: "Internal key, unique across projects." }
+        id: { type: string, description: "Display id, `KST-12`." }
+        seq: { type: integer }
+        project_id: { type: string }
+        kind: { $ref: "#/components/schemas/FindingKind" }
+        rule_id: { type: string }
+        cwe: { type: string }
+        title: { type: string }
+        severity: { $ref: "#/components/schemas/Severity" }
+        label: { $ref: "#/components/schemas/ProofLabel" }
+        status: { $ref: "#/components/schemas/FindingStatus" }
+        confidence: { type: number, minimum: 0, maximum: 1 }
+        context_score: { type: number, minimum: 0, maximum: 10 }
+        location: { $ref: "#/components/schemas/Location" }
+        source: { type: string, description: "Tool that reported it." }
+        first_seen: { type: string, format: date-time }
+        last_seen: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        assignee: { type: string, maxLength: 200, description: "The person looking after it (name or email); absent when nobody is." }
+    FindingPage:
+      allOf:
+        - $ref: "#/components/schemas/PageMeta"
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: "#/components/schemas/FindingSummary" } }
+            counts:
+              type: object
+              description: Counts over all matches, for filter chips.
+              properties:
+                by_severity: { $ref: "#/components/schemas/SeverityCounts" }
+                by_label:
+                  type: object
+                  properties:
+                    verified: { type: integer }
+                    likely: { type: integer }
+                    lead: { type: integer }
+    DataFlowStep:
+      type: object
+      required: [index, location]
+      properties:
+        index: { type: integer }
+        role: { type: string, enum: [source, step, sink] }
+        location: { $ref: "#/components/schemas/Location" }
+        symbol: { type: string }
+        note: { type: string }
+    Proof:
+      type: object
+      required: [id, kind, result, ran_at]
+      properties:
+        id: { type: string }
+        kind: { type: string, enum: [test, exploit, request, trace] }
+        result: { type: string, enum: [reproduced, not_reproduced, inconclusive] }
+        summary: { type: string }
+        sandbox_run_id: { type: string }
+        steps:
+          type: array
+          description: What the proof did, in order (redacted).
+          items:
+            type: object
+            required: [title]
+            properties:
+              title: { type: string }
+              request: { type: string }
+              response: { type: string }
+              output: { type: string }
+        after_fix:
+          type: object
+          description: The same proof re-run after a fix.
+          properties:
+            fix_id: { type: string }
+            result: { type: string, enum: [blocked, still_reproduces, inconclusive] }
+            ran_at: { type: string, format: date-time }
+        ran_at: { type: string, format: date-time }
+    Acceptance:
+      type: object
+      required: [reason, approver, expires_at, accepted_at]
+      properties:
+        reason: { type: string }
+        approver: { type: string }
+        expires_at: { type: string, format: date-time }
+        accepted_at: { type: string, format: date-time }
+        accepted_by: { type: string }
+    FindingEvent:
+      type: object
+      description: "Go `findings.Event`."
+      required: [id, at, actor, kind]
+      properties:
+        id: { type: integer }
+        at: { type: string, format: date-time }
+        actor: { type: string }
+        kind: { type: string, enum: [created, imported, status, label, assignee, impact], description: "`assignee`: from and to are the people (empty is nobody). `impact`: to is edited or cleared." }
+        from: { type: string }
+        to: { type: string }
+        reason: { type: string }
+        approver: { type: string }
+        expires_at: { type: string, format: date-time }
+        scan_id: { type: string }
+    FindingDetail:
+      allOf:
+        - $ref: "#/components/schemas/FindingSummary"
+        - type: object
+          required: [description, context, cvss, score_parts, data_flow, history, fixes, occurrences, occurrences_total]
+          properties:
+            description: { type: string }
+            remediation: { type: string }
+            references: { type: array, items: { type: string } }
+            cvss_vector: { type: string }
+            context: { $ref: "#/components/schemas/ContextFactors" }
+            cvss: { $ref: "#/components/schemas/CVSS" }
+            score_parts:
+              type: array
+              description: "The steps behind context_score; their effects add up to it, before it is cut at 10."
+              items:
+                type: object
+                required: [name, effect, detail, holds]
+                properties:
+                  name: { type: string }
+                  effect: { type: number }
+                  detail: { type: string }
+                  holds: { type: boolean, description: "False for a fact that does not hold and so adds nothing." }
+            money_at_risk:
+              type: object
+              description: "Worked out only from numbers the customer entered; absent without them."
+              required: [amount, currency, how, serious]
+              properties:
+                amount: { type: number }
+                currency: { type: string }
+                how: { type: string }
+                serious: { type: boolean }
+            data_flow: { type: array, items: { $ref: "#/components/schemas/DataFlowStep" } }
+            proof: { oneOf: [{ $ref: "#/components/schemas/Proof" }, { type: "null" }] }
+            evidence_ref: { type: string }
+            evidence: { oneOf: [{ $ref: "#/components/schemas/EvidenceVerification" }, { type: "null" }] }
+            acceptance: { oneOf: [{ $ref: "#/components/schemas/Acceptance" }, { type: "null" }] }
+            first_seen_scan: { type: string }
+            last_seen_scan: { type: string }
+            history: { type: array, items: { $ref: "#/components/schemas/FindingEvent" } }
+            fixes: { type: array, items: { $ref: "#/components/schemas/FixSummary" } }
+            owner_source: { type: string, description: "Where the assignee came from: person, rule, codeowners, service or history." }
+            owner_why: { type: string, description: "Why that owner was chosen, when it was worked out." }
+            business_impact: { type: string, maxLength: 4000, description: "What the flaw would cost the business, as a person wrote it or as the reporting tool suggested it (secrets hidden)." }
+            business_impact_by: { type: string, description: "Who wrote the business impact: a person, or the tool that reported the finding." }
+            business_impact_at: { type: string, format: date-time }
+            occurrences:
+              type: array
+              maxItems: 50
+              description: "Other stored findings in the same project with the same flaw (the fingerprint's rule class, or linked as variants), by file and line."
+              items: { $ref: "#/components/schemas/FindingOccurrence" }
+            occurrences_total: { type: integer, minimum: 0, description: "How many occurrences there are, also when the list is cut at 50." }
+    CVSS:
+      type: object
+      description: "The score of the flaw by itself, always with a CVSS 4.0 number."
+      required: [version, vector, score, rating]
+      properties:
+        version: { type: string }
+        vector: { type: string }
+        score: { type: number, minimum: 0, maximum: 10 }
+        rating: { type: string, enum: [none, info, low, medium, high, critical] }
+        estimated: { type: boolean, description: "The vector was worked out from the kind of flaw or from a published 3.x vector." }
+        published: { $ref: "#/components/schemas/CVSS" }
+    FindingOccurrence:
+      type: object
+      required: [uid, id, title, severity, label, status, location]
+      properties:
+        uid: { type: string }
+        id: { type: string, description: "Display id, `KST-12`." }
+        title: { type: string }
+        severity: { $ref: "#/components/schemas/Severity" }
+        label: { $ref: "#/components/schemas/ProofLabel" }
+        status: { $ref: "#/components/schemas/FindingStatus" }
+        location: { $ref: "#/components/schemas/Location" }
+        assignee: { type: string }
+    UpdateFindingRequest:
+      type: object
+      description: "At least one of status, assignee and business_impact."
+      properties:
+        status: { type: string, enum: [open, accepted, not_reproduced, fixed] }
+        reason: { type: string, description: "Required for accepted and not_reproduced." }
+        approver: { type: string, description: "Required for accepted." }
+        expires_at: { type: string, format: date-time, description: "Required for accepted." }
+        assignee: { type: string, maxLength: 200, description: "A name or email on one line; empty gives it to nobody; `me` is the person using this console. Not accepted by the bulk change." }
+        business_impact: { type: string, maxLength: 4000, description: "Replaces the business impact note; empty clears it. Secrets in it are hidden before it is stored." }
+
+    # ------------------------------------------------------------ fixes
+    FixStatus:
+      type: string
+      enum: [queued, generating, testing, ready, waiting_for_approval, pr_opened, merged, closed, undone, failed, cancelled]
+    TestSummary:
+      type: object
+      required: [status, passed, failed, skipped]
+      properties:
+        status: { type: string, enum: [not_run, running, passed, failed, error] }
+        passed: { type: integer }
+        failed: { type: integer }
+        skipped: { type: integer }
+    FixCandidate:
+      type: object
+      required: ["no", rank, summary, tests, files_changed]
+      properties:
+        "no": { type: integer }
+        rank: { type: integer }
+        summary: { type: string }
+        verifier_score: { type: number, minimum: 0, maximum: 1 }
+        files_changed: { type: integer }
+        lines_added: { type: integer }
+        lines_removed: { type: integer }
+        tests: { $ref: "#/components/schemas/TestSummary" }
+        proof_after: { type: string, enum: [blocked, still_reproduces, inconclusive, not_run] }
+        shown_by: { type: string, enum: [failing_test, own_check, none], description: "How the candidate was shown to work. `none` is never merged automatically." }
+        shown_text: { type: string }
+        discarded: { type: string, description: "Why the candidate cannot be used." }
+        breaking: { type: boolean }
+        unreviewed: { type: boolean, description: "No model reviewed it, because none is connected." }
+        review: { type: object, required: [model, score, approved], description: "The review by another model.", properties: { model: { type: string }, score: { type: number }, approved: { type: boolean }, correctness: { type: string }, security: { type: string }, objection: { type: string, description: "Why the reviewer did not approve." }, stops_working: { type: array, items: { type: string }, description: "What worked before the change and does not any more." }, side_effects: { type: string }, notes: { type: string } } }
+        linters: { type: array, description: "The project's own linters and formatters.", items: { type: object, required: [tool, command, state], properties: { tool: { type: string }, command: { type: string }, state: { type: string, enum: [passed, failed, not_installed] }, formatted: { type: boolean }, new: { type: array, items: { type: string } } } } }
+        file_checks: { type: array, description: "Checks of settings files, for example terraform validate.", items: { type: object, required: [tool, target, state], properties: { tool: { type: string }, target: { type: string }, state: { type: string, enum: [passed, failed, skipped] }, detail: { type: string } } } }
+        upgrade: { type: object, required: [ecosystem, name, from, to, direct, breaking], description: "The package version that changes, the other packages that move with it, and the release notes between the two versions.", properties: { ecosystem: { type: string }, manager: { type: string }, name: { type: string }, from: { type: string }, to: { type: string }, direct: { type: boolean }, breaking: { type: boolean }, refresh: { type: string }, moved: { type: array, items: { type: object } }, also_fixes: { type: array, items: { type: string } }, notes: { type: object } } }
+    PullRequest:
+      type: object
+      required: [url, number, state]
+      properties:
+        url: { type: string, format: uri }
+        number: { type: integer }
+        state: { type: string, enum: [open, merged, closed] }
+        branch: { type: string }
+        host: { type: string, enum: [github, gitlab, bitbucket, azure_devops] }
+        host_name: { type: string }
+        request_name: { type: string, description: "What the host calls it: pull request or merge request." }
+        repo: { type: string }
+        base: { type: string }
+        draft: { type: boolean }
+        blocked: { type: string, description: "Why the host does not let it be merged." }
+        checks: { type: object, required: [state, items], properties: { state: { type: string, enum: [passed, failed, running, none] }, items: { type: array, items: { type: object, required: [name, state], properties: { name: { type: string }, state: { type: string }, url: { type: string } } } } } }
+        opened_at: { type: string, format: date-time }
+        checked_at: { type: string, format: date-time }
+    FixSummary:
+      type: object
+      required: [id, finding_uid, finding_id, status, created_at]
+      properties:
+        id: { type: string }
+        finding_uid: { type: string }
+        finding_id: { type: string, description: "`KST-12`" }
+        finding_title: { type: string }
+        status: { $ref: "#/components/schemas/FixStatus" }
+        pr: { oneOf: [{ $ref: "#/components/schemas/PullRequest" }, { type: "null" }] }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        status_text: { type: string }
+        origin: { type: string, enum: [person, advisory, package_watch, schedule, thread], description: "Who asked for it." }
+        package: { type: string }
+        shown_by: { type: string, enum: [failing_test, own_check, none] }
+        production: { type: object, required: [check_id, state, text, at], description: "What the last check after a deploy showed.", properties: { check_id: { type: string }, state: { type: string, enum: [fixed, still_there, could_not_check] }, text: { type: string }, environment: { type: string }, at: { type: string, format: date-time } } }
+    Fix:
+      allOf:
+        - $ref: "#/components/schemas/FixSummary"
+        - type: object
+          required: [candidates]
+          properties:
+            candidates: { type: array, items: { $ref: "#/components/schemas/FixCandidate" } }
+            chosen_candidate: { type: integer }
+            approval_id: { type: string }
+            spent_usd: { type: number }
+            error: { $ref: "#/components/schemas/Problem" }
+            title: { type: string }
+            started_by: { type: string }
+            root_cause: { type: string }
+            branch: { type: string }
+            published_branch: { type: string, description: "On the code host already, without a pull request." }
+            isolation: { type: string }
+            test_command: { type: string }
+            tests_before: { $ref: "#/components/schemas/TestSummary" }
+            notes: { type: array, items: { type: string } }
+            steps: { type: array, description: "What the run did, in order. `fix.step` events say when to read it again.", items: { type: object, required: [n, kind, title, state, started_at], properties: { n: { type: integer }, kind: { type: string }, title: { type: string }, state: { type: string, enum: [running, done, failed, skipped] }, candidate: { type: integer }, detail: { type: string }, started_at: { type: string, format: date-time }, ended_at: { type: string, format: date-time }, tests: { type: object } } } }
+            merge: { type: object, required: [state, text, checked_at], description: "Automatic merging: every condition and whether it is met.", properties: { state: { type: string }, text: { type: string }, conditions: { type: array, items: { type: object, required: [key, text, ok], properties: { key: { type: string }, text: { type: string }, ok: { type: boolean }, wait: { type: boolean }, detail: { type: string } } } }, checked_at: { type: string, format: date-time }, ready_at: { type: string, format: date-time }, head_commit: { type: string }, by: { type: string } } }
+            undo: { type: object, required: [kind, by, at, text], properties: { kind: { type: string }, by: { type: string }, at: { type: string, format: date-time }, text: { type: string }, pr: { $ref: "#/components/schemas/PullRequest" } } }
+            history: { type: array, items: { type: object, required: [at, actor, kind, text], properties: { at: { type: string, format: date-time }, actor: { type: string }, kind: { type: string }, text: { type: string } } } }
+            actions: { type: array, description: "What a person can do with this fix now.", items: { type: string, enum: [open_pull_request, refresh, undo] } }
+    FixPage:
+      allOf:
+        - $ref: "#/components/schemas/PageMeta"
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: "#/components/schemas/FixSummary" } }
+    TestRun:
+      type: object
+      required: [status, passed, failed, skipped, cases]
+      properties:
+        status: { type: string, enum: [not_run, running, passed, failed, error] }
+        command: { type: string }
+        passed: { type: integer }
+        failed: { type: integer }
+        skipped: { type: integer }
+        duration_ms: { type: integer }
+        cases:
+          type: array
+          items:
+            type: object
+            required: [name, status]
+            properties:
+              name: { type: string }
+              status: { type: string, enum: [passed, failed, skipped] }
+              baseline_status: { type: string, enum: [passed, failed, skipped, not_run], description: "The same test on the code before the change." }
+              duration_ms: { type: integer }
+              message: { type: string }
+        baseline:
+          description: The same test command run on the code before the change, so people see what the fix changed.
+          oneOf:
+            - type: "null"
+            - type: object
+              required: [status, passed, failed, skipped]
+              properties:
+                status: { type: string, enum: [not_run, running, passed, failed, error] }
+                passed: { type: integer }
+                failed: { type: integer }
+                skipped: { type: integer }
+                duration_ms: { type: integer }
+        log: { type: string, description: "Last 64 KB, redacted." }
+
+    # ------------------------------------------------------------ guard
+    AgentStatus:
+      type: string
+      enum: [live, idle, stopped, offline]
+    Agent:
+      type: object
+      required: [id, name, kind, mode, status, guarded, created_at]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        owner: { type: string }
+        team: { type: string }
+        kind: { type: string, enum: [mcp_client, sdk, coding_tool, browser] }
+        tool: { type: string, description: "Coding tool or client name, e.g. `claude-code`, `cursor`." }
+        mode: { type: string, enum: [monitor, enforce], description: "The mode Guard decides this agent's calls in now, from the policies as Guard loads them: a policy not signed by a trusted key runs in monitor mode whatever its mode line says. Coding agents through hooks (`kind: coding_tool`) follow the hooks' built-in rules and the signed hooks policy (monitor while hooks are paused), not the gateway policies." }
+        status: { $ref: "#/components/schemas/AgentStatus" }
+        guarded: { type: boolean, description: "Calls pass through Guard." }
+        environment: { $ref: "#/components/schemas/Environment" }
+        policy_id: { type: string, description: "The Guard policy (PolicySummary id) its calls are decided by. Absent for coding agents through hooks: their rules are the built-in coding-agent rules, not a listed policy." }
+        policy_version: { type: integer }
+        hooks_installed: { type: boolean }
+        last_seen_at: { type: string, format: date-time }
+        calls_24h: { type: integer }
+        blocked_24h: { type: integer }
+        cost_usd_24h: { type: number }
+        stopped_by_kill: { type: boolean }
+        created_at: { type: string, format: date-time }
+    AgentPage:
+      allOf:
+        - $ref: "#/components/schemas/PageMeta"
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: "#/components/schemas/Agent" } }
+    PolicySummary:
+      type: object
+      required: [id, scope, version, mode, effective_mode, signed, updated_at]
+      properties:
+        id: { type: string }
+        scope: { type: string, enum: [global, team, agent] }
+        target: { type: string, description: "Team or agent name; empty for global." }
+        version: { type: integer }
+        mode: { type: string, enum: [monitor, enforce] }
+        effective_mode: { type: string, enum: [monitor, enforce], description: "Monitor when not signed." }
+        signed: { type: boolean }
+        signed_by: { type: string }
+        rules: { type: integer }
+        updated_at: { type: string, format: date-time }
+        updated_by: { type: string }
+    Policy:
+      allOf:
+        - $ref: "#/components/schemas/PolicySummary"
+        - type: object
+          required: [yaml]
+          properties:
+            yaml: { type: string }
+    PolicyLintResult:
+      type: object
+      required: [valid, issues]
+      properties:
+        valid: { type: boolean }
+        mode: { type: string, enum: [monitor, enforce] }
+        rules: { type: integer }
+        issues:
+          type: array
+          items:
+            type: object
+            required: [severity, message]
+            properties:
+              severity: { type: string, enum: [error, warning] }
+              message: { type: string }
+              line: { type: integer }
+              column: { type: integer }
+              rule_id: { type: string, description: "The policy rule's own id (from the YAML)." }
+    GuardDecision:
+      type: string
+      enum: [allowed, denied, approved, denied_by_person, timed_out, waiting, quarantined, stopped]
+      description: "`stopped` = refused because a kill switch was on. `timed_out` always means denied."
+    DecisionCounts:
+      type: object
+      required: [allowed, denied, approved, denied_by_person, timed_out, quarantined, stopped]
+      properties:
+        allowed: { type: integer }
+        denied: { type: integer }
+        approved: { type: integer }
+        denied_by_person: { type: integer }
+        timed_out: { type: integer }
+        quarantined: { type: integer }
+        stopped: { type: integer }
+    GuardSession:
+      type: object
+      required: [id, agent_id, agent_name, started_at, calls, cost_usd, decisions, hash_head]
+      properties:
+        id: { type: string }
+        agent_id: { type: string }
+        agent_name: { type: string }
+        started_at: { type: string, format: date-time }
+        ended_at: { type: string, format: date-time }
+        calls: { type: integer }
+        cost_usd: { type: number }
+        decisions: { $ref: "#/components/schemas/DecisionCounts" }
+        hash_head: { type: string, description: "SHA-256 hex of the last call." }
+        changed_data: { type: boolean, description: "Made changes Recovery can undo." }
+    GuardSessionPage:
+      allOf:
+        - $ref: "#/components/schemas/PageMeta"
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: "#/components/schemas/GuardSession" } }
+    ChainVerification:
+      type: object
+      required: [result, checked_calls, head_hash]
+      properties:
+        result: { type: string, enum: [valid, broken, inconclusive] }
+        checked_calls: { type: integer }
+        head_hash: { type: string }
+        broken_at_seq: { type: integer }
+        reasons: { type: array, items: { type: string } }
+        checked_at: { type: string, format: date-time }
+    GuardSessionDetail:
+      allOf:
+        - $ref: "#/components/schemas/GuardSession"
+        - type: object
+          required: [chain]
+          properties:
+            chain: { $ref: "#/components/schemas/ChainVerification" }
+            policy_id: { type: string }
+            policy_version: { type: integer }
+            evidence_ref: { type: string }
+    GuardCall:
+      type: object
+      required: [seq, ts, tool, decision, latency_ms, prev_hash, hash]
+      properties:
+        seq: { type: integer }
+        ts: { type: string, format: date-time }
+        tool: { type: string }
+        args_redacted: { type: object, additionalProperties: true }
+        result_redacted: { type: object, additionalProperties: true }
+        decision: { $ref: "#/components/schemas/GuardDecision" }
+        rule_id: { type: string }
+        reason: { type: string, description: "Plain-language reason for the decision." }
+        approval_id: { type: string }
+        latency_ms: { type: number }
+        cost_usd: { type: number }
+        prev_hash: { type: string }
+        hash: { type: string }
+    GuardCallPage:
+      allOf:
+        - $ref: "#/components/schemas/PageMeta"
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: "#/components/schemas/GuardCall" } }
+    ReplayResult:
+      type: object
+      required: [session_id, calls, summary, changed]
+      properties:
+        session_id: { type: string }
+        policy_version: { type: integer }
+        calls: { type: integer }
+        summary:
+          type: object
+          required: [would_allow, would_deny, would_hold]
+          properties:
+            would_allow: { type: integer }
+            would_deny: { type: integer }
+            would_hold: { type: integer }
+        changed:
+          type: array
+          description: Calls whose decision would differ.
+          items:
+            type: object
+            required: [seq, tool, recorded, replayed]
+            properties:
+              seq: { type: integer }
+              tool: { type: string }
+              recorded: { $ref: "#/components/schemas/GuardDecision" }
+              replayed: { type: string, enum: [allowed, denied, waiting] }
+              rule_id: { type: string }
+    KillScope:
+      type: string
+      enum: [global, team, agent]
+    KillSwitchOn:
+      type: object
+      required: [scope, engaged_at, engaged_by, stopped_agents]
+      properties:
+        scope: { $ref: "#/components/schemas/KillScope" }
+        target: { type: string, description: "Team name or agent id; empty for global." }
+        target_label: { type: string }
+        engaged_at: { type: string, format: date-time }
+        engaged_by: { $ref: "#/components/schemas/Actor" }
+        trigger: { type: string, enum: [console, cli, slack, phone, api, budget, anomaly, loop] }
+        reason: { type: string }
+        stopped_agents: { type: integer }
+    KillState:
+      type: object
+      required: [global_engaged, switches]
+      properties:
+        global_engaged: { type: boolean }
+        switches: { type: array, items: { $ref: "#/components/schemas/KillSwitchOn" } }
+        last_resume:
+          type: object
+          properties:
+            scope: { $ref: "#/components/schemas/KillScope" }
+            target: { type: string }
+            resumed_at: { type: string, format: date-time }
+            resumed_by: { $ref: "#/components/schemas/Actor" }
+            reason: { type: string }
+    KillRequest:
+      type: object
+      required: [scope]
+      properties:
+        scope: { $ref: "#/components/schemas/KillScope" }
+        target: { type: string, description: "Required for team and agent." }
+        hard: { type: boolean, default: false, description: "Also cut in-flight calls and roll back open transactions." }
+        reason: { type: string }
+    KillResult:
+      type: object
+      required: [scope, stopped, ms, state]
+      properties:
+        scope: { $ref: "#/components/schemas/KillScope" }
+        target: { type: string }
+        stopped: { type: integer, description: "Agents stopped by this request." }
+        ms: { type: integer, description: "Milliseconds from request to every agent refusing calls." }
+        state: { $ref: "#/components/schemas/KillState" }
+    ResumeRequest:
+      type: object
+      required: [scope, reason]
+      properties:
+        scope: { $ref: "#/components/schemas/KillScope" }
+        target: { type: string }
+        reason: { type: string, minLength: 4 }
+        approval_id: { type: string, description: The request the person confirmed on their device. Without it the answer is 403 `device_confirmation`. }
+    KillEvent:
+      type: object
+      description: One past stop from the audit log, with its resume when there was one.
+      required: [id, scope, engaged_at, engaged_by, stopped_agents]
+      properties:
+        id: { type: string }
+        scope: { $ref: "#/components/schemas/KillScope" }
+        target: { type: string }
+        target_label: { type: string }
+        engaged_at: { type: string, format: date-time }
+        engaged_by: { $ref: "#/components/schemas/Actor" }
+        trigger: { type: string, enum: [console, cli, slack, phone, api, budget, anomaly, loop] }
+        reason: { type: string }
+        stopped_agents: { type: integer }
+        ms: { type: integer, description: "Milliseconds until every agent in scope refused calls, when measured." }
+        resumed_at: { type: string, format: date-time }
+        resumed_by: { $ref: "#/components/schemas/Actor" }
+        resume_reason: { type: string }
+    KillEventPage:
+      allOf:
+        - $ref: "#/components/schemas/PageMeta"
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: "#/components/schemas/KillEvent" } }
+    SetAgentModeRequest:
+      type: object
+      required: [mode, reason]
+      properties:
+        mode: { type: string, enum: [monitor, enforce] }
+        reason: { type: string, minLength: 4 }
+    SignPolicyRequest:
+      type: object
+      required: [version]
+      properties:
+        version: { type: integer, minimum: 1, description: "The version being signed; must be the current one." }
+        reason: { type: string }
+
+    # ------------------------------------------------------------ approvals
+    ApprovalState:
+      type: string
+      enum: [pending, approved, denied, expired, cancelled]
+    Approval:
+      type: object
+      required: [id, kind, title, requested_by, state, created_at, expires_at, on_timeout, undo]
+      properties:
+        id: { type: string }
+        kind: { type: string, enum: [fix_merge, guard_call, recovery, response_action, level_raise, policy_change, disclosure] }
+        title: { type: string, description: "Verb first: `Refund $1,240 to order 5531`." }
+        summary: { type: string }
+        subject: { $ref: "#/components/schemas/SubjectRef" }
+        requested_by: { $ref: "#/components/schemas/Actor" }
+        environment: { $ref: "#/components/schemas/Environment" }
+        level: { $ref: "#/components/schemas/AutomationLevel" }
+        tool_call:
+          type: object
+          properties:
+            tool: { type: string }
+            args_redacted: { type: object, additionalProperties: true }
+        policy_rule_id: { type: string }
+        undo: { type: string, description: "Honest undo note: `Can be undone for 30 days` or `Cannot be undone`." }
+        approvers: { type: array, items: { type: string } }
+        state: { $ref: "#/components/schemas/ApprovalState" }
+        decided_by: { $ref: "#/components/schemas/Actor" }
+        decided_at: { type: string, format: date-time }
+        reason: { type: string }
+        created_at: { type: string, format: date-time }
+        expires_at: { type: string, format: date-time }
+        not_shown: { type: string, description: "What the title leaves out, in words. Absent when it shows everything." }
+        whole_action: { type: string, description: "The whole action with secrets masked, when the title does not show all of it." }
+        on_timeout: { type: string, enum: [deny, computer], description: "What happens when nobody answers: it is denied, or the coding agent asks at its own computer." }
+    ApprovalPage:
+      allOf:
+        - $ref: "#/components/schemas/PageMeta"
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: "#/components/schemas/Approval" } }
+    DecideApprovalRequest:
+      type: object
+      required: [decision]
+      properties:
+        decision: { type: string, enum: [approve, deny] }
+        reason: { type: string }
+        confirmation:
+          type: object
+          description: The signed answer of the person's device. Needed to approve recoveries, money, raises and device changes; without it the answer is 403 `device_confirmation`.
+          required: [device_id, client_data, authenticator_data, signature]
+          properties:
+            device_id: { type: string }
+            client_data: { type: string, format: byte }
+            authenticator_data: { type: string, format: byte }
+            signature: { type: string, format: byte }
+
+    # ------------------------------------------------------------ recovery
+    CaptureSource:
+      type: object
+      required: [id, kind, name, status, checks, retention_days]
+      properties:
+        id: { type: string }
+        kind: { type: string, enum: [postgres, mysql, mariadb, sqlite, woocommerce, shopify, wordpress, stripe, files, storage] }
+        name: { type: string }
+        status: { type: string, enum: [capturing, paused, not_ready, error] }
+        checks:
+          type: array
+          items:
+            type: object
+            required: [name, ok]
+            properties:
+              name: { type: string }
+              ok: { type: boolean }
+              message: { type: string }
+              fix_command: { type: string }
+        retention_days: { type: integer, description: "Undo window." }
+        oldest_change_at: { type: string, format: date-time }
+        last_change_at: { type: string, format: date-time }
+        changes_24h: { type: integer }
+        method: { type: string, description: "How changes are recorded, in plain words." }
+        method_note: { type: string, description: "Why this way is used." }
+        cleaned_at: { type: string, format: date-time, description: "When history older than the undo window was last removed." }
+        next_cleanup_at: { type: string, format: date-time }
+    RecoverySession:
+      type: object
+      required: [session_id, agent_name, started_at, changes, sources]
+      properties:
+        session_id: { type: string }
+        agent_id: { type: string }
+        agent_name: { type: string }
+        started_at: { type: string, format: date-time }
+        ended_at: { type: string, format: date-time }
+        changes: { type: integer }
+        sources: { type: array, items: { type: string } }
+        tables: { type: array, items: { type: string } }
+        recovery_id: { type: string, description: "Set when a recovery already covers this session." }
+        recovered: { type: boolean, description: "Recovered already, here or from the command line." }
+        new_changes: { type: integer, description: "Changes of a recovered session that no recovery has put back yet. Another recovery covers only these." }
+    RecoverySessionPage:
+      allOf:
+        - $ref: "#/components/schemas/PageMeta"
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: "#/components/schemas/RecoverySession" } }
+    RecoveryStatus:
+      type: string
+      enum: [building, draft, waiting_for_approval, applying, applied, verified, undoing, undone, failed]
+    RecoveryAction:
+      type: string
+      enum: [restore, merge, conflict, delete, void, reinsert, keep]
+    Recovery:
+      type: object
+      required: [id, session_ids, status, created_at]
+      properties:
+        id: { type: string }
+        incident_id: { type: string }
+        session_ids: { type: array, items: { type: string } }
+        status: { $ref: "#/components/schemas/RecoveryStatus" }
+        plan_hash: { type: string }
+        approval_id: { type: string }
+        approved_by: { $ref: "#/components/schemas/Actor" }
+        totals: { $ref: "#/components/schemas/RecoveryTotals" }
+        created_at: { type: string, format: date-time }
+        applied_at: { type: string, format: date-time }
+        verified_at: { type: string, format: date-time }
+        undone_at: { type: string, format: date-time }
+        failure_reasons: { type: array, items: { type: string } }
+        evidence_ref: { type: string }
+        notes: { type: array, items: { type: string } }
+        recovered_in: { type: array, items: { type: string }, description: "Databases and stores where the recovery is finished." }
+        can_continue: { type: boolean, description: "It stopped partway; the rest can still be done under the same approval." }
+    RecoveryPage:
+      allOf:
+        - $ref: "#/components/schemas/PageMeta"
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: "#/components/schemas/Recovery" } }
+    RecoveryTotals:
+      type: object
+      required: [restore, merge, conflict, delete, void, reinsert]
+      properties:
+        restore: { type: integer }
+        merge: { type: integer }
+        conflict: { type: integer }
+        delete: { type: integer }
+        void: { type: integer }
+        reinsert: { type: integer }
+        keep: { type: integer, description: "Rows that stay as they are and that a person should look at." }
+        tables: { type: integer, description: "Tables that change back." }
+    RecoveryOperation:
+      type: object
+      required: [seq, action, source, table, pk]
+      properties:
+        seq: { type: integer }
+        action: { $ref: "#/components/schemas/RecoveryAction" }
+        source: { type: string }
+        table: { type: string }
+        pk: { type: object, additionalProperties: true }
+        fields_restored: { type: array, items: { type: string } }
+        human_edits_kept: { type: array, items: { type: string } }
+        before: { type: object, additionalProperties: true, description: "Before the agent (redacted)." }
+        current: { type: object, additionalProperties: true }
+        target: { type: object, additionalProperties: true }
+        conflicts:
+          type: array
+          items:
+            type: object
+            required: [field]
+            properties:
+              field: { type: string }
+              original: {}
+              agent_value: {}
+              later_value: {}
+              later_actor: { $ref: "#/components/schemas/Actor" }
+              default_keep: { type: string, enum: [current, original] }
+        note: { type: string, description: "What happens to the row and why." }
+        needs_choice: { type: boolean, description: "Nothing is written until somebody decides about this row." }
+        can_go_back: { type: boolean, description: "The row is left alone, but `keep: original` sets it back." }
+    RecoveryTable:
+      type: object
+      description: A table the agent dropped, emptied or altered. Tables are handled before rows.
+      required: [seq, source, table, action, title, cause, at, steps, rows_back, note]
+      properties:
+        seq: { type: integer }
+        source: { type: string }
+        table: { type: string }
+        action: { type: string }
+        title: { type: string }
+        cause: { type: string, description: "The kind of statement the agent ran." }
+        statement: { type: string, description: "Its text (redacted)." }
+        at: { type: string, format: date-time }
+        steps: { type: array, items: { type: string } }
+        kept: { type: array, items: { type: string }, description: "What stays as it is now, and why." }
+        rows_back: { type: integer }
+        note: { type: string }
+        needs_choice: { type: boolean }
+        can_go_back: { type: boolean, description: "`keep: original` puts the whole saved table back." }
+        chosen: { type: string }
+    RecoveryRowGroup:
+      type: object
+      description: Many rows of one table that change in the same way and need no look one by one.
+      required: [source, table, action, rows, fields, note, sample]
+      properties:
+        source: { type: string }
+        table: { type: string }
+        action: { $ref: "#/components/schemas/RecoveryAction" }
+        rows: { type: integer }
+        fields:
+          type: array
+          items:
+            type: object
+            required: [field, rows]
+            properties:
+              field: { type: string }
+              rows: { type: integer }
+        note: { type: string }
+        sample: { type: array, items: { $ref: "#/components/schemas/RecoveryOperation" } }
+    RecoveryPreview:
+      type: object
+      required: [recovery_id, plan_hash, generated_at, totals, impact, operations, next_cursor]
+      properties:
+        recovery_id: { type: string }
+        plan_hash: { type: string }
+        generated_at: { type: string, format: date-time }
+        totals: { $ref: "#/components/schemas/RecoveryTotals" }
+        impact:
+          type: object
+          required: [rows, customers, orders, money]
+          properties:
+            rows: { type: integer }
+            customers: { type: integer }
+            orders: { type: integer }
+            money:
+              type: array
+              items:
+                allOf:
+                  - $ref: "#/components/schemas/Money"
+                  - type: object
+                    properties:
+                      direction: { type: string, enum: [refund, charge] }
+        money_tasks:
+          type: array
+          description: Kestiro never moves money; these are tasks for a person.
+          items:
+            type: object
+            required: [amount, reason]
+            properties:
+              amount: { $ref: "#/components/schemas/Money" }
+              customer: { type: string }
+              order: { type: string }
+              reason: { type: string }
+              link: { type: string, format: uri }
+        money_tasks_total: { type: integer, description: "All of them; the list holds at most 200." }
+        undecided: { type: integer, description: "Tables and rows somebody has to decide about before anything is written." }
+        tables: { type: array, items: { $ref: "#/components/schemas/RecoveryTable" } }
+        groups: { type: array, items: { $ref: "#/components/schemas/RecoveryRowGroup" } }
+        notes:
+          type: array
+          description: What cannot be undone, and other things to know before applying.
+          items:
+            type: object
+            required: [source, text]
+            properties:
+              source: { type: string }
+              text: { type: string }
+        operations: { type: array, items: { $ref: "#/components/schemas/RecoveryOperation" } }
+        next_cursor: { type: [string, "null"] }
+    ApplyRecoveryRequest:
+      type: object
+      required: [plan_hash]
+      properties:
+        plan_hash: { type: string }
+        conflict_choices:
+          type: array
+          items:
+            type: object
+            required: [seq, field, keep]
+            properties:
+              seq: { type: integer, description: "The number of a row or table in the preview." }
+              field: { type: string, description: "Empty for a choice about the whole row or table." }
+              keep: { type: string, enum: [current, original] }
+        leave_blocked: { type: boolean, description: "Leave every row and table that cannot be put back as it is." }
+    ReasonRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 4 }
+    RecoveryCheckResult:
+      type: object
+      required: [result, checks, checked_at]
+      properties:
+        result: { type: string, enum: [passed, failed] }
+        checks:
+          type: array
+          items:
+            type: object
+            required: [name, ok]
+            properties:
+              name: { type: string }
+              ok: { type: boolean }
+              detail: { type: string }
+        checked_at: { type: string, format: date-time }
+
+    # ------------------------------------------------------------ events
+    EventSource:
+      type: string
+      enum: [guard, scan, fix, approval, recovery, asset, sensor, sdk, proxy, log, uptime, system]
+    RuntimeEvent:
+      type: object
+      required: [id, ts, source, kind, actor_kind, title]
+      properties:
+        id: { type: string, description: "Monotonic; usable as SSE `Last-Event-ID`." }
+        ts: { type: string, format: date-time }
+        source: { $ref: "#/components/schemas/EventSource" }
+        kind:
+          type: string
+          description: |
+            Machine kind, e.g. `finding.created`, `finding.verified`, `finding.fixed`,
+            `fix.pr_opened`, `fix.merged`, `guard.blocked`, `guard.approval_requested`,
+            `guard.kill_switch`, `guard.resumed`, `approval.decided`, `recovery.applied`,
+            `scan.started`, `scan.finished`, `asset.changed`, `status.changed`, `stream.gap`,
+            `guard.checked` (calls Guard let through in one agent session, batched: payload
+            `allowed`, `approved`, `would_block`, `from_seq`, `through_seq`).
+            Scans and Guard decisions made while no console was open are recorded when it starts.
+            `scan.finished` carries payload `findings` (reported) and, for scans run outside the
+            console, `new_findings`.
+        severity: { $ref: "#/components/schemas/Severity" }
+        actor_kind: { $ref: "#/components/schemas/ActorKind" }
+        actor_name: { type: string }
+        agent_id: { type: string }
+        title: { type: string, description: "One plain-language sentence, safe to show." }
+        summary: { type: string }
+        subject: { $ref: "#/components/schemas/SubjectRef" }
+        payload: { type: object, additionalProperties: true, description: "Redacted details." }
+    RuntimeEventPage:
+      allOf:
+        - $ref: "#/components/schemas/PageMeta"
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: "#/components/schemas/RuntimeEvent" } }
+    BlockRule:
+      type: object
+      description: |
+        A temporary block rule: Kestiro refuses requests or calls that match `match` until the
+        real fix ships or the rule expires. Shown as "Temporary block rule", never "virtual patch".
+      required: [id, title, kind, match, state, created_by, created_at]
+      properties:
+        id: { type: string }
+        title: { type: string, description: "Plain words: \"Block refunds above $500 from billing-bot\"." }
+        kind: { type: string, enum: [http, tool_call, sql, package] }
+        match: { type: string, description: "What is refused, e.g. `POST /api/orders/*/refund` or a tool name. Never contains a secret." }
+        scope: { type: string, description: "Where it applies: an agent, a host or a project." }
+        state: { type: string, enum: [active, expired, removed] }
+        finding: { $ref: "#/components/schemas/SubjectRef" }
+        created_by: { $ref: "#/components/schemas/Actor" }
+        created_at: { type: string, format: date-time }
+        expires_at: { type: string, format: date-time }
+        hits_24h: { type: integer }
+        last_hit_at: { type: string, format: date-time }
+        ended_at: { type: string, format: date-time }
+        ended_by: { $ref: "#/components/schemas/Actor" }
+        end_reason: { type: string }
+
+    # ------------------------------------------------------------ assets (Go: assets.Asset)
+    AssetKind:
+      type: string
+      enum: [domain, host, url, cloud_account, db, store, agent]
+    AssetStatus:
+      type: string
+      enum: [verified, unverified, expired, other_machine]
+    Asset:
+      type: object
+      required: [id, kind, value, env, status, created_at]
+      properties:
+        id: { type: string }
+        kind: { $ref: "#/components/schemas/AssetKind" }
+        value: { type: string }
+        env: { $ref: "#/components/schemas/Environment" }
+        status: { $ref: "#/components/schemas/AssetStatus" }
+        proof_method: { type: string, enum: [dns_txt, https_file, cloud_role, external] }
+        proof_record: { type: string, description: "The exact TXT value or file line, `kestiro-verify=<token>`." }
+        verify_file_path: { type: string, const: /.well-known/kestiro-verify.txt }
+        dns_names:
+          type: array
+          items: { type: string }
+          description: "Where Kestiro looks for the TXT record, in order: the host, then `_kestiro-verify.<host>` for names that cannot carry TXT records (Go `assets.checkDNS`). Domains and hosts only."
+        verify_file_url: { type: string, format: uri, description: "The full URL Kestiro fetches for the file method. Domains, hosts and URLs only." }
+        verified_at: { type: string, format: date-time }
+        expires_at: { type: string, format: date-time, description: "Proof is valid for 30 days." }
+        last_checked_at: { type: string, format: date-time }
+        last_error: { type: string }
+        created_at: { type: string, format: date-time }
+    AssetPage:
+      allOf:
+        - $ref: "#/components/schemas/PageMeta"
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: "#/components/schemas/Asset" } }
+    AssetVerifyResult:
+      type: object
+      description: "Go `assets.VerifyResult`."
+      required: [asset, verified, tried]
+      properties:
+        asset: { $ref: "#/components/schemas/Asset" }
+        verified: { type: boolean }
+        method: { type: string }
+        tried: { type: array, items: { type: string } }
+        problems: { type: array, items: { type: string } }
+        revoked: { type: boolean }
+
+    # ------------------------------------------------------------ reports
+    GenerateReportRequest:
+      type: object
+      required: [kind, format]
+      properties:
+        kind: { type: string, enum: [findings, executive, evidence_pack, guard_sessions, recovery, incident] }
+        format: { type: string, enum: [pdf, html, md, csv, json, sarif, zip] }
+        project_id: { type: string }
+        subject: { $ref: "#/components/schemas/SubjectRef" }
+        filters: { type: object, additionalProperties: true, description: "Same keys as GET /findings." }
+    Report:
+      type: object
+      required: [id, kind, format, status, created_at]
+      properties:
+        id: { type: string }
+        kind: { type: string }
+        format: { type: string }
+        title: { type: string }
+        status: { type: string, enum: [queued, generating, ready, failed] }
+        size_bytes: { type: integer }
+        filename: { type: string }
+        signed: { type: boolean, description: "Comes with a signed evidence file." }
+        created_at: { type: string, format: date-time }
+        ready_at: { type: string, format: date-time }
+        error: { $ref: "#/components/schemas/Problem" }
+    ReportPage:
+      allOf:
+        - $ref: "#/components/schemas/PageMeta"
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: "#/components/schemas/Report" } }
+
+    # ------------------------------------------------------------ evidence (Go: evidence.Report)
+    EvidenceVerification:
+      type: object
+      required: [result, reasons, checked_at]
+      properties:
+        result: { type: string, enum: [valid, invalid, inconclusive] }
+        reasons: { type: array, items: { type: string } }
+        key_id: { type: string }
+        kind: { type: string, description: "Predicate kind: finding-proof, recovery, guard-session ..." }
+        tool: { type: string }
+        tool_version: { type: string }
+        commit: { type: string }
+        signed_at: { type: string, format: date-time }
+        subjects:
+          type: array
+          items:
+            type: object
+            required: [name, sha256, ok]
+            properties:
+              name: { type: string }
+              sha256: { type: string }
+              ok: { type: boolean }
+        checked_at: { type: string, format: date-time }
+
+    # ------------------------------------------------------------ settings
+    ModelInfo:
+      type: object
+      required: [ref, provider, model, local, price_known]
+      properties:
+        ref: { type: string, description: "`provider:model`" }
+        provider: { type: string }
+        model: { type: string }
+        label: { type: string }
+        local: { type: boolean }
+        price_known: { type: boolean }
+        input_per_mtok: { type: number }
+        output_per_mtok: { type: number }
+    ProviderInfo:
+      type: object
+      required: [id, kind, key_configured, local]
+      properties:
+        id: { type: string }
+        kind: { type: string, description: "anthropic, openai, gemini, openai_compatible ..." }
+        name: { type: string }
+        base_url: { type: string }
+        key_configured: { type: boolean, description: "A key for this provider is stored (keychain, key file or environment). False for a provider that needs no key and has none; `key_source` is then `not_needed`." }
+        key_source: { type: string, enum: [keychain, file, env, none, not_needed], description: "Where the stored key comes from. `none`: the provider needs a key and none is stored. `not_needed`: the provider needs no key (for example a model running on this computer) and none is stored." }
+        local: { type: boolean }
+    ModelChoice:
+      type: object
+      properties:
+        default: { type: string }
+        verifier: { type: string }
+        local: { type: string }
+        fallbacks: { type: array, items: { type: string } }
+    ModelSettings:
+      allOf:
+        - $ref: "#/components/schemas/ModelChoice"
+        - type: object
+          required: [providers, models]
+          properties:
+            routing: { type: string, description: "local (the models set here) or kestiro (Kestiro AI credits for tasks without a model of their own)." }
+            providers: { type: array, items: { $ref: "#/components/schemas/ProviderInfo" } }
+            models: { type: array, items: { $ref: "#/components/schemas/ModelInfo" } }
+    ModelTestResult:
+      type: object
+      required: [ok, model]
+      properties:
+        ok: { type: boolean }
+        model: { type: string }
+        latency_ms: { type: integer }
+        cost_usd: { type: number }
+        error_kind: { type: string, enum: [auth, rate_limit, not_found, timeout, network, server, unknown] }
+        message: { type: string }
+    AICheckSettings:
+      type: object
+      description: Guard's optional AI result check. Go `config.AICheck`. Off unless turned on, because it sends tool results to the model.
+      required: [enabled, model, timeout_seconds]
+      properties:
+        enabled: { type: boolean }
+        model: { type: string, description: "`provider:model`, required when enabled." }
+        timeout_seconds: { type: integer, minimum: 0, description: "Seconds to wait for one check; 0 uses the default." }
+    GuardSettings:
+      type: object
+      required: [ai_check, models, default_timeout_seconds, max_timeout_seconds]
+      properties:
+        ai_check: { $ref: "#/components/schemas/AICheckSettings" }
+        models: { type: array, items: { $ref: "#/components/schemas/ModelInfo" }, description: "Models already configured, offered as the check's model." }
+        default_timeout_seconds: { type: integer }
+        max_timeout_seconds: { type: integer }
+    BudgetLimits:
+      type: object
+      description: USD caps; 0 means no cap. Go `config.Budget`.
+      required: [per_command_usd, per_day_usd, per_month_usd, alert_at]
+      properties:
+        per_command_usd: { type: number, minimum: 0 }
+        per_day_usd: { type: number, minimum: 0 }
+        per_month_usd: { type: number, minimum: 0 }
+        alert_at: { type: number, minimum: 0.1, maximum: 1, description: "Share of a cap that raises an alert." }
+    BudgetSettings:
+      allOf:
+        - $ref: "#/components/schemas/BudgetLimits"
+        - type: object
+          required: [windows, usage]
+          properties:
+            windows:
+              type: array
+              description: "Go `budget.WindowStatus`."
+              items:
+                type: object
+                required: [window, period, limit_usd, spent_usd, remaining_usd]
+                properties:
+                  window: { type: string, enum: [job, day, month, team] }
+                  team: { type: string }
+                  period: { type: string }
+                  limit_usd: { type: number }
+                  spent_usd: { type: number }
+                  remaining_usd: { type: number }
+            usage:
+              type: array
+              description: "This month, Go `budget.Usage`."
+              items:
+                type: object
+                required: [provider, model, calls, input_tokens, output_tokens, cost_usd]
+                properties:
+                  provider: { type: string }
+                  model: { type: string }
+                  calls: { type: integer }
+                  input_tokens: { type: integer }
+                  output_tokens: { type: integer }
+                  cost_usd: { type: number }
+    EnvironmentAutomation:
+      type: object
+      required: [environment, level, max_level, default_max_level]
+      properties:
+        environment: { $ref: "#/components/schemas/Environment" }
+        level: { $ref: "#/components/schemas/AutomationLevel" }
+        max_level: { $ref: "#/components/schemas/AutomationLevel" }
+        default_max_level:
+          allOf: [{ $ref: "#/components/schemas/AutomationLevel" }]
+          description: "lab 4, staging 3, production 2."
+        raised:
+          type: object
+          description: Present while max_level is above the default.
+          required: [by, reason, at]
+          properties:
+            by: { $ref: "#/components/schemas/Actor" }
+            reason: { type: string }
+            at: { type: string, format: date-time }
+    AutomationSettings:
+      type: object
+      required: [environments, can_raise]
+      properties:
+        environments: { type: array, items: { $ref: "#/components/schemas/EnvironmentAutomation" } }
+        can_raise: { type: boolean, description: "This user may raise maximums (Owner)." }
+    NotificationChannel:
+      type: string
+      enum: [slack, email, webhook, desktop]
+    NotificationEvents:
+      type: object
+      required: [critical_findings, approvals, kill_switch, budget, recovery, desktop]
+      properties:
+        critical_findings: { type: boolean }
+        approvals: { type: boolean }
+        kill_switch: { type: boolean }
+        budget: { type: boolean }
+        recovery: { type: boolean }
+        desktop: { type: boolean, description: "Browser notifications from this console." }
+    NotificationSettings:
+      allOf:
+        - $ref: "#/components/schemas/NotificationEvents"
+        - type: object
+          required: [channels]
+          properties:
+            channels:
+              type: array
+              items:
+                type: object
+                required: [channel, configured]
+                properties:
+                  channel: { $ref: "#/components/schemas/NotificationChannel" }
+                  configured: { type: boolean }
+                  label: { type: string, description: "Safe to show: `#security`, `alerts@example.com`, `hooks.example.com`." }
+                  last_delivery:
+                    type: object
+                    properties:
+                      ok: { type: boolean }
+                      at: { type: string, format: date-time }
+                      error: { type: string }
+    NotificationTestResult:
+      type: object
+      required: [ok, channel]
+      properties:
+        ok: { type: boolean }
+        channel: { $ref: "#/components/schemas/NotificationChannel" }
+        message: { type: string }
+    Preferences:
+      type: object
+      required: [sound_enabled, theme, quality_3d]
+      properties:
+        sound_enabled: { type: boolean, default: false }
+        theme: { type: string, enum: [system, dark, light], default: dark }
+        quality_3d: { type: string, enum: ["off", "low", "high"], default: low }
+
+    # ------------------------------------------------------------ coverage
+    CoverageDomainKey:
+      type: string
+      enum: [code_supply_chain, ci_cd, apps_apis, ai_agents, identity, cloud_kubernetes, endpoints_servers, network_edge, data_saas, email_domains, backups_recovery, third_parties]
+    CoverageState:
+      type: string
+      enum: [protected, can_act, monitored, not_covered]
+      description: "Shown as Protected, Kestiro can act, Monitored only, Not covered."
+    CoverageDomain:
+      type: object
+      required: [key, name, state, controls, open_findings]
+      properties:
+        key: { $ref: "#/components/schemas/CoverageDomainKey" }
+        name: { type: string, description: "Customer name, e.g. `Code and supply chain`." }
+        state:
+          allOf:
+            - $ref: "#/components/schemas/CoverageState"
+          description: "Computed from the declared controls plus Kestiro's layers that are running now (see Control). A declared `owned` Kestiro layer counts only for what it really does here."
+        controls: { type: integer, description: "Controls counted for the area, Kestiro's running layers included." }
+        open_findings: { type: integer }
+        open_confirmed_critical: { type: integer }
+        how_to_cover:
+          type: object
+          description: Present when not fully covered.
+          properties:
+            title: { type: string }
+            command: { type: string }
+            doc_url: { type: string, format: uri }
+    Coverage:
+      type: object
+      required: [domains, summary]
+      properties:
+        domains: { type: array, minItems: 12, maxItems: 12, items: { $ref: "#/components/schemas/CoverageDomain" } }
+        summary:
+          type: object
+          required: [protected, can_act, monitored, not_covered]
+          properties:
+            protected: { type: integer }
+            can_act: { type: integer }
+            monitored: { type: integer }
+            not_covered: { type: integer }
+    Control:
+      type: object
+      description: |
+        A control covering an area: a line of the controls file, or one of Kestiro's own layers
+        that is running now (`vendor: kestiro`). Kestiro's layers come from what runs, not from the
+        file: Guard (AI agents; `can_act` when at least one agent's calls are decided in enforce mode,
+        `monitored` when every agent runs in monitor mode), Recovery (data stores; `can_act` while it
+        records changes it can undo) and scans (code; `monitored` once a scan finished). A layer the
+        file does not name has `kind: kestiro`; a layer the file declares as `owned` keeps its line and
+        shows what really runs (`not_covered` and health `offline` when it does not run here).
+        `detail` says what the layer does, in plain words.
+      required: [id, domain, name, state, health]
+      properties:
+        id: { type: string }
+        domain: { $ref: "#/components/schemas/CoverageDomainKey" }
+        name: { type: string }
+        vendor: { type: string, description: "`kestiro` for Kestiro's own layers." }
+        kind: { type: string, description: "The declared mode (owned, commanded, watched), or `kestiro` for a running Kestiro layer the controls file does not name." }
+        state: { $ref: "#/components/schemas/CoverageState" }
+        health: { type: string, enum: [healthy, degraded, offline, unknown] }
+        detail: { type: string }
+        last_verified_at: { type: string, format: date-time }
+    ControlPage:
+      allOf:
+        - $ref: "#/components/schemas/PageMeta"
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: "#/components/schemas/Control" } }
+    Playbook:
+      type: object
+      required: [id, name, trigger, actions, level, max_level, enabled]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        trigger: { type: string }
+        actions: { type: array, items: { type: string } }
+        level: { $ref: "#/components/schemas/AutomationLevel" }
+        max_level: { $ref: "#/components/schemas/AutomationLevel" }
+        scope: { type: string, description: "Critical systems it may touch." }
+        enabled: { type: boolean }
+        approved_by: { $ref: "#/components/schemas/Actor" }
+        simulation:
+          oneOf:
+            - type: "null"
+            - type: object
+              required: [status]
+              properties:
+                status: { type: string, enum: [running, done, failed] }
+                ran_at: { type: string, format: date-time }
+                events_replayed: { type: integer }
+                would_act: { type: integer }
+                would_hold: { type: integer }
+                report_id: { type: string }
+    IntelAlert:
+      type: object
+      description: |
+        An early-warning alert: a new or newly dangerous public advisory affecting one of the
+        project's dependencies. `priority_text` is the words to show ("Act now (exploited in the
+        wild)" for a flaw being exploited). An auto-opened alert is a lead, never a verified finding.
+      required: [id, priority, priority_text, project, advisory, ecosystem, package, version, title, reason, signal_at, created_at, acknowledged]
+      properties:
+        id: { type: string }
+        priority: { type: string, enum: [P0, P1, P2, P3] }
+        priority_text: { type: string, description: "Customer-facing priority; P0 reads \"Act now (exploited in the wild)\"." }
+        project: { type: string }
+        advisory: { type: string }
+        ecosystem: { type: string }
+        package: { type: string }
+        version: { type: string }
+        title: { type: string }
+        reason: { type: string }
+        signal_at: { type: string, format: date-time }
+        created_at: { type: string, format: date-time }
+        acknowledged: { type: boolean }
+        acknowledged_at: { type: string, format: date-time }
+
+    # ------------------------------------------------------------ incidents
+    IncidentStatus:
+      type: string
+      enum: [open, contained, recovered, closed]
+    Incident:
+      type: object
+      required: [id, title, kind, severity, status, started_at]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        kind: { type: string }
+        severity: { $ref: "#/components/schemas/Severity" }
+        status: { $ref: "#/components/schemas/IncidentStatus" }
+        started_at: { type: string, format: date-time }
+        detected_at: { type: string, format: date-time }
+        detected_by: { type: string }
+        contained_at: { type: string, format: date-time }
+        closed_at: { type: string, format: date-time }
+        impact_customers: { type: integer }
+        impact_revenue: { $ref: "#/components/schemas/Money" }
+        recovery_ids: { type: array, items: { type: string } }
+        next_deadline_at: { type: string, format: date-time }
+    IncidentPage:
+      allOf:
+        - $ref: "#/components/schemas/PageMeta"
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: "#/components/schemas/Incident" } }
+    TimelineEntry:
+      type: object
+      required: [id, ts, kind, title, actor]
+      properties:
+        id: { type: string }
+        ts: { type: string, format: date-time }
+        kind: { type: string }
+        title: { type: string }
+        detail: { type: string }
+        actor: { $ref: "#/components/schemas/Actor" }
+        subject: { $ref: "#/components/schemas/SubjectRef" }
+    TimelinePage:
+      allOf:
+        - $ref: "#/components/schemas/PageMeta"
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: "#/components/schemas/TimelineEntry" } }
+    Deadline:
+      type: object
+      required: [id, regime, label, started_at, due_at, status]
+      properties:
+        id: { type: string }
+        regime: { type: string, enum: [gdpr, nis2, dora, cra, sec, hipaa, state_breach, other] }
+        label: { type: string, description: "e.g. `GDPR: notify the supervisory authority`." }
+        started_at: { type: string, format: date-time }
+        due_at: { type: string, format: date-time }
+        status: { type: string, enum: [running, drafted, filed, missed, not_required] }
+        draft_report_id: { type: string }
+        filed_by: { $ref: "#/components/schemas/Actor" }
+        filed_at: { type: string, format: date-time }
+        reference: { type: string }
+        recipient: { type: string, description: "Who the notice goes to (Go `incident.Clock.Recipient`), e.g. the supervisory authority." }
+        legal_reference: { type: string, description: "The rule that sets the deadline, e.g. `GDPR Art. 33`." }
+        content: { type: string, description: "What the notice must contain, in plain words." }
+        note: { type: string }
+
+    # ------------------------------------------------------------ findings: bulk changes and saved views
+    BulkStatusRequest:
+      type: object
+      required: [ids, status]
+      properties:
+        ids: { type: array, minItems: 1, maxItems: 10000, items: { type: string }, description: "Finding `uid`s." }
+        status: { type: string, enum: [open, accepted, not_reproduced, fixed] }
+        reason: { type: string }
+        approver: { type: string }
+        expires_at: { type: string, format: date-time }
+    BulkStatusResult:
+      type: object
+      required: [updated, failed, results]
+      properties:
+        updated: { type: integer }
+        failed: { type: integer }
+        results:
+          type: array
+          items:
+            type: object
+            required: [uid, ok]
+            properties:
+              uid: { type: string }
+              id: { type: string, description: "`KST-12`" }
+              ok: { type: boolean }
+              previous_status: { $ref: "#/components/schemas/FindingStatus" }
+              status: { $ref: "#/components/schemas/FindingStatus" }
+              error: { $ref: "#/components/schemas/Problem" }
+        undo_token: { type: [string, "null"], description: "null when nothing changed, and in undo responses." }
+        undo_expires_at: { type: string, format: date-time }
+    SavedView:
+      type: object
+      required: [id, name, query, builtin]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        query: { type: string, description: "The filter query as typed in the console, e.g. `severity:critical proof:confirmed status:open`." }
+        sort: { type: string, enum: [priority, severity, newest, oldest, file] }
+        builtin: { type: boolean }
+        created_at: { type: string, format: date-time }
+    SavedViewInput:
+      type: object
+      required: [name, query]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 60 }
+        query: { type: string, maxLength: 500 }
+        sort: { type: string, enum: [priority, severity, newest, oldest, file] }

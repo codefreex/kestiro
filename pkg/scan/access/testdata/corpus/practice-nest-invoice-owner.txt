@@ -1,0 +1,51 @@
+rule: other-users-record
+kind: logic
+-- src/invoices.controller.ts --
+import { Controller, Get, Param, Req, UseGuards, NotFoundException } from '@nestjs/common';
+import { AuthGuard } from '@nestjs/passport';
+import { InvoicesService } from './invoices.service';
+
+@UseGuards(AuthGuard('jwt'))
+@Controller('invoices')
+export class InvoicesController {
+  constructor(private readonly invoices: InvoicesService) {}
+
+  @Get()
+  mine(@Req() req) {
+    return this.invoices.forUser(req.user.sub);
+  }
+
+  @Get(':id')
+  async one(@Param('id') id: string, @Req() req) {
+-|    const invoice = await this.invoices.byId(id);
++|    const invoice = await this.invoices.byId(id, req.user.sub);
+    if (!invoice) throw new NotFoundException();
+    return invoice;
+  }
+}
+-- src/invoices.service.ts --
+import { Injectable } from '@nestjs/common';
+import { PrismaService } from './prisma.service';
+
+@Injectable()
+export class InvoicesService {
+  constructor(private prisma: PrismaService) {}
+
+  forUser(customerId: string) {
+    return this.prisma.invoice.findMany({ where: { customerId }, orderBy: { createdAt: 'desc' } });
+  }
+
+-|  byId(id: string) {
+-|    return this.prisma.invoice.findUnique({ where: { id }, include: { lines: true } });
+-|  }
++|  byId(id: string, customerId: string) {
++|    return this.prisma.invoice.findFirst({ where: { id, customerId }, include: { lines: true } });
++|  }
+}
+-- src/prisma.service.ts --
+import { Injectable, OnModuleInit } from '@nestjs/common';
+import { PrismaClient } from '@prisma/client';
+@Injectable()
+export class PrismaService extends PrismaClient implements OnModuleInit {
+  async onModuleInit() { await this.$connect(); }
+}

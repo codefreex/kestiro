@@ -1,0 +1,64 @@
+want: GET /api/projects signed in, owner
+want: DELETE /api/projects/{id} signed in, owner
+want: POST /api/legacy/export signed in, role
+want: renameProject() signed in, owner
+-- package.json --
+{"dependencies": {"next": "^14.0.0", "next-auth": "^4.24.0", "@prisma/client": "^5.0.0"}}
+-- lib/session.ts --
+import { getServerSession } from 'next-auth';
+import { authOptions } from './auth';
+
+export async function currentUser() {
+  const session = await getServerSession(authOptions);
+  return session?.user ?? null;
+}
+-- app/api/projects/route.ts --
+import { NextResponse } from 'next/server';
+import { prisma } from '@/lib/prisma';
+import { currentUser } from '@/lib/session';
+
+export async function GET() {
+  const user = await currentUser();
+  if (!user) return NextResponse.json({ error: 'sign in first' }, { status: 401 });
+  return NextResponse.json(await prisma.project.findMany({ where: { ownerId: user.id } }));
+}
+-- app/api/projects/[id]/route.ts --
+import { NextResponse } from 'next/server';
+import { prisma } from '@/lib/prisma';
+import { currentUser } from '@/lib/session';
+
+export async function DELETE(req: Request, { params }: { params: { id: string } }) {
+  const user = await currentUser();
+  if (!user) return NextResponse.json({ error: 'sign in first' }, { status: 401 });
+  await prisma.project.deleteMany({ where: { id: params.id, ownerId: user.id } });
+  return new NextResponse(null, { status: 204 });
+}
+-- pages/api/legacy/export.ts --
+import type { NextApiRequest, NextApiResponse } from 'next';
+import { getServerSession } from 'next-auth';
+import { authOptions } from '../../../lib/auth';
+import { prisma } from '../../../lib/prisma';
+
+export default async function handler(req: NextApiRequest, res: NextApiResponse) {
+  if (req.method !== 'POST') return res.status(405).end();
+  const session = await getServerSession(req, res, authOptions);
+  if (!session) return res.status(401).end();
+  if (session.user.role !== 'admin') return res.status(403).end();
+  res.json(await prisma.project.findMany());
+}
+-- app/actions.ts --
+'use server';
+import { prisma } from '@/lib/prisma';
+import { currentUser } from '@/lib/session';
+
+export async function renameProject(id: string, name: string) {
+  const user = await currentUser();
+  if (!user) throw new Error('sign in first');
+  await prisma.project.updateMany({ where: { id, ownerId: user.id }, data: { name } });
+}
+-- prisma/schema.prisma --
+model Project {
+  id      String @id @default(cuid())
+  name    String
+  ownerId String
+}

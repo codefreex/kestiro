@@ -1,0 +1,25 @@
+rule: open-row-rules
+kind: access
+-- supabase/migrations/20260110_init.sql --
+create table public.profiles (
+  id uuid primary key references auth.users (id),
+  full_name text,
+  tax_number text
+);
+alter table public.profiles enable row level security;
+create policy "own profile" on public.profiles for select to authenticated using ((select auth.uid()) = id);
+create policy "edit own profile" on public.profiles for update to authenticated using ((select auth.uid()) = id) with check ((select auth.uid()) = id);
+
+create table public.invoices (
+  id bigint generated always as identity primary key,
+  owner uuid not null references auth.users (id),
+  amount numeric not null
+);
+alter table public.invoices enable row level security;
+create policy "read invoices" on public.invoices for select to authenticated
+-|  using (auth.role() = 'authenticated');
++|  using ((select auth.uid()) = owner);
+create policy "add own invoices" on public.invoices for insert to authenticated with check ((select auth.uid()) = owner);
+-- src/lib/supabase.ts --
+import { createClient } from '@supabase/supabase-js';
+export const supabase = createClient(import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_SUPABASE_ANON_KEY);

@@ -1,0 +1,11 @@
+{
+  "name": "kestiro/protect",
+  "description": "Protects a PHP app from the inside: checks requests, and the dangerous calls they lead to.",
+  "type": "library",
+  "license": "Apache-2.0",
+  "homepage": "https://kestiro.io",
+  "require": { "php": ">=8.0", "ext-tokenizer": "*", "ext-json": "*" },
+  "suggest": { "ext-sodium": "Checks signed settings faster", "ext-curl": "Shorter waits when Kestiro is away" },
+  "autoload": { "files": ["src/load.php"] },
+  "scripts": { "test": ["@php tests/vectors.php", "@php tests/app.php"] }
+}

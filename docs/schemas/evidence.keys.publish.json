@@ -1,0 +1,92 @@
+{
+  "$defs": {
+    "evidence.KeyList": {
+      "properties": {
+        "format": {
+          "type": "string"
+        },
+        "keys": {
+          "items": {
+            "$ref": "#/$defs/evidence.PublishedKey"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "owner": {
+          "type": "string"
+        },
+        "updated": {
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "format",
+        "keys",
+        "owner",
+        "updated"
+      ],
+      "type": "object"
+    },
+    "evidence.PublishedKey": {
+      "properties": {
+        "algorithm": {
+          "type": "string"
+        },
+        "key_id": {
+          "type": "string"
+        },
+        "public_key": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "revoked_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "since": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "status": {
+          "type": "string"
+        },
+        "use": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "algorithm",
+        "key_id",
+        "public_key",
+        "status",
+        "use"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/evidence.keys.publish.json",
+  "$ref": "#/$defs/evidence.KeyList",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Print your public keys as a list others can check your proof with",
+  "title": "kestiro evidence keys publish --json",
+  "x-kestiro-output": "document"
+}

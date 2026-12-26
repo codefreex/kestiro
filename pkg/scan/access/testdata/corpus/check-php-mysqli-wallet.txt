@@ -1,0 +1,39 @@
+rule: race-on-balance
+kind: logic
+-- withdraw.php --
+<?php
+session_set_cookie_params(['samesite' => 'Strict']);
+session_start();
+require 'db.php';
+if (!isset($_SESSION['user_id'])) {
+    http_response_code(401);
+    exit('Please sign in');
+}
+$amount = (int) $_POST['amount'];
+if ($amount <= 0) {
+    http_response_code(400);
+    exit('Bad amount');
+}
+$uid = (int) $_SESSION['user_id'];
++|$conn->begin_transaction();
+-|$stmt = $conn->prepare('SELECT balance FROM accounts WHERE user_id = ?');
++|$stmt = $conn->prepare('SELECT balance FROM accounts WHERE user_id = ? FOR UPDATE');
+$stmt->bind_param('i', $uid);
+$stmt->execute();
+$account = $stmt->get_result()->fetch_assoc();
+if ($account['balance'] < $amount) {
++|    $conn->rollback();
+    exit('Not enough money');
+}
+$new = $account['balance'] - $amount;
+$stmt = $conn->prepare('UPDATE accounts SET balance = ? WHERE user_id = ?');
+$stmt->bind_param('ii', $new, $uid);
+$stmt->execute();
+$stmt = $conn->prepare('INSERT INTO payouts (user_id, amount) VALUES (?, ?)');
+$stmt->bind_param('ii', $uid, $amount);
+$stmt->execute();
++|$conn->commit();
+echo 'Done';
+-- db.php --
+<?php
+$conn = new mysqli(getenv('DB_HOST'), getenv('DB_USER'), getenv('DB_PASS'), 'bank');

@@ -1,0 +1,81 @@
+{
+  "$defs": {
+    "ti.Alert": {
+      "properties": {
+        "acknowledged_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "advisory": {
+          "type": "string"
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "ecosystem": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "package": {
+          "type": "string"
+        },
+        "priority": {
+          "type": "string"
+        },
+        "project": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "signal_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "advisory",
+        "created_at",
+        "ecosystem",
+        "id",
+        "package",
+        "priority",
+        "project",
+        "reason",
+        "signal_at",
+        "title",
+        "version"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/coverage.intel.alerts.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "List early-warning alerts for this project",
+  "properties": {
+    "alerts": {
+      "items": {
+        "$ref": "#/$defs/ti.Alert"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "alerts"
+  ],
+  "title": "kestiro coverage intel alerts --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

@@ -1,0 +1,138 @@
+{
+  "$defs": {
+    "resilience.Repair": {
+      "properties": {
+        "approval_id": {
+          "type": "string"
+        },
+        "approved_by": {
+          "type": "string"
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "digest": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "item_id": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "run_id": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "steps": {
+          "items": {
+            "$ref": "#/$defs/resilience.RepairStep"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "updated_at": {
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "approval_id",
+        "approved_by",
+        "created_at",
+        "digest",
+        "id",
+        "item_id",
+        "note",
+        "run_id",
+        "status",
+        "steps",
+        "updated_at"
+      ],
+      "type": "object"
+    },
+    "resilience.RepairStep": {
+      "properties": {
+        "case": {
+          "type": "string"
+        },
+        "detail": {
+          "type": "string"
+        },
+        "from": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "key": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "link": {
+          "type": "string"
+        },
+        "place": {
+          "type": "string"
+        },
+        "row": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string"
+        },
+        "store": {
+          "type": "boolean"
+        },
+        "table": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "to": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "case",
+        "kind",
+        "state",
+        "text"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/repairs.undo.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/resilience.Repair"
+    },
+    {
+      "type": "null"
+    }
+  ],
+  "description": "Plan to take a repair back",
+  "title": "kestiro repairs undo --json",
+  "x-kestiro-output": "document"
+}

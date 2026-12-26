@@ -1,0 +1,33 @@
+rule: repeatable-benefit
+kind: logic
+-- vote.php --
+<?php
+require __DIR__ . '/inc/boot.php';
+
+if (empty($_SESSION['uid'])) {
+    header('Location: login.php');
+    exit;
+}
+if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !hash_equals($_SESSION['csrf'], $_POST['csrf'] ?? '')) {
+    http_response_code(400);
+    exit;
+}
+$option = (int) $_POST['option'];
++|$seen = $pdo->prepare('INSERT IGNORE INTO ballots (poll_id, user_id) SELECT poll_id, ? FROM poll_options WHERE id = ?');
++|$seen->execute([$_SESSION['uid'], $option]);
++|if ($seen->rowCount() === 0) {
++|    exit('You voted already.');
++|}
+$pdo->prepare('UPDATE poll_options SET votes = votes + 1 WHERE id = ?')->execute([$option]);
+header('Location: polls.php');
+-- inc/boot.php --
+<?php
+session_set_cookie_params(['httponly' => true, 'secure' => true, 'samesite' => 'Lax']);
+session_start();
+$_SESSION['csrf'] ??= bin2hex(random_bytes(16));
+$pdo = new PDO(getenv('DB_DSN'), getenv('DB_USER'), getenv('DB_PASS'), [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+-- schema.sql --
+CREATE TABLE users (id INT PRIMARY KEY AUTO_INCREMENT, email VARCHAR(190) NOT NULL UNIQUE, password_hash VARCHAR(255) NOT NULL);
+CREATE TABLE polls (id INT PRIMARY KEY AUTO_INCREMENT, title VARCHAR(190) NOT NULL);
+CREATE TABLE poll_options (id INT PRIMARY KEY AUTO_INCREMENT, poll_id INT NOT NULL, label VARCHAR(190) NOT NULL, votes INT NOT NULL DEFAULT 0);
+CREATE TABLE ballots (poll_id INT NOT NULL, user_id INT NOT NULL, PRIMARY KEY (poll_id, user_id));

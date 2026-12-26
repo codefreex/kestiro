@@ -1,0 +1,28 @@
+rule: mass-assignment
+kind: logic
+-- user.model.js --
+const { Schema, model } = require('mongoose');
+
+module.exports = model('User', new Schema({
+  email: { type: String, unique: true },
+  displayName: String,
+  bio: String,
+  isAdmin: { type: Boolean, default: false },
+}));
+-- index.js --
+const express = require('express');
+const passport = require('passport');
+const User = require('./user.model');
+
+const app = express();
+app.use(express.json());
+app.use(passport.initialize());
+
+app.patch('/me', passport.authenticate('jwt', { session: false }), async (req, res) => {
+-|  const user = await User.findByIdAndUpdate(req.user._id, { ...req.body }, { new: true });
++|  const { displayName, bio } = req.body;
++|  const user = await User.findByIdAndUpdate(req.user._id, { displayName, bio }, { new: true });
+  res.json({ displayName: user.displayName, bio: user.bio });
+});
+
+app.listen(3000);

@@ -1,0 +1,47 @@
+{
+  "$defs": {
+    "cli.check": {
+      "properties": {
+        "detail": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "detail",
+        "name",
+        "ok"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/coverage.validate.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Check that connected controls answer and your credentials work (read-only)",
+  "properties": {
+    "checks": {
+      "items": {
+        "$ref": "#/$defs/cli.check"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "failed": {
+      "type": "integer"
+    }
+  },
+  "required": [
+    "checks",
+    "failed"
+  ],
+  "title": "kestiro coverage validate --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

@@ -1,0 +1,108 @@
+openapi: 3.1.0
+info:
+  title: Kestiro local API, owners and code graph (fragment)
+  version: "0.1.0"
+  summary: Who looks after each finding, and a local map of functions and calls.
+  description: |
+    A fragment of `docs/api/local-api.openapi.yaml`. Handlers are registered in
+    `mountOwners` (`cli/internal/api/routes_owners.go`).
+  license:
+    name: Apache-2.0
+    identifier: Apache-2.0
+x-kestiro-fragment:
+  work_package: owners-graph
+  mount: mountOwners
+  path_prefixes: ["/projects/{project_id}/owners", "/projects/{project_id}/codegraph"]
+servers:
+  - url: http://127.0.0.1:7420/api/v1
+security:
+  - session: []
+    sessionSecret: []
+tags:
+  - name: owners
+  - name: code-graph
+
+paths:
+  /projects/{project_id}/owners:
+    parameters:
+      - $ref: "../local-api.openapi.yaml#/components/parameters/ProjectId"
+    get:
+      tags: [owners]
+      operationId: getProjectOwners
+      x-kestiro-status: implemented
+      summary: CODEOWNERS and the owner of each finding.
+      responses:
+        "200":
+          description: Owners of this project.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectOwners" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+    post:
+      tags: [owners]
+      operationId: applyProjectOwners
+      x-kestiro-status: implemented
+      summary: Write worked-out owners onto findings a person has not assigned.
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      responses:
+        "200":
+          description: Owners after the write.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectOwners" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /projects/{project_id}/codegraph:
+    parameters:
+      - $ref: "../local-api.openapi.yaml#/components/parameters/ProjectId"
+    get:
+      tags: [code-graph]
+      operationId: getProjectCodeGraph
+      x-kestiro-status: implemented
+      summary: Functions, calls and imports of this project.
+      parameters:
+        - name: callers
+          in: query
+          schema: { type: string }
+        - name: callees
+          in: query
+          schema: { type: string }
+      responses:
+        "200":
+          description: The graph, or the callers or callees of one name.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CodeGraph" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+
+components:
+  schemas:
+    ProjectOwners:
+      type: object
+      required: [items]
+      properties:
+        codeowners: { type: object, additionalProperties: true }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/FindingOwner" }
+    FindingOwner:
+      type: object
+      required: [uid, id, file]
+      properties:
+        uid: { type: string }
+        id: { type: string }
+        file: { type: string }
+        assignee: { type: string }
+        owner_source: { type: string }
+        owner_why: { type: string }
+        suggested: { type: string }
+    CodeGraph:
+      type: object
+      properties:
+        root: { type: string }
+        nodes: { type: array, items: { type: object, additionalProperties: true } }
+        edges: { type: array, items: { type: object, additionalProperties: true } }
+        items: { type: array, items: { type: object, additionalProperties: true } }

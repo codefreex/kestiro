@@ -1,0 +1,56 @@
+rule: missing-role-check
+kind: access
+-- src/main/java/app/UserController.java --
+package app;
+
+import java.util.List;
+import java.util.Map;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/api/users")
+public class UserController {
+    private final UserRepository users;
+
+    public UserController(UserRepository users) {
+        this.users = users;
+    }
+
+    @GetMapping
+    @PreAuthorize("hasRole('ADMIN')")
+    public List<User> all() {
+        return users.findAll();
+    }
+
+-|    @PatchMapping("/{id}/role")
++|    @PreAuthorize("hasRole('ADMIN')")
++|    @PatchMapping("/{id}/role")
+    public ResponseEntity<Void> role(@PathVariable Long id, @RequestBody Map<String, String> body) {
+        User user = users.findById(id).orElseThrow();
+        user.setRole(Role.valueOf(body.get("role")));
+        users.save(user);
+        return ResponseEntity.noContent().build();
+    }
+}
+-- src/main/java/app/SecurityConfig.java --
+package app;
+
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.web.SecurityFilterChain;
+
+@Configuration
+@EnableMethodSecurity
+public class SecurityConfig {
+    @Bean
+    SecurityFilterChain chain(HttpSecurity http) throws Exception {
+        return http.csrf(c -> c.disable())
+            .authorizeHttpRequests(a -> a.requestMatchers("/api/login").permitAll().anyRequest().authenticated())
+            .oauth2ResourceServer(o -> o.jwt(j -> {}))
+            .build();
+    }
+}

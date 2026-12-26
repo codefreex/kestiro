@@ -1,0 +1,1344 @@
+{
+  "$defs": {
+    "budget.CostPlan": {
+      "properties": {
+        "budgets": {
+          "items": {
+            "$ref": "#/$defs/budget.WindowStatus"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "fits": {
+          "type": "boolean"
+        },
+        "high_usd": {
+          "type": "number"
+        },
+        "lines": {
+          "items": {
+            "$ref": "#/$defs/budget.PlanLine"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "low_usd": {
+          "type": "number"
+        },
+        "may_stop_early": {
+          "type": "boolean"
+        },
+        "notes": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "remaining_usd": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "budgets",
+        "fits",
+        "high_usd",
+        "lines",
+        "low_usd",
+        "may_stop_early",
+        "remaining_usd"
+      ],
+      "type": "object"
+    },
+    "budget.PlanLine": {
+      "properties": {
+        "calls": {
+          "type": "integer"
+        },
+        "high_usd": {
+          "type": "number"
+        },
+        "input_tokens": {
+          "type": "integer"
+        },
+        "label": {
+          "type": "string"
+        },
+        "low_usd": {
+          "type": "number"
+        },
+        "max_output_tokens": {
+          "type": "integer"
+        },
+        "model": {
+          "type": "string"
+        },
+        "price": {
+          "$ref": "#/$defs/budget.Price"
+        }
+      },
+      "required": [
+        "calls",
+        "high_usd",
+        "input_tokens",
+        "label",
+        "low_usd",
+        "max_output_tokens",
+        "model",
+        "price"
+      ],
+      "type": "object"
+    },
+    "budget.Price": {
+      "properties": {
+        "input_per_mtok": {
+          "type": "number"
+        },
+        "known": {
+          "type": "boolean"
+        },
+        "output_per_mtok": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "input_per_mtok",
+        "known",
+        "output_per_mtok"
+      ],
+      "type": "object"
+    },
+    "budget.WindowStatus": {
+      "properties": {
+        "limit_usd": {
+          "type": "number"
+        },
+        "period": {
+          "type": "string"
+        },
+        "remaining_usd": {
+          "type": "number"
+        },
+        "spent_usd": {
+          "type": "number"
+        },
+        "team": {
+          "type": "string"
+        },
+        "window": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "limit_usd",
+        "period",
+        "remaining_usd",
+        "spent_usd",
+        "window"
+      ],
+      "type": "object"
+    },
+    "cli.planOut": {
+      "properties": {
+        "checks": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "cost": {},
+        "files": {
+          "type": "integer"
+        },
+        "message": {
+          "type": "string"
+        },
+        "model_review": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/scan.ReviewPlan"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "pattern_findings": {
+          "type": "integer"
+        },
+        "profile": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/profile.Plan"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "checks",
+        "files",
+        "message",
+        "pattern_findings"
+      ],
+      "type": "object"
+    },
+    "cli.scanSummaryJSON": {
+      "properties": {
+        "accepted_from_suppressions": {
+          "type": "integer"
+        },
+        "files": {
+          "type": "integer"
+        },
+        "findings": {
+          "type": "integer"
+        },
+        "format": {
+          "type": "string"
+        },
+        "ingest": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/findings.IngestResult"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "model_review": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/scan.ReviewOutcome"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "new": {
+          "type": "integer"
+        },
+        "notes": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "report": {
+          "type": "string"
+        },
+        "scan_id": {
+          "type": "string"
+        },
+        "seen_before": {
+          "type": "integer"
+        },
+        "status": {
+          "type": "string"
+        },
+        "summary": {
+          "$ref": "#/$defs/report.Summary"
+        },
+        "upload": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/cloudclient.UploadResult"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "verify": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/verify.AutoResult"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "files",
+        "findings",
+        "new",
+        "scan_id",
+        "seen_before",
+        "status",
+        "summary"
+      ],
+      "type": "object"
+    },
+    "cloudclient.ProofOutcome": {
+      "properties": {
+        "display_id": {
+          "type": "string"
+        },
+        "fingerprint": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "machine": {
+          "type": "string"
+        },
+        "outcome": {
+          "type": "string"
+        },
+        "proof_id": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "fingerprint",
+        "outcome",
+        "reason"
+      ],
+      "type": "object"
+    },
+    "cloudclient.ProofSummary": {
+      "properties": {
+        "confirmed": {
+          "type": "integer"
+        },
+        "not_confirmed": {
+          "type": "integer"
+        },
+        "note": {
+          "type": "string"
+        },
+        "results": {
+          "items": {
+            "$ref": "#/$defs/cloudclient.ProofOutcome"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "sent": {
+          "type": "integer"
+        },
+        "skipped": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "confirmed",
+        "not_confirmed",
+        "sent",
+        "skipped"
+      ],
+      "type": "object"
+    },
+    "cloudclient.UploadResult": {
+      "properties": {
+        "created": {
+          "type": "integer"
+        },
+        "ids": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "project_created": {
+          "type": "boolean"
+        },
+        "project_id": {
+          "type": "string"
+        },
+        "proofs": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/cloudclient.ProofSummary"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reopened": {
+          "type": "integer"
+        },
+        "resolved": {
+          "type": "integer"
+        },
+        "total": {
+          "type": "integer"
+        },
+        "updated": {
+          "type": "integer"
+        },
+        "upload_id": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "created",
+        "ids",
+        "project_created",
+        "project_id",
+        "reopened",
+        "resolved",
+        "total",
+        "updated",
+        "upload_id",
+        "url"
+      ],
+      "type": "object"
+    },
+    "core.Location": {
+      "properties": {
+        "end_line": {
+          "type": "integer"
+        },
+        "file": {
+          "type": "string"
+        },
+        "snippet": {
+          "type": "string"
+        },
+        "start_line": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "file",
+        "start_line"
+      ],
+      "type": "object"
+    },
+    "findings.Acceptance": {
+      "properties": {
+        "accepted_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "accepted_by": {
+          "type": "string"
+        },
+        "approver": {
+          "type": "string"
+        },
+        "expires_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "accepted_at",
+        "approver",
+        "expires_at",
+        "reason"
+      ],
+      "type": "object"
+    },
+    "findings.ContextFactors": {
+      "properties": {
+        "currency": {
+          "type": "string"
+        },
+        "data": {
+          "type": "string"
+        },
+        "exploited_since": {
+          "type": "string"
+        },
+        "handles_money_or_personal_data": {
+          "type": "boolean"
+        },
+        "internet_exposed": {
+          "type": "boolean"
+        },
+        "likelihood": {
+          "type": "number"
+        },
+        "likelihood_date": {
+          "type": "string"
+        },
+        "money": {
+          "type": "number"
+        },
+        "money_how": {
+          "type": "string"
+        },
+        "money_serious": {
+          "type": "boolean"
+        },
+        "ransomware": {
+          "type": "boolean"
+        },
+        "reachable": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "handles_money_or_personal_data",
+        "internet_exposed",
+        "reachable"
+      ],
+      "type": "object"
+    },
+    "findings.Finding": {
+      "properties": {
+        "acceptance": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/findings.Acceptance"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "assignee": {
+          "type": "string"
+        },
+        "business_impact": {
+          "type": "string"
+        },
+        "business_impact_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "business_impact_by": {
+          "type": "string"
+        },
+        "confidence": {
+          "type": "number"
+        },
+        "context": {
+          "$ref": "#/$defs/findings.ContextFactors"
+        },
+        "context_score": {
+          "type": "number"
+        },
+        "cvss_vector": {
+          "type": "string"
+        },
+        "cwe": {
+          "type": "string"
+        },
+        "data_flow": {
+          "items": {
+            "$ref": "#/$defs/findings.FlowStep"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "data_flow_hash": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "evidence_key_id": {
+          "type": "string"
+        },
+        "evidence_ref": {
+          "type": "string"
+        },
+        "evidence_verified_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "fingerprint": {
+          "type": "string"
+        },
+        "first_seen": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "first_seen_scan": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "last_seen": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "last_seen_scan": {
+          "type": "string"
+        },
+        "location": {
+          "$ref": "#/$defs/core.Location"
+        },
+        "owner_source": {
+          "type": "string"
+        },
+        "owner_why": {
+          "type": "string"
+        },
+        "project_id": {
+          "type": "string"
+        },
+        "references": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "remediation": {
+          "type": "string"
+        },
+        "rule_id": {
+          "type": "string"
+        },
+        "seq": {
+          "type": "integer"
+        },
+        "severity": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "uid": {
+          "type": "string"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "confidence",
+        "context",
+        "context_score",
+        "description",
+        "fingerprint",
+        "first_seen",
+        "id",
+        "kind",
+        "label",
+        "last_seen",
+        "location",
+        "project_id",
+        "rule_id",
+        "seq",
+        "severity",
+        "source",
+        "status",
+        "title",
+        "uid",
+        "updated_at"
+      ],
+      "type": "object"
+    },
+    "findings.FlowStep": {
+      "properties": {
+        "file": {
+          "type": "string"
+        },
+        "line": {
+          "type": "integer"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "findings.IngestResult": {
+      "properties": {
+        "created": {
+          "type": "integer"
+        },
+        "downgraded": {
+          "type": "integer"
+        },
+        "ids": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "reopened": {
+          "type": "integer"
+        },
+        "seen_again": {
+          "type": "integer"
+        },
+        "skipped": {
+          "type": "integer"
+        },
+        "warnings": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "created",
+        "downgraded",
+        "ids",
+        "reopened",
+        "seen_again",
+        "skipped"
+      ],
+      "type": "object"
+    },
+    "findings.Project": {
+      "properties": {
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "default_branch": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "repo_url": {
+          "type": "string"
+        },
+        "root": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "created_at",
+        "id",
+        "name",
+        "root"
+      ],
+      "type": "object"
+    },
+    "findings.Scan": {
+      "properties": {
+        "budget_usd": {
+          "type": "number"
+        },
+        "commit": {
+          "type": "string"
+        },
+        "coverage_pct": {
+          "type": "number"
+        },
+        "findings": {
+          "type": "integer"
+        },
+        "finished_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "kinds": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "note": {
+          "type": "string"
+        },
+        "project_id": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        },
+        "spent_usd": {
+          "type": "number"
+        },
+        "started_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "budget_usd",
+        "coverage_pct",
+        "findings",
+        "id",
+        "kinds",
+        "project_id",
+        "source",
+        "spent_usd",
+        "started_at",
+        "status"
+      ],
+      "type": "object"
+    },
+    "profile.Plan": {
+      "properties": {
+        "budget_usd": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "depth": {
+          "type": "string"
+        },
+        "digest": {
+          "type": "string"
+        },
+        "exclude": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "file": {
+          "type": "string"
+        },
+        "history_commits": {
+          "type": "integer"
+        },
+        "instructions": {
+          "type": "string"
+        },
+        "model_review": {
+          "type": "boolean"
+        },
+        "profile": {
+          "type": "string"
+        },
+        "prove": {
+          "type": "boolean"
+        },
+        "review_files": {
+          "type": "integer"
+        },
+        "source": {
+          "type": "string"
+        },
+        "steps": {
+          "items": {
+            "$ref": "#/$defs/profile.Step"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "depth",
+        "model_review",
+        "profile",
+        "prove",
+        "source",
+        "steps"
+      ],
+      "type": "object"
+    },
+    "profile.Step": {
+      "properties": {
+        "check": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "check",
+        "name"
+      ],
+      "type": "object"
+    },
+    "report.Summary": {
+      "properties": {
+        "active": {
+          "type": "integer"
+        },
+        "active_by_severity": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "active_critical_high": {
+          "type": "integer"
+        },
+        "by_label": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "by_severity": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "by_status": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "confirmed": {
+          "type": "integer"
+        },
+        "total": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "active",
+        "active_by_severity",
+        "active_critical_high",
+        "by_label",
+        "by_severity",
+        "by_status",
+        "confirmed",
+        "total"
+      ],
+      "type": "object"
+    },
+    "report.jsonReport": {
+      "properties": {
+        "filters": {
+          "type": "string"
+        },
+        "findings": {
+          "items": {
+            "$ref": "#/$defs/findings.Finding"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "footer": {
+          "type": "string"
+        },
+        "generated_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "generator": {
+          "type": "string"
+        },
+        "project": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/findings.Project"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sample_data": {
+          "type": "boolean"
+        },
+        "scan": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/findings.Scan"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "schema": {
+          "type": "string"
+        },
+        "summary": {
+          "$ref": "#/$defs/report.Summary"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "findings",
+        "footer",
+        "generated_at",
+        "generator",
+        "schema",
+        "summary",
+        "title"
+      ],
+      "type": "object"
+    },
+    "scan.ReviewBatch": {
+      "properties": {
+        "chars": {
+          "type": "integer"
+        },
+        "files": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "key": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "chars",
+        "files",
+        "key"
+      ],
+      "type": "object"
+    },
+    "scan.ReviewOutcome": {
+      "properties": {
+        "batches": {
+          "type": "integer"
+        },
+        "confirmed": {
+          "type": "integer"
+        },
+        "done": {
+          "type": "integer"
+        },
+        "failed": {
+          "type": "integer"
+        },
+        "models": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "new": {
+          "type": "integer"
+        },
+        "notes": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "rejected": {
+          "type": "integer"
+        },
+        "resumed": {
+          "type": "integer"
+        },
+        "spent_usd": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "batches",
+        "confirmed",
+        "done",
+        "failed",
+        "new",
+        "rejected",
+        "resumed",
+        "spent_usd"
+      ],
+      "type": "object"
+    },
+    "scan.ReviewPlan": {
+      "properties": {
+        "batches": {
+          "items": {
+            "$ref": "#/$defs/scan.ReviewBatch"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "chars": {
+          "type": "integer"
+        },
+        "files": {
+          "type": "integer"
+        },
+        "files_not_reviewed": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "batches",
+        "chars",
+        "files",
+        "files_not_reviewed"
+      ],
+      "type": "object"
+    },
+    "verify.AutoItem": {
+      "properties": {
+        "cost_usd": {
+          "type": "number"
+        },
+        "id": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "outcome": {
+          "type": "string"
+        },
+        "outcome_text": {
+          "type": "string"
+        },
+        "proof": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "severity": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "uid": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "cost_usd",
+        "id",
+        "label",
+        "outcome",
+        "outcome_text",
+        "reason",
+        "severity",
+        "title",
+        "uid"
+      ],
+      "type": "object"
+    },
+    "verify.AutoResult": {
+      "properties": {
+        "checked_before": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "confirmed": {
+          "type": "integer"
+        },
+        "cost_usd": {
+          "type": "number"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/verify.AutoItem"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "left": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "resumed": {
+          "type": "boolean"
+        },
+        "secrets": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "settings": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "stopped": {
+          "type": "string"
+        },
+        "why": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "confirmed",
+        "cost_usd",
+        "items"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/scan.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/cli.planOut"
+    },
+    {
+      "$ref": "#/$defs/budget.CostPlan"
+    },
+    {
+      "type": "null"
+    },
+    {
+      "properties": {
+        "changed_files": {
+          "type": "integer"
+        },
+        "findings": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "changed_files",
+        "findings"
+      ],
+      "type": "object"
+    },
+    {
+      "$ref": "#/$defs/cli.scanSummaryJSON"
+    },
+    {
+      "$ref": "#/$defs/report.jsonReport"
+    },
+    {
+      "required": [
+        "runs",
+        "version"
+      ],
+      "title": "SARIF 2.1.0, with --format sarif",
+      "type": "object"
+    }
+  ],
+  "description": "Scan code, secrets, dependencies, config and AI tooling",
+  "title": "kestiro scan --json",
+  "x-kestiro-output": "document"
+}

@@ -1,0 +1,81 @@
+want: GET /api/receipts signed in, owner
+want: GET /api/receipts/{id} signed in, owner
+want: DELETE /api/receipts/{id} signed in, role
+want: POST /api/session open
+-- Controllers/ReceiptsController.cs --
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+
+namespace Shop.Controllers;
+
+[ApiController]
+[Authorize]
+[Route("api/[controller]")]
+public class ReceiptsController : ControllerBase
+{
+    private readonly ShopContext _db;
+
+    public ReceiptsController(ShopContext db) => _db = db;
+
+    private string Me => User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+    [HttpGet]
+    public async Task<IActionResult> List() => Ok(await _db.Receipts.Where(r => r.CustomerId == Me).ToListAsync());
+
+    [HttpGet("{id}")]
+    public async Task<IActionResult> One(int id)
+    {
+        var receipt = await _db.Receipts.FirstOrDefaultAsync(r => r.Id == id && r.CustomerId == Me);
+        return receipt == null ? NotFound() : Ok(receipt);
+    }
+
+    [HttpDelete("{id}")]
+    [Authorize(Roles = "Admin")]
+    public async Task<IActionResult> Remove(int id)
+    {
+        var receipt = await _db.Receipts.FindAsync(id);
+        _db.Receipts.Remove(receipt);
+        await _db.SaveChangesAsync();
+        return NoContent();
+    }
+}
+-- Controllers/SessionController.cs --
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Shop.Controllers;
+
+[ApiController]
+[AllowAnonymous]
+[Route("api/session")]
+public class SessionController : ControllerBase
+{
+    private readonly SignInService _signIn;
+
+    public SessionController(SignInService signIn) => _signIn = signIn;
+
+    [HttpPost]
+    public async Task<IActionResult> Create(SignInRequest body)
+    {
+        var token = await _signIn.PasswordAsync(body.Email, body.Password);
+        return token == null ? Unauthorized() : Ok(token);
+    }
+}
+-- Data/ShopContext.cs --
+using Microsoft.EntityFrameworkCore;
+
+namespace Shop;
+
+public class Receipt
+{
+    public int Id { get; set; }
+    public string CustomerId { get; set; }
+    public decimal Total { get; set; }
+}
+
+public class ShopContext : DbContext
+{
+    public DbSet<Receipt> Receipts { get; set; }
+}

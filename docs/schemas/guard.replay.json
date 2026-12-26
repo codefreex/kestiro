@@ -1,0 +1,119 @@
+{
+  "$defs": {
+    "cli.grdReplayStep": {
+      "properties": {
+        "changed": {
+          "type": "boolean"
+        },
+        "now": {
+          "type": "string"
+        },
+        "now_rule": {
+          "type": "string"
+        },
+        "recorded": {
+          "type": "string"
+        },
+        "recorded_rule": {
+          "type": "string"
+        },
+        "seq": {
+          "type": "integer"
+        },
+        "tool": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "changed",
+        "recorded",
+        "recorded_rule",
+        "seq",
+        "tool"
+      ],
+      "type": "object"
+    },
+    "recorder.Session": {
+      "properties": {
+        "agent": {
+          "type": "string"
+        },
+        "ended_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "head_hash": {
+          "type": "string"
+        },
+        "head_seq": {
+          "type": "integer"
+        },
+        "id": {
+          "type": "string"
+        },
+        "mode": {
+          "type": "string"
+        },
+        "policy_sha": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        },
+        "started_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "team": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "head_hash",
+        "head_seq",
+        "id",
+        "started_at"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/guard.replay.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Replay a recorded session without calling any tool",
+  "properties": {
+    "changed": {
+      "type": "integer"
+    },
+    "session": {
+      "$ref": "#/$defs/recorder.Session"
+    },
+    "steps": {
+      "items": {
+        "$ref": "#/$defs/cli.grdReplayStep"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "verified": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "changed",
+    "session",
+    "steps",
+    "verified"
+  ],
+  "title": "kestiro guard replay --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

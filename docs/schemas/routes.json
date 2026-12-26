@@ -1,0 +1,126 @@
+{
+  "$defs": {
+    "access.Route": {
+      "properties": {
+        "checks": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "file": {
+          "type": "string"
+        },
+        "framework": {
+          "type": "string"
+        },
+        "handler": {
+          "type": "string"
+        },
+        "line": {
+          "type": "integer"
+        },
+        "method": {
+          "type": "string"
+        },
+        "owner": {
+          "type": "boolean"
+        },
+        "params": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "path": {
+          "type": "string"
+        },
+        "reads": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "role": {
+          "type": "boolean"
+        },
+        "sign_in": {
+          "type": "boolean"
+        },
+        "writes": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "file",
+        "framework",
+        "line",
+        "method",
+        "owner",
+        "path",
+        "role",
+        "sign_in"
+      ],
+      "type": "object"
+    },
+    "cli.routesResult": {
+      "properties": {
+        "notes": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "open": {
+          "type": "integer"
+        },
+        "path": {
+          "type": "string"
+        },
+        "routes": {
+          "items": {
+            "$ref": "#/$defs/access.Route"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "total": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "open",
+        "path",
+        "routes",
+        "total"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/routes.json",
+  "$ref": "#/$defs/cli.routesResult",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "List every route of an application and who can call it",
+  "title": "kestiro routes --json",
+  "x-kestiro-output": "document"
+}

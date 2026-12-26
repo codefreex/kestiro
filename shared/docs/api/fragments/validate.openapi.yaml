@@ -1,0 +1,622 @@
+openapi: 3.1.0
+info:
+  title: Kestiro local API, protection tests and wrong alarms (fragment)
+  version: "0.1.0"
+  summary: Endpoints for harmless tests of the person's own protection, and for the limit of wrong alarms of each layer.
+  description: |
+    A fragment of `docs/api/local-api.openapi.yaml`, following all of its conventions. Handlers are
+    registered in `mountValidate` (`cli/internal/api/h_validate.go`).
+
+    A protection test is one small harmless action that a layer should notice or stop (EID-007).
+    Nothing runs without a plan that lists every test, what it does and what it touches. A plan
+    works once, for 30 minutes. Tests reach only this computer and websites that the person
+    registered and verified. Stop agents ends a run.
+
+    Wrong alarms (IRD-006): a layer that stops ordinary use too often returns to record only by
+    itself. Only a record that a person marked and an ordinary-use test count, never the number of
+    blocks, because an attacker decides about that. A mark that reaches the limit, and a tighter
+    limit, need the person's own device.
+
+    All writes are person-only.
+  license:
+    name: Apache-2.0
+    identifier: Apache-2.0
+x-kestiro-fragment:
+  work_package: w3-validation
+  mount: mountValidate
+  path_prefixes: [/protection-tests, /wrong-alarms]
+servers:
+  - url: http://127.0.0.1:7420/api/v1
+security:
+  - session: []
+    sessionSecret: []
+tags:
+  - name: protection-tests
+  - name: wrong-alarms
+
+paths:
+  /protection-tests:
+    get:
+      tags: [protection-tests]
+      operationId: getProtectionTests
+      x-kestiro-status: implemented
+      summary: Every protection test with what it does, the places that may be tested, schedules and other security tools.
+      responses:
+        "200":
+          description: The overview.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProtectionTestOverview" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /protection-tests/plans:
+    post:
+      tags: [protection-tests]
+      operationId: planProtectionTests
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: Make a plan. Nothing is sent. A website must be registered and verified.
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PlanProtectionTestsRequest" }
+      responses:
+        "201":
+          description: The plan.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProtectionTestPlan" }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        "422": { $ref: "../local-api.openapi.yaml#/components/responses/Invalid" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /protection-tests/runs:
+    get:
+      tags: [protection-tests]
+      operationId: listProtectionTestRuns
+      x-kestiro-status: implemented
+      summary: The last 50 runs, newest first, without their results.
+      responses:
+        "200":
+          description: The runs.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProtectionTestRunList" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+    post:
+      tags: [protection-tests]
+      operationId: runProtectionTests
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: Run a plan once. The answer comes at once; read the run until its state is no longer running.
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RunProtectionTestsRequest" }
+      responses:
+        "202":
+          description: The run, just started.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProtectionTestRun" }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        "409": { $ref: "../local-api.openapi.yaml#/components/responses/Conflict" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /protection-tests/runs/{test_run_id}:
+    get:
+      tags: [protection-tests]
+      operationId: getProtectionTestRun
+      x-kestiro-status: implemented
+      summary: One run with the result of every test.
+      parameters:
+        - $ref: "#/components/parameters/ProtectionTestRunId"
+      responses:
+        "200":
+          description: The run.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProtectionTestRun" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /protection-tests/schedules:
+    post:
+      tags: [protection-tests]
+      operationId: addProtectionTestSchedule
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: Repeat the tests of a plan while a Kestiro program that stays open is running.
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AddProtectionTestScheduleRequest" }
+      responses:
+        "201":
+          description: The schedule.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProtectionTestSchedule" }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        "422": { $ref: "../local-api.openapi.yaml#/components/responses/Invalid" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /protection-tests/schedules/{test_schedule_id}:
+    delete:
+      tags: [protection-tests]
+      operationId: removeProtectionTestSchedule
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: Remove a schedule. Its earlier runs stay.
+      parameters:
+        - $ref: "#/components/parameters/ProtectionTestScheduleId"
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      responses:
+        "204": { description: Removed. }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /protection-tests/tools:
+    post:
+      tags: [protection-tests]
+      operationId: addProtectionTestTool
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: Add another security tool by the log file it writes on this computer. Kestiro only reads the file.
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AddProtectionTestToolRequest" }
+      responses:
+        "201":
+          description: The tool.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProtectionTestTool" }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        "422": { $ref: "../local-api.openapi.yaml#/components/responses/Invalid" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /protection-tests/tools/{test_tool_id}:
+    delete:
+      tags: [protection-tests]
+      operationId: removeProtectionTestTool
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: Remove a tool from the list. The tool itself is not touched.
+      parameters:
+        - $ref: "#/components/parameters/ProtectionTestToolId"
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      responses:
+        "204": { description: Removed. }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /wrong-alarms:
+    get:
+      tags: [wrong-alarms]
+      operationId: getWrongAlarms
+      x-kestiro-status: implemented
+      summary: The limit and the present count of every layer, the marked records, and when a layer returned to record only.
+      responses:
+        "200":
+          description: The overview.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WrongAlarmOverview" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+    post:
+      tags: [wrong-alarms]
+      operationId: markWrongAlarm
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: Mark a record as a wrong alarm. The mark that reaches the limit needs the person's device.
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MarkWrongAlarmRequest" }
+      responses:
+        "200":
+          description: The layer, and its change when the limit was reached.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MarkedWrongAlarm" }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        "422": { $ref: "../local-api.openapi.yaml#/components/responses/Invalid" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /wrong-alarms/unmark:
+    post:
+      tags: [wrong-alarms]
+      operationId: unmarkWrongAlarm
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: Take a mark back.
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UnmarkWrongAlarmRequest" }
+      responses:
+        "204": { description: Taken back. }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /wrong-alarms/limits/{layer}:
+    put:
+      tags: [wrong-alarms]
+      operationId: setWrongAlarmLimit
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: Set the limit of one layer. A tighter limit needs a reason and the person's device.
+      parameters:
+        - $ref: "#/components/parameters/WrongAlarmLayer"
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SetWrongAlarmLimitRequest" }
+      responses:
+        "200":
+          description: The layer after the change.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WrongAlarmLayerStanding" }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        "422": { $ref: "../local-api.openapi.yaml#/components/responses/Invalid" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+
+components:
+  parameters:
+    ProtectionTestRunId:
+      name: test_run_id
+      in: path
+      required: true
+      description: The id of a run.
+      schema: { type: string }
+    ProtectionTestScheduleId:
+      name: test_schedule_id
+      in: path
+      required: true
+      description: The id of a schedule.
+      schema: { type: string }
+    ProtectionTestToolId:
+      name: test_tool_id
+      in: path
+      required: true
+      description: The id of another security tool.
+      schema: { type: string }
+    WrongAlarmLayer:
+      name: layer
+      in: path
+      required: true
+      description: A protection layer.
+      schema: { type: string, enum: [edge, app, host, agents, packages] }
+  schemas:
+    AttackTechnique:
+      type: object
+      required: [list, id, name]
+      properties:
+        list: { type: string, enum: [MITRE ATT&CK, MITRE ATLAS] }
+        id: { type: string }
+        name: { type: string }
+    ProtectionTest:
+      type: object
+      required: [id, title, does, touches, clean_up, area, area_name, techniques, normal]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        does: { type: string, description: Exactly what happens. }
+        touches: { type: string }
+        clean_up: { type: string }
+        area: { type: string, description: The protection that should notice it. }
+        area_name: { type: string }
+        techniques:
+          type: [array, "null"]
+          items: { $ref: "#/components/schemas/AttackTechnique" }
+        normal: { type: boolean, description: Ordinary use that must be let through. }
+        needs: { type: string }
+    ProtectionTestPlace:
+      type: object
+      required: [asset_id, address, production]
+      properties:
+        asset_id: { type: string }
+        address: { type: string }
+        production: { type: boolean }
+    ProtectionTestOptions:
+      type: object
+      properties:
+        tests:
+          type: array
+          items: { type: string }
+        web: { type: string }
+        web_area: { type: string }
+        production: { type: boolean }
+        destination: { type: string }
+        controls:
+          type: array
+          items: { type: string }
+    ProtectionTestSchedule:
+      type: object
+      required: [id, name, options, every_seconds, next_at, created_at]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        options: { $ref: "#/components/schemas/ProtectionTestOptions" }
+        every_seconds: { type: integer }
+        next_at: { type: string, format: date-time }
+        last_run: { type: string }
+        last_note: { type: string, description: Why the last cycle could not run. }
+        created_by: { type: string }
+        created_at: { type: string, format: date-time }
+    ProtectionTestTool:
+      type: object
+      required: [id, name, log_path, stopped_words, tests, created_at]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        log_path: { type: string }
+        stopped_words:
+          type: [array, "null"]
+          items: { type: string }
+        tests:
+          type: [array, "null"]
+          items: { type: string }
+        created_at: { type: string, format: date-time }
+        created_by: { type: string }
+    ProtectionTestOverview:
+      type: object
+      required: [tests, places, schedules, tools]
+      properties:
+        tests:
+          type: array
+          items: { $ref: "#/components/schemas/ProtectionTest" }
+        places:
+          type: array
+          items: { $ref: "#/components/schemas/ProtectionTestPlace" }
+        schedules:
+          type: array
+          items: { $ref: "#/components/schemas/ProtectionTestSchedule" }
+        tools:
+          type: array
+          items: { $ref: "#/components/schemas/ProtectionTestTool" }
+    PlanProtectionTestsRequest:
+      type: object
+      properties:
+        tests:
+          type: array
+          items: { type: string }
+        web: { type: string, description: A registered and verified address. }
+        web_layer: { type: string, enum: ["", edge, app] }
+        production: { type: boolean, description: Allows an address that is marked as production. }
+        destination: { type: string, description: The person's own address that should not be reachable from here. }
+        tools:
+          type: array
+          items: { type: string }
+    ProtectionTestStep:
+      type: object
+      required: [id, title, does, touches, clean_up, area, area_name, techniques, normal, will_run, target, expect, expect_text]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        does: { type: string }
+        touches: { type: string }
+        clean_up: { type: string }
+        area: { type: string }
+        area_name: { type: string }
+        techniques:
+          type: [array, "null"]
+          items: { $ref: "#/components/schemas/AttackTechnique" }
+        normal: { type: boolean }
+        needs: { type: string }
+        will_run: { type: boolean }
+        why_not: { type: string }
+        target: { type: string }
+        asset_id: { type: string }
+        expect: { type: string }
+        expect_text: { type: string }
+        control: { type: string }
+        mode: { type: string }
+    ProtectionTestPlan:
+      type: object
+      required: [id, made_at, expires_at, options, steps, notes]
+      properties:
+        id: { type: string }
+        made_at: { type: string, format: date-time }
+        expires_at: { type: string, format: date-time }
+        options: { $ref: "#/components/schemas/ProtectionTestOptions" }
+        steps:
+          type: array
+          items: { $ref: "#/components/schemas/ProtectionTestStep" }
+        notes:
+          type: [array, "null"]
+          items: { type: string }
+    RunProtectionTestsRequest:
+      type: object
+      required: [plan_id]
+      properties:
+        plan_id: { type: string }
+    ProtectionTestResult:
+      type: object
+      required: [id, test, title, techniques, target, normal, expected, expected_layer, expected_layer_name, result, result_label, good, counts, why, started_at, took_ms, cleaned_up]
+      properties:
+        id: { type: string }
+        test: { type: string }
+        title: { type: string }
+        techniques:
+          type: [array, "null"]
+          items: { $ref: "#/components/schemas/AttackTechnique" }
+        target: { type: string }
+        asset_id: { type: string }
+        marker: { type: string }
+        normal: { type: boolean }
+        expected: { type: string }
+        expected_layer: { type: string }
+        expected_layer_name: { type: string }
+        observed_layer: { type: string }
+        observed_layer_name: { type: string }
+        result: { type: string, enum: [stopped, noticed, missed, not_running, switched_off, let_through, wrong_alarm, skipped, ended, broken] }
+        result_label: { type: string }
+        good: { type: boolean }
+        counts: { type: boolean, description: False when the test could not say anything about the protection. }
+        why: { type: string }
+        fix: { type: string }
+        started_at: { type: string, format: date-time }
+        took_ms: { type: integer }
+        noticed_ms: { type: integer }
+        events:
+          type: array
+          items: { type: string }
+        finding: { type: string }
+        cleaned_up: { type: boolean }
+        left_behind: { type: string }
+    ProtectionTestRun:
+      type: object
+      required: [id, plan_id, started_at, state, started_by, computer, results, good, bad, not_run]
+      properties:
+        id: { type: string }
+        plan_id: { type: string }
+        schedule_id: { type: string }
+        started_at: { type: string, format: date-time }
+        finished_at: { type: string, format: date-time }
+        state: { type: string, enum: [running, finished, ended, broken] }
+        started_by: { type: string }
+        computer: { type: string }
+        results:
+          type: array
+          items: { $ref: "#/components/schemas/ProtectionTestResult" }
+        good: { type: integer }
+        bad: { type: integer }
+        not_run: { type: integer }
+        note: { type: string }
+        signed_ref: { type: string, description: The folder with the signed result. }
+        signed_by: { type: string }
+    ProtectionTestRunList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/ProtectionTestRun" }
+    AddProtectionTestScheduleRequest:
+      type: object
+      required: [plan_id, name, every_seconds]
+      properties:
+        plan_id: { type: string }
+        name: { type: string }
+        every_seconds: { type: integer, minimum: 900, maximum: 2678400 }
+    AddProtectionTestToolRequest:
+      type: object
+      required: [name, log_path]
+      properties:
+        name: { type: string }
+        log_path: { type: string }
+        stopped_words:
+          type: array
+          items: { type: string }
+        tests:
+          type: array
+          items: { type: string }
+    LayerReturn:
+      type: object
+      required: [id, layer, name, at, from, to, reason, wrong, stopped]
+      properties:
+        id: { type: integer }
+        layer: { type: string }
+        name: { type: string }
+        at: { type: string, format: date-time }
+        from: { type: string }
+        to: { type: string }
+        reason: { type: string }
+        wrong: { type: integer }
+        stopped: { type: integer }
+        note:
+          type: string
+          description: The pages and rules with a setting of their own that only record now too, and those that go on blocking.
+    WrongAlarm:
+      type: object
+      required: [id, layer, ref, source, at]
+      properties:
+        id: { type: integer }
+        layer: { type: string }
+        ref: { type: string }
+        source: { type: string, enum: [person, test] }
+        note: { type: string }
+        at: { type: string, format: date-time }
+        by: { type: string }
+    WrongAlarmLayerStanding:
+      type: object
+      required: [layer, name, "on", count, percent, at_least, hours, mode, mode_label, wrong, stopped, share, over]
+      properties:
+        layer: { type: string, enum: [edge, app, host, agents, packages] }
+        name: { type: string }
+        "on": { type: boolean }
+        count: { type: integer }
+        percent: { type: number }
+        at_least: { type: integer }
+        hours: { type: integer }
+        set_by: { type: string }
+        mode: { type: string }
+        mode_label: { type: string }
+        wrong: { type: integer }
+        stopped: { type: integer }
+        share: { type: number }
+        over: { type: boolean }
+        last_revert: { $ref: "#/components/schemas/LayerReturn" }
+    WrongAlarmOverview:
+      type: object
+      required: [layers, alarms, reverts]
+      properties:
+        layers:
+          type: array
+          items: { $ref: "#/components/schemas/WrongAlarmLayerStanding" }
+        alarms:
+          type: array
+          items: { $ref: "#/components/schemas/WrongAlarm" }
+        reverts:
+          type: array
+          items: { $ref: "#/components/schemas/LayerReturn" }
+    MarkWrongAlarmRequest:
+      type: object
+      required: [ref]
+      properties:
+        ref: { type: string, description: "A runtime event, a step of an agent session (session/number) or a refused package (npm:name@version)." }
+        note: { type: string }
+        approval_id: { type: string }
+    MarkedWrongAlarm:
+      type: object
+      required: [layer]
+      properties:
+        layer: { type: string }
+        revert: { $ref: "#/components/schemas/LayerReturn" }
+    UnmarkWrongAlarmRequest:
+      type: object
+      required: [ref]
+      properties:
+        ref: { type: string }
+    SetWrongAlarmLimitRequest:
+      type: object
+      required: ["on", count, percent, at_least, hours]
+      properties:
+        "on": { type: boolean }
+        count: { type: integer }
+        percent: { type: number }
+        at_least: { type: integer }
+        hours: { type: integer }
+        reason: { type: string }
+        approval_id: { type: string }

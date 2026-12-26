@@ -1,0 +1,334 @@
+{
+  "$defs": {
+    "budget.CostPlan": {
+      "properties": {
+        "budgets": {
+          "items": {
+            "$ref": "#/$defs/budget.WindowStatus"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "fits": {
+          "type": "boolean"
+        },
+        "high_usd": {
+          "type": "number"
+        },
+        "lines": {
+          "items": {
+            "$ref": "#/$defs/budget.PlanLine"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "low_usd": {
+          "type": "number"
+        },
+        "may_stop_early": {
+          "type": "boolean"
+        },
+        "notes": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "remaining_usd": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "budgets",
+        "fits",
+        "high_usd",
+        "lines",
+        "low_usd",
+        "may_stop_early",
+        "remaining_usd"
+      ],
+      "type": "object"
+    },
+    "budget.PlanLine": {
+      "properties": {
+        "calls": {
+          "type": "integer"
+        },
+        "high_usd": {
+          "type": "number"
+        },
+        "input_tokens": {
+          "type": "integer"
+        },
+        "label": {
+          "type": "string"
+        },
+        "low_usd": {
+          "type": "number"
+        },
+        "max_output_tokens": {
+          "type": "integer"
+        },
+        "model": {
+          "type": "string"
+        },
+        "price": {
+          "$ref": "#/$defs/budget.Price"
+        }
+      },
+      "required": [
+        "calls",
+        "high_usd",
+        "input_tokens",
+        "label",
+        "low_usd",
+        "max_output_tokens",
+        "model",
+        "price"
+      ],
+      "type": "object"
+    },
+    "budget.Price": {
+      "properties": {
+        "input_per_mtok": {
+          "type": "number"
+        },
+        "known": {
+          "type": "boolean"
+        },
+        "output_per_mtok": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "input_per_mtok",
+        "known",
+        "output_per_mtok"
+      ],
+      "type": "object"
+    },
+    "budget.WindowStatus": {
+      "properties": {
+        "limit_usd": {
+          "type": "number"
+        },
+        "period": {
+          "type": "string"
+        },
+        "remaining_usd": {
+          "type": "number"
+        },
+        "spent_usd": {
+          "type": "number"
+        },
+        "team": {
+          "type": "string"
+        },
+        "window": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "limit_usd",
+        "period",
+        "remaining_usd",
+        "spent_usd",
+        "window"
+      ],
+      "type": "object"
+    },
+    "desk.Copy": {
+      "properties": {
+        "bytes": {
+          "type": "integer"
+        },
+        "commit": {
+          "type": "string"
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "files": {
+          "type": "integer"
+        },
+        "found": {
+          "type": "integer"
+        },
+        "held": {
+          "items": {
+            "$ref": "#/$defs/desk.Held"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "key": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "licence": {
+          "type": "string"
+        },
+        "max_prove": {
+          "type": "integer"
+        },
+        "not_tried": {
+          "type": "integer"
+        },
+        "note": {
+          "type": "string"
+        },
+        "package": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/desk.Package"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "private_reports": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "program_id": {
+          "type": "string"
+        },
+        "proven": {
+          "type": "integer"
+        },
+        "ref": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "reports": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "scope_entry": {
+          "type": "string"
+        },
+        "scope_ref": {
+          "type": "string"
+        },
+        "started_by": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string"
+        },
+        "target": {
+          "type": "string"
+        },
+        "tried": {
+          "type": "integer"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "created_at",
+        "found",
+        "id",
+        "key",
+        "kind",
+        "max_prove",
+        "proven",
+        "repo",
+        "reports",
+        "started_by",
+        "state",
+        "tried",
+        "updated_at"
+      ],
+      "type": "object"
+    },
+    "desk.Held": {
+      "properties": {
+        "finding": {
+          "type": "string"
+        },
+        "severity": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "why": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "finding",
+        "severity",
+        "title",
+        "why"
+      ],
+      "type": "object"
+    },
+    "desk.Package": {
+      "properties": {
+        "ecosystem": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "ecosystem",
+        "name"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/disclose.research.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/budget.CostPlan"
+    },
+    {
+      "type": "null"
+    },
+    {
+      "$ref": "#/$defs/desk.Copy"
+    }
+  ],
+  "description": "Look for flaws in an open-source project, on a local copy",
+  "title": "kestiro disclose research --json",
+  "x-kestiro-output": "document"
+}

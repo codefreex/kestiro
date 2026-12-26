@@ -1,0 +1,25 @@
+rule: unsafe-upload
+kind: access
+-- upload.php --
+<?php
+session_start();
+if (empty($_SESSION['user_id'])) {
+    header('Location: login.php');
+    exit;
+}
+if (!hash_equals($_SESSION['csrf'], $_POST['csrf'] ?? '')) {
+    exit('Try again');
+}
+$file = $_FILES['photo'];
+-|if ($file['type'] !== 'image/jpeg' && $file['type'] !== 'image/png') {
+-|    exit('Only JPEG and PNG');
+-|}
+-|$target = 'uploads/' . basename($file['name']);
++|$kind = (new finfo(FILEINFO_MIME_TYPE))->file($file['tmp_name']);
++|$ext = ['image/jpeg' => 'jpg', 'image/png' => 'png'][$kind] ?? null;
++|if ($ext === null) {
++|    exit('Only JPEG and PNG');
++|}
++|$target = 'uploads/' . bin2hex(random_bytes(16)) . '.' . $ext;
+move_uploaded_file($file['tmp_name'], $target);
+header('Location: gallery.php');

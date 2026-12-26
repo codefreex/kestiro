@@ -1,0 +1,89 @@
+{
+  "$defs": {
+    "incident.Incident": {
+      "properties": {
+        "closed_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "milestones": {
+          "additionalProperties": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "number": {
+          "type": "integer"
+        },
+        "opened_by": {
+          "type": "string"
+        },
+        "regimes": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "rules_version": {
+          "type": "string"
+        },
+        "severity": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "created_at",
+        "id",
+        "milestones",
+        "number",
+        "opened_by",
+        "regimes",
+        "rules_version",
+        "severity",
+        "status",
+        "title"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/incident.list.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "List open incidents (--all for closed ones too)",
+  "properties": {
+    "incidents": {
+      "items": {
+        "$ref": "#/$defs/incident.Incident"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "incidents"
+  ],
+  "title": "kestiro incident list --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

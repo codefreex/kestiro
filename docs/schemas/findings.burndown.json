@@ -1,0 +1,39 @@
+{
+  "$defs": {
+    "findings.BurndownPoint": {
+      "properties": {
+        "closed": {
+          "type": "integer"
+        },
+        "date": {
+          "type": "string"
+        },
+        "open": {
+          "type": "integer"
+        },
+        "opened": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "closed",
+        "date",
+        "open",
+        "opened"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/findings.burndown.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Show how many findings were still open each day",
+  "items": {
+    "$ref": "#/$defs/findings.BurndownPoint"
+  },
+  "title": "kestiro findings burndown --json",
+  "type": [
+    "array",
+    "null"
+  ],
+  "x-kestiro-output": "document"
+}

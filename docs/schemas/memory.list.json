@@ -1,0 +1,257 @@
+{
+  "$defs": {
+    "findings.Pattern": {
+      "properties": {
+        "active": {
+          "type": "boolean"
+        },
+        "applied": {
+          "type": "integer"
+        },
+        "approver": {
+          "type": "string"
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "cwe": {
+          "type": "string"
+        },
+        "decided_by": {
+          "type": "string"
+        },
+        "decision": {
+          "type": "string"
+        },
+        "expires_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "learned_from": {
+          "type": "string"
+        },
+        "project_id": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "rule_id": {
+          "type": "string"
+        },
+        "stopped_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "stopped_reason": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "active",
+        "applied",
+        "created_at",
+        "decided_by",
+        "decision",
+        "id",
+        "learned_from",
+        "project_id",
+        "reason",
+        "rule_id",
+        "title"
+      ],
+      "type": "object"
+    },
+    "memory.Entry": {
+      "properties": {
+        "approach": {
+          "type": "string"
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "cwe": {
+          "type": "string"
+        },
+        "failed_check": {
+          "type": "string"
+        },
+        "failing_test_now_passes": {
+          "type": "boolean"
+        },
+        "files_changed": {
+          "type": "integer"
+        },
+        "finding": {
+          "type": "string"
+        },
+        "fix_model": {
+          "type": "string"
+        },
+        "framework": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "language": {
+          "type": "string"
+        },
+        "last_used_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "lines_added": {
+          "type": "integer"
+        },
+        "lines_deleted": {
+          "type": "integer"
+        },
+        "org_id": {
+          "type": "string"
+        },
+        "outcome": {
+          "type": "string"
+        },
+        "patch_pattern": {
+          "type": "string"
+        },
+        "patch_summary": {
+          "type": "string"
+        },
+        "project_id": {
+          "type": "string"
+        },
+        "prompt_sha256": {
+          "type": "string"
+        },
+        "repository": {
+          "type": "string"
+        },
+        "retired_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "retired_reason": {
+          "type": "string"
+        },
+        "reuse_failure": {
+          "type": "integer"
+        },
+        "reuse_success": {
+          "type": "integer"
+        },
+        "root_cause": {
+          "type": "string"
+        },
+        "rule_id": {
+          "type": "string"
+        },
+        "run_id": {
+          "type": "string"
+        },
+        "sink_kind": {
+          "type": "string"
+        },
+        "source_kind": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "created_at",
+        "failing_test_now_passes",
+        "files_changed",
+        "finding",
+        "id",
+        "lines_added",
+        "lines_deleted",
+        "outcome",
+        "project_id",
+        "repository",
+        "reuse_failure",
+        "reuse_success",
+        "updated_at"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/memory.list.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "List fix memory entries and remembered decisions for this project",
+  "properties": {
+    "decisions": {
+      "items": {
+        "$ref": "#/$defs/findings.Pattern"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "fix_memory": {
+      "items": {
+        "$ref": "#/$defs/memory.Entry"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "decisions",
+    "fix_memory"
+  ],
+  "title": "kestiro memory list --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

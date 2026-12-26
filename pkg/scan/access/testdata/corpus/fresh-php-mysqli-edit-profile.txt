@@ -1,0 +1,35 @@
+rule: other-users-record
+kind: access
+-- edit.php --
+<?php
+include('includes/connection.php');
+session_start();
+if (!isset($_SESSION['username'])) {
+    header('location:login.php');
+    die();
+}
+if (isset($_POST['save'])) {
+    if (!hash_equals($_SESSION['form_token'] ?? '', $_POST['form_token'] ?? '')) {
+        http_response_code(400);
+        exit('Please send the form again');
+    }
+-|    $id = intval($_POST['id']);
++|    $id = intval($_SESSION['id']);
+    $phone = mysqli_real_escape_string($conn, $_POST['phone']);
+    $address = mysqli_real_escape_string($conn, $_POST['address']);
+    mysqli_query($conn, "UPDATE users SET phone = '$phone', address = '$address' WHERE id = $id");
+    header('location:profile.php?saved=1');
+    exit();
+}
+$_SESSION['form_token'] = $_SESSION['form_token'] ?? bin2hex(random_bytes(32));
+$id = intval($_SESSION['id']);
+$result = mysqli_query($conn, "SELECT phone, address FROM users WHERE id = $id");
+$user = mysqli_fetch_assoc($result);
+?>
+<form method="post">
+  <input name="phone" value="<?= htmlspecialchars($user['phone']) ?>">
+  <input name="address" value="<?= htmlspecialchars($user['address']) ?>">
+  <input type="hidden" name="id" value="<?= $id ?>">
+  <input type="hidden" name="form_token" value="<?= $_SESSION['form_token'] ?>">
+  <button name="save">Save</button>
+</form>

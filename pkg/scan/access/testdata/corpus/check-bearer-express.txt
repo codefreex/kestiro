@@ -1,0 +1,16 @@
+rule: other-users-record
+kind: access
+-- app.js --
+const express = require("express");
+const jwt = require("jsonwebtoken");
+const { Order } = require("./models");
+const app = express();
+app.use(express.json());
+function auth(req, res, next) {
+  const h = req.headers.authorization;
+  if (!h?.startsWith('Bearer ')) return res.status(401).end();
+  try { const p = jwt.verify(h.slice(7), process.env.S); req.userId = p.sub; return next(); } catch { return res.status(401).end(); }
+}
+app.get("/orders", auth, async (req, res) => res.json(await Order.findAll({ where: { userId: req.userId } })));
+-|app.get("/orders/:id", auth, async (req, res) => res.json(await Order.findOne({ where: { id: req.params.id } })));
++|app.get("/orders/:id", auth, async (req, res) => res.json(await Order.findOne({ where: { id: req.params.id, userId: req.userId } })));

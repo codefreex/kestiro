@@ -1,0 +1,7 @@
+{
+  "$id": "https://kestiro.io/schemas/cli/help.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Help about any command. Prints help text; use --help --json on the command itself for JSON.",
+  "title": "kestiro help --json",
+  "x-kestiro-output": "text"
+}

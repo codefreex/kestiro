@@ -1,0 +1,43 @@
+# Kestiro Copyright 2026. Licensed under the Apache License, Version 2.0.
+# Written by scripts/release from the signed release <<.Version>>.
+# Maintainer: Kestiro <security@kestiro.io>
+pkgname=kestiro-bin
+pkgver=<<.ArchVersion>>
+pkgrel=1
+pkgdesc="<<.OneLine>>"
+arch=('x86_64' 'aarch64')
+url="<<.Homepage>>"
+license=('Apache-2.0')
+provides=('kestiro')
+conflicts=('kestiro')
+makedepends=('openssl')
+options=('!strip' '!debug')
+source=("checksums-$pkgver.txt::<<.URL "checksums.txt">>"
+        "checksums-$pkgver.txt.ed25519::<<.URL "checksums.txt.sig">>")
+source_x86_64=("<<.URL (.Archive "linux" "amd64")>>")
+source_aarch64=("<<.URL (.Archive "linux" "arm64")>>")
+# prepare() checks these two with Kestiro's release key.
+sha256sums=('SKIP' 'SKIP')
+sha256sums_x86_64=('<<.Sum (.Archive "linux" "amd64")>>')
+sha256sums_aarch64=('<<.Sum (.Archive "linux" "arm64")>>')
+
+# The checksum list must be signed with Kestiro's release key (Ed25519), and
+# the archive must be on it.
+prepare() {
+  printf -- '-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA%s\n-----END PUBLIC KEY-----\n' '<<.PublicKey>>' > release.pem
+  base64 -d "checksums-$pkgver.txt.ed25519" > release.sig
+  openssl pkeyutl -verify -pubin -inkey release.pem -rawin -in "checksums-$pkgver.txt" -sigfile release.sig
+  local archive="<<.Archive "linux" "amd64">>"
+  [ "$CARCH" = aarch64 ] && archive="<<.Archive "linux" "arm64">>"
+  grep -F "  $archive" "checksums-$pkgver.txt" | sha256sum -c -
+}
+
+package() {
+  install -Dm755 kestiro "$pkgdir/usr/bin/kestiro"
+  ln -s kestiro "$pkgdir/usr/bin/kst"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 -t "$pkgdir/usr/share/doc/kestiro" NOTICE THIRD_PARTY_LICENSES
+  "$pkgdir/usr/bin/kestiro" completion bash | install -Dm644 /dev/stdin "$pkgdir/usr/share/bash-completion/completions/kestiro"
+  "$pkgdir/usr/bin/kestiro" completion zsh | install -Dm644 /dev/stdin "$pkgdir/usr/share/zsh/site-functions/_kestiro"
+  "$pkgdir/usr/bin/kestiro" completion fish | install -Dm644 /dev/stdin "$pkgdir/usr/share/fish/vendor_completions.d/kestiro.fish"
+}

@@ -1,0 +1,67 @@
+{
+  "$defs": {
+    "protection.Setup": {
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "install": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "watches": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "works_with": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "code",
+        "id",
+        "install",
+        "name",
+        "watches",
+        "works_with"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/runtime.sdk.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Show how to add the library that protects an app from inside",
+  "properties": {
+    "languages": {
+      "items": {
+        "$ref": "#/$defs/protection.Setup"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "languages"
+  ],
+  "title": "kestiro runtime sdk --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

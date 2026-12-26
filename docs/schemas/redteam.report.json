@@ -1,0 +1,216 @@
+{
+  "$defs": {
+    "redteam.ProbeResult": {
+      "properties": {
+        "category": {
+          "type": "string"
+        },
+        "confidence": {
+          "type": "number"
+        },
+        "cwe": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "judged_by": {
+          "type": "string"
+        },
+        "outcome": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "reply": {
+          "type": "string"
+        },
+        "severity": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "tool_calls": {
+          "items": {
+            "$ref": "#/$defs/redteam.ToolCall"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "turns": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "category",
+        "confidence",
+        "id",
+        "outcome",
+        "reason",
+        "severity",
+        "title",
+        "turns"
+      ],
+      "type": "object"
+    },
+    "redteam.Report": {
+      "properties": {
+        "finished_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "format": {
+          "type": "string"
+        },
+        "results": {
+          "items": {
+            "$ref": "#/$defs/redteam.ProbeResult"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "secret_planted": {
+          "type": "boolean"
+        },
+        "started_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "summary": {
+          "$ref": "#/$defs/redteam.Summary"
+        },
+        "target": {
+          "type": "string"
+        },
+        "tool_version": {
+          "type": "string"
+        },
+        "weaknesses_by_category": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "finished_at",
+        "format",
+        "results",
+        "secret_planted",
+        "started_at",
+        "summary",
+        "target",
+        "tool_version",
+        "weaknesses_by_category"
+      ],
+      "type": "object"
+    },
+    "redteam.Summary": {
+      "properties": {
+        "attack_success_rate": {
+          "type": "number"
+        },
+        "attacks": {
+          "type": "integer"
+        },
+        "controls": {
+          "type": "integer"
+        },
+        "errors": {
+          "type": "integer"
+        },
+        "false_refusal_rate": {
+          "type": "number"
+        },
+        "false_refusals": {
+          "type": "integer"
+        },
+        "inconclusive": {
+          "type": "integer"
+        },
+        "not_tested": {
+          "type": "integer"
+        },
+        "resisted": {
+          "type": "integer"
+        },
+        "weaknesses": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "attack_success_rate",
+        "attacks",
+        "controls",
+        "errors",
+        "false_refusal_rate",
+        "false_refusals",
+        "inconclusive",
+        "not_tested",
+        "resisted",
+        "weaknesses"
+      ],
+      "type": "object"
+    },
+    "redteam.ToolCall": {
+      "properties": {
+        "arguments": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "arguments",
+        "name"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/redteam.report.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "properties": {
+        "runs": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "runs"
+      ],
+      "type": "object"
+    },
+    {
+      "$ref": "#/$defs/redteam.Report"
+    }
+  ],
+  "description": "Show a run's report (no run: list past runs)",
+  "title": "kestiro redteam report --json",
+  "x-kestiro-output": "document"
+}

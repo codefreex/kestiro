@@ -1,0 +1,34 @@
+rule: credential-change-without-proof
+kind: logic
+-- src/app.js --
+const Koa = require('koa');
+const Router = require('@koa/router');
+const bodyParser = require('koa-bodyparser');
+const jwt = require('koa-jwt');
+const bcrypt = require('bcryptjs');
+const { User } = require('./models');
+
+const app = new Koa();
+const router = new Router({ prefix: '/me' });
+
+router.get('/', async (ctx) => {
+  const user = await User.findById(ctx.state.user.sub).lean();
+  ctx.body = { email: user.email, name: user.name };
+});
+
+router.post('/password', async (ctx) => {
+  const { newPassword, currentPassword } = ctx.request.body;
+  const user = await User.findById(ctx.state.user.sub);
++|  if (!(await bcrypt.compare(currentPassword ?? '', user.passwordHash))) ctx.throw(403, 'Wrong password');
+  user.passwordHash = await bcrypt.hash(newPassword, 12);
+  await user.save();
+  ctx.status = 204;
+});
+
+app.use(bodyParser());
+app.use(jwt({ secret: process.env.JWT_SECRET }));
+app.use(router.routes()).use(router.allowedMethods());
+app.listen(4000);
+-- src/models.js --
+const mongoose = require('mongoose');
+exports.User = mongoose.model('User', new mongoose.Schema({ email: String, name: String, passwordHash: String }));

@@ -1,0 +1,47 @@
+rule: race-on-balance
+kind: logic
+-- wallet/views.py --
+from decimal import Decimal, InvalidOperation
+from django.db import transaction
+from rest_framework import status
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.views import APIView
+from .models import Payout, Wallet
+
+class WithdrawView(APIView):
+    permission_classes = [IsAuthenticated]
+
++|    @transaction.atomic
+    def post(self, request):
+        try:
+            amount = Decimal(request.data["amount"])
+        except (KeyError, InvalidOperation):
+            return Response(status=status.HTTP_400_BAD_REQUEST)
+        if amount <= 0:
+            return Response(status=status.HTTP_400_BAD_REQUEST)
+-|        wallet = Wallet.objects.get(user=request.user)
++|        wallet = Wallet.objects.select_for_update().get(user=request.user)
+        if wallet.balance < amount:
+            return Response({"detail": "Insufficient funds"}, status=status.HTTP_400_BAD_REQUEST)
+        wallet.balance -= amount
+        wallet.save()
+        Payout.objects.create(wallet=wallet, amount=amount)
+        return Response({"balance": wallet.balance})
+-- wallet/models.py --
+from django.conf import settings
+from django.db import models
+
+class Wallet(models.Model):
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    balance = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+
+class Payout(models.Model):
+    wallet = models.ForeignKey(Wallet, on_delete=models.CASCADE)
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+-- wallet/urls.py --
+from django.urls import path
+from .views import WithdrawView
+urlpatterns = [path("withdraw/", WithdrawView.as_view())]
+-- project/settings.py --
+REST_FRAMEWORK = {"DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.TokenAuthentication"]}

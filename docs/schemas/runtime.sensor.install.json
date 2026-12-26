@@ -1,0 +1,24 @@
+{
+  "$id": "https://kestiro.io/schemas/cli/runtime.sensor.install.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Install the host sensor as a system service (Linux, root)",
+  "properties": {
+    "data": {
+      "type": "string"
+    },
+    "started": {
+      "type": "boolean"
+    },
+    "unit": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "data",
+    "started",
+    "unit"
+  ],
+  "title": "kestiro runtime sensor install --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

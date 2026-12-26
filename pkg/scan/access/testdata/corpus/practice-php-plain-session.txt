@@ -1,0 +1,40 @@
+rule: other-users-record
+kind: logic
+-- includes/init.php --
+<?php
+session_start();
+$pdo = new PDO('mysql:host=localhost;dbname=clinic', getenv('DB_USER'), getenv('DB_PASS'));
+
+function require_login() {
+    if (empty($_SESSION['user_id'])) {
+        header('Location: /login.php');
+        exit;
+    }
+}
+-- prescription.php --
+<?php
+require_once 'includes/init.php';
+require_login();
+
+-|$stmt = $pdo->prepare('SELECT * FROM prescriptions WHERE id = :id');
+-|$stmt->execute(['id' => $_GET['id']]);
++|$stmt = $pdo->prepare('SELECT * FROM prescriptions WHERE id = :id AND patient_id = :patient');
++|$stmt->execute(['id' => $_GET['id'], 'patient' => $_SESSION['user_id']]);
+$prescription = $stmt->fetch(PDO::FETCH_ASSOC);
+if (!$prescription) {
+    http_response_code(404);
+    exit('Not found');
+}
+?>
+<h1>Prescription</h1>
+<p><?= htmlspecialchars($prescription['medicine']) ?></p>
+-- prescriptions.php --
+<?php
+require_once 'includes/init.php';
+require_login();
+
+$stmt = $pdo->prepare('SELECT id, medicine FROM prescriptions WHERE patient_id = ?');
+$stmt->execute([$_SESSION['user_id']]);
+foreach ($stmt as $row) {
+    printf('<a href="prescription.php?id=%d">%s</a>', $row['id'], htmlspecialchars($row['medicine']));
+}

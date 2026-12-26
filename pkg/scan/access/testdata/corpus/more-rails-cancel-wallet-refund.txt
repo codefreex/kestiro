@@ -1,0 +1,55 @@
+rule: repeatable-benefit
+kind: logic
+-- config/routes.rb --
+Rails.application.routes.draw do
+  devise_for :users
+  resources :orders, only: %i[index show] do
+    member { post :cancel }
+  end
+end
+-- app/controllers/orders_controller.rb --
+class OrdersController < ApplicationController
+  before_action :authenticate_user!
+  before_action :set_order, only: %i[show cancel]
+
+  def index
+    @orders = current_user.orders.order(created_at: :desc)
+  end
+
+  def show; end
+
+  def cancel
+-|    @order.cancel!
++|    unless @order.cancel!
++|      return redirect_to @order, alert: "This order cannot be cancelled any more."
++|    end
+    redirect_to @order, notice: "The money is in your wallet."
+  end
+
+  private
+
+  def set_order
+    @order = current_user.orders.find(params[:id])
+  end
+end
+-- app/controllers/application_controller.rb --
+class ApplicationController < ActionController::Base
+end
+-- app/models/order.rb --
+class Order < ApplicationRecord
+  belongs_to :user
+
+  def cancel!
+    with_lock do
++|      return false unless status == "paid"
+      update!(status: "cancelled")
+      user.increment!(:wallet_cents, total_cents)
+    end
++|    true
+  end
+end
+-- app/models/user.rb --
+class User < ApplicationRecord
+  devise :database_authenticatable, :registerable
+  has_many :orders
+end

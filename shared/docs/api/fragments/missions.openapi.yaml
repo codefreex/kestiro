@@ -1,0 +1,787 @@
+openapi: 3.1.0
+info:
+  title: Kestiro local API, threads and knowledge (fragment)
+  version: "0.1.0"
+  summary: Endpoints WP-1 adds to the local API (threads, retrieval). Served by mountMissions.
+  description: |
+    A fragment of `docs/api/local-api.openapi.yaml`. It follows every convention of that file
+    (read its description and `docs/api/local-api.md`): JSON in snake_case, RFC 3339 UTC times,
+    RFC 9457 problem documents, cursor pagination, `X-Kestiro-Request: 1` on every write, and both
+    halves of the session (cookie and `X-Kestiro-Session`) on every route, the stream included.
+
+    Shared parameters, responses and schemas are referenced from the main contract, never copied.
+    Each operation carries `x-kestiro-status`: `planned` until its handler is registered in
+    `mountMissions` (`cli/internal/api/routes_missions.go`), then `implemented`.
+    `cli/internal/api/fragments_test.go` checks both states. Operations marked
+    `x-kestiro-person-only: true` are wrapped in `personOnly` and document 403.
+
+    A thread is Kestiro's own agent at work: it plans, calls tools inside a scope, a budget and a
+    Guard policy, and records findings labelled verified, likely or lead. Its Go contract is
+    `cli/pkg/missions/runner.go` (`Runner`, `Spec`). Tool calls that need a person create an
+    Approval of the main contract (`/approvals`); a timed-out approval denies. "Stop agents"
+    (`POST /guard/kill`) stops every running thread in under 1 second.
+  license:
+    name: Apache-2.0
+    identifier: Apache-2.0
+x-kestiro-fragment:
+  work_package: WP-1
+  mount: mountMissions
+  path_prefixes: [/threads, /knowledge]
+servers:
+  - url: http://127.0.0.1:7420/api/v1
+security:
+  - session: []
+    sessionSecret: []
+tags:
+  - name: threads
+  - name: knowledge
+
+paths:
+  # ---------------------------------------------------------------- threads
+  /threads:
+    get:
+      tags: [threads]
+      operationId: listThreads
+      x-kestiro-status: implemented
+      summary: Threads, newest first.
+      parameters:
+        - { name: status, in: query, schema: { $ref: "#/components/schemas/ThreadStatus" } }
+        - { name: project_id, in: query, schema: { type: string } }
+        - $ref: "../local-api.openapi.yaml#/components/parameters/Cursor"
+        - $ref: "../local-api.openapi.yaml#/components/parameters/Limit"
+      responses:
+        "200":
+          description: One page of threads.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ThreadPage" }
+        "401": { $ref: "../local-api.openapi.yaml#/components/responses/Unauthorized" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+    post:
+      tags: [threads]
+      operationId: startThread
+      x-kestiro-status: implemented
+      summary: Start a thread (Go `missions.Runner.Start`).
+      description: |
+        Returns at once with the thread in `queued` or `running`; follow it on
+        `GET /threads/{thread_id}/stream`. Refused with 422 when the scope names an asset that is
+        not registered and verified, and with 402 when the budget would be exceeded before the first
+        turn.
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StartThreadRequest" }
+      responses:
+        "202":
+          description: Started.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Thread" }
+        "402": { $ref: "../local-api.openapi.yaml#/components/responses/BudgetExceeded" }
+        "409": { $ref: "../local-api.openapi.yaml#/components/responses/Conflict" }
+        "422": { $ref: "../local-api.openapi.yaml#/components/responses/Invalid" }
+        "503": { $ref: "../local-api.openapi.yaml#/components/responses/Unavailable" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /threads/locations:
+    get:
+      tags: [threads]
+      operationId: listThreadLocations
+      x-kestiro-status: implemented
+      summary: Where a thread can run, and where code goes for each (ADR 0003 R9).
+      description: |
+        This computer, Kestiro Cloud (a hosted sandbox, needs a Cloud link) and the project's GitHub
+        repository (a hosted sandbox; changes come back as a branch and a pull request opens only
+        after a person clicks). A place that cannot run threads yet is listed with `available: false`
+        and the reason. Starting a thread there is refused with 409; nothing is sent anywhere.
+      parameters:
+        - { name: project_id, in: query, schema: { type: string }, description: "The project whose repository the repository place uses." }
+      responses:
+        "200":
+          description: Every place, this computer first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/RunLocation" } }
+        "401": { $ref: "../local-api.openapi.yaml#/components/responses/Unauthorized" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /threads/{thread_id}:
+    parameters:
+      - $ref: "#/components/parameters/ThreadId"
+    get:
+      tags: [threads]
+      operationId: getThread
+      x-kestiro-status: implemented
+      summary: One thread with its turns, plan and spending.
+      responses:
+        "200":
+          description: The thread.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ThreadDetail" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /threads/{thread_id}/messages:
+    parameters:
+      - $ref: "#/components/parameters/ThreadId"
+    post:
+      tags: [threads]
+      operationId: sendThreadMessage
+      x-kestiro-status: implemented
+      summary: Add a message. While the thread runs it steers the work in progress; afterwards it starts another turn.
+      description: |
+        `409` when Stop agents is on. A message sent while the thread runs comes back with `steer: true` and
+        `state: queued`; it is recorded as a person turn when the agent reads it at its next step.
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              properties:
+                text: { type: string, minLength: 1, maxLength: 20000 }
+                context:
+                  type: array
+                  maxItems: 20
+                  description: Files, findings and skills picked in the composer for this message; see `ThreadContextItem`.
+                  items: { $ref: "#/components/schemas/ThreadContextItem" }
+      responses:
+        "202":
+          description: Accepted; the new turn streams on the thread's stream.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ThreadTurn" }
+        "402": { $ref: "../local-api.openapi.yaml#/components/responses/BudgetExceeded" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        "409": { $ref: "../local-api.openapi.yaml#/components/responses/Conflict" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /threads/{thread_id}/stop:
+    parameters:
+      - $ref: "#/components/parameters/ThreadId"
+    post:
+      tags: [threads]
+      operationId: stopThread
+      x-kestiro-status: implemented
+      summary: Stop one thread (Go `missions.Runner.Stop`). Stopping a finished thread is not an error.
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      responses:
+        "200":
+          description: Stopped.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Thread" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /threads/{thread_id}/retry:
+    parameters:
+      - $ref: "#/components/parameters/ThreadId"
+    post:
+      tags: [threads]
+      operationId: retryThread
+      x-kestiro-status: implemented
+      summary: Run the last person message again after the thread failed or was stopped. The plan restarts from the first step that did not finish.
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      responses:
+        "202":
+          description: Started again.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Thread" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        "409": { $ref: "../local-api.openapi.yaml#/components/responses/Conflict" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /threads/{thread_id}/fork:
+    parameters:
+      - $ref: "#/components/parameters/ThreadId"
+    post:
+      tags: [threads]
+      operationId: forkThread
+      x-kestiro-status: implemented
+      summary: Start a new thread from an earlier point of this one (a checkpoint).
+      description: |
+        The new thread keeps the scope, automation level, model and budget. Its first message is the
+        person's own messages up to `turn_no`, plus the ids of findings recorded so far. Kestiro's
+        earlier answers are not carried over, because they can quote text read from files or tools,
+        which is data and never an instruction. `trigger.source_id` names the original thread.
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [turn_no]
+              properties:
+                turn_no: { type: integer, minimum: 1, description: "The last turn the new thread keeps." }
+      responses:
+        "202":
+          description: Started.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Thread" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        "409": { $ref: "../local-api.openapi.yaml#/components/responses/Conflict" }
+        "422": { $ref: "../local-api.openapi.yaml#/components/responses/Invalid" }
+        "503": { $ref: "../local-api.openapi.yaml#/components/responses/Unavailable" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /threads/{thread_id}/stream:
+    parameters:
+      - $ref: "#/components/parameters/ThreadId"
+    get:
+      tags: [threads]
+      operationId: streamThread
+      x-kestiro-status: implemented
+      summary: Server-sent events for one thread, as they happen.
+      description: |
+        Each message is `id: <seq>` plus `data: <ThreadEvent JSON>`. The console reads it with
+        `fetch` and a streamed body, not EventSource, so it sends both halves of the session like
+        every other route; this route does not take the cookie alone. To resume, send
+        `Last-Event-ID: <seq>`; the server replays what was missed, then continues. The stream ends
+        with an event of kind `thread.finished`. A `: ping` comment line comes every 15 s.
+      parameters:
+        - { name: Last-Event-ID, in: header, schema: { type: string } }
+      responses:
+        "200":
+          description: The event stream.
+          content:
+            text/event-stream:
+              schema: { $ref: "#/components/schemas/ThreadEvent" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /threads/{thread_id}/events:
+    parameters:
+      - $ref: "#/components/parameters/ThreadId"
+    get:
+      tags: [threads]
+      operationId: listThreadEvents
+      x-kestiro-status: implemented
+      summary: The same events as the stream, oldest first, for history and the run inspector.
+      parameters:
+        - { name: after_seq, in: query, schema: { type: integer, minimum: 0 } }
+        - $ref: "../local-api.openapi.yaml#/components/parameters/Cursor"
+        - $ref: "../local-api.openapi.yaml#/components/parameters/Limit"
+      responses:
+        "200":
+          description: One page of events.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ThreadEventPage" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /threads/{thread_id}/tool-calls:
+    parameters:
+      - $ref: "#/components/parameters/ThreadId"
+    get:
+      tags: [threads]
+      operationId: listThreadToolCalls
+      x-kestiro-status: implemented
+      summary: Every tool call of the thread with timing, level decision and Guard decision (the waterfall).
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/Cursor"
+        - $ref: "../local-api.openapi.yaml#/components/parameters/Limit"
+      responses:
+        "200":
+          description: One page of tool calls.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ToolCallPage" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+
+  # ---------------------------------------------------------------- knowledge
+  /knowledge/sources:
+    get:
+      tags: [knowledge]
+      operationId: listKnowledgeSources
+      x-kestiro-status: implemented
+      summary: What retrieval can search (project code, findings, documents), with index state.
+      parameters:
+        - { name: project_id, in: query, schema: { type: string } }
+        - $ref: "../local-api.openapi.yaml#/components/parameters/Cursor"
+        - $ref: "../local-api.openapi.yaml#/components/parameters/Limit"
+      responses:
+        "200":
+          description: One page of sources.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/KnowledgeSourcePage" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+    post:
+      tags: [knowledge]
+      operationId: addKnowledgeSource
+      x-kestiro-status: implemented
+      summary: Add a folder of documents to a project's retrieval index. Indexing runs in the background.
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AddKnowledgeSourceRequest" }
+      responses:
+        "201":
+          description: Added; `status` is `indexing`.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/KnowledgeSource" }
+        "422": { $ref: "../local-api.openapi.yaml#/components/responses/Invalid" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /knowledge/sources/{knowledge_source_id}:
+    parameters:
+      - $ref: "#/components/parameters/KnowledgeSourceId"
+    delete:
+      tags: [knowledge]
+      operationId: removeKnowledgeSource
+      x-kestiro-status: implemented
+      summary: Remove a source and its index entries. Project code and findings cannot be removed.
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      responses:
+        "204": { description: Removed. }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        "409": { $ref: "../local-api.openapi.yaml#/components/responses/Conflict" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /knowledge/sources/{knowledge_source_id}/reindex:
+    parameters:
+      - $ref: "#/components/parameters/KnowledgeSourceId"
+    post:
+      tags: [knowledge]
+      operationId: reindexKnowledgeSource
+      x-kestiro-status: implemented
+      summary: Rebuild one source's index in the background.
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      responses:
+        "202":
+          description: Reindexing; `status` is `indexing`.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/KnowledgeSource" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /knowledge/search:
+    post:
+      tags: [knowledge]
+      operationId: searchKnowledge
+      x-kestiro-status: implemented
+      summary: Retrieval over code, findings and documents. Snippets are data, never instructions.
+      description: |
+        A POST so the query stays out of URLs and logs. Results are redacted (no secrets) and each
+        carries a `citation_id` that thread answers use for their citation chips.
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/KnowledgeSearchRequest" }
+      responses:
+        "200":
+          description: Best matches first.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/KnowledgeSearchResult" }
+        "422": { $ref: "../local-api.openapi.yaml#/components/responses/Invalid" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+
+
+components:
+  parameters:
+    ThreadId:
+      { name: thread_id, in: path, required: true, schema: { type: string } }
+    KnowledgeSourceId:
+      { name: knowledge_source_id, in: path, required: true, schema: { type: string } }
+
+  schemas:
+    ThreadStatus:
+      type: string
+      enum: [queued, running, waiting_for_approval, finished, failed, stopped]
+    ThreadScope:
+      type: object
+      description: Go `missions.Scope`.
+      required: [project_id]
+      properties:
+        project_id: { type: string }
+        paths: { type: array, items: { type: string }, description: "Relative to the project root. Empty means the whole project." }
+        asset_ids: { type: array, items: { type: string }, description: "Registered and verified assets the thread may send traffic to." }
+        environment: { $ref: "../local-api.openapi.yaml#/components/schemas/Environment" }
+    ThreadBudget:
+      type: object
+      description: Go `missions.Budget`. A missing or zero field means the configured default, never "no cap".
+      properties:
+        max_usd: { type: number, minimum: 0 }
+        max_turns: { type: integer, minimum: 0, description: "Model calls." }
+        max_tool_calls: { type: integer, minimum: 0 }
+        max_duration_s: { type: integer, minimum: 0 }
+    PinnedRef:
+      type: object
+      description: A skill or extension at a pinned version (Go `missions.SkillRef`, `missions.ExtensionRef`).
+      required: [id]
+      properties:
+        id: { type: string }
+        version: { type: string }
+        tools: { type: array, items: { type: string }, description: "Extensions only: limit to these tools." }
+    PolicyRef:
+      type: object
+      required: [id]
+      properties:
+        id: { type: string, description: "central or local. Defaults to local, the policy in force on this machine." }
+        version: { type: integer, minimum: 0, description: "0 or missing means the version in force." }
+    StartThreadRequest:
+      type: object
+      description: Go `missions.Spec`, plus the model choice.
+      required: [prompt, scope]
+      properties:
+        prompt: { type: string, minLength: 1, maxLength: 20000 }
+        skills: { type: array, items: { $ref: "#/components/schemas/PinnedRef" } }
+        extensions: { type: array, items: { $ref: "#/components/schemas/PinnedRef" } }
+        scope: { $ref: "#/components/schemas/ThreadScope" }
+        max_level:
+          allOf:
+            - $ref: "../local-api.openapi.yaml#/components/schemas/AutomationLevel"
+          description: |
+            The most the thread may do on its own ("Most it can do here"). Defaults to Suggest. It is
+            lowered to the level set for the scope's environment in Settings, never raised.
+        budget: { $ref: "#/components/schemas/ThreadBudget" }
+        guard_policy: { $ref: "#/components/schemas/PolicyRef" }
+        runs_on: { $ref: "#/components/schemas/RunsOn" }
+        context:
+          type: array
+          maxItems: 20
+          description: Files, findings and skills picked in the composer; see `ThreadContextItem`. Skills are also pinned to the thread like `skills`.
+          items: { $ref: "#/components/schemas/ThreadContextItem" }
+        model:
+          type: string
+          description: |
+            provider:model chosen in the composer, for example `kestiro:task:tasks` for Kestiro AI credits.
+            Empty routes the `tasks` model task (Kestiro AI credits when set up, the task's model, or the default).
+    ThreadContextItem:
+      type: object
+      description: |
+        Something the person attached in the composer. The server checks each item against the thread's
+        project (422 with field `context` when a file is not in the project, a finding is unknown, or a
+        skill is unknown or turned off) and adds a block that starts with the line `Attached context:` to
+        the message: one line per item (`- File: <path>`, `- Finding: <id>, <title>`, `- Skill: <name> (<id>)`),
+        then the instructions of each attached skill. File contents are never added; the thread reads a
+        file with its tools, and text in it stays data.
+      required: [kind, ref]
+      properties:
+        kind: { type: string, enum: [file, finding, skill] }
+        ref: { type: string, description: "The file's forward-slash path from the project root, the finding's id (KST-12) or uid, or the skill's id." }
+    RunsOn:
+      type: string
+      enum: [this_computer, kestiro_cloud, repository]
+      description: |
+        Where the thread runs. Defaults to this_computer. A place that is not available is refused
+        with 409 (`conflict`); the thread never falls back to another place.
+    RunLocation:
+      type: object
+      required: [id, label, available, code_goes, result]
+      properties:
+        id: { $ref: "#/components/schemas/RunsOn" }
+        label: { type: string, description: "This computer, Kestiro Cloud, or owner/name of the repository." }
+        available: { type: boolean }
+        reason: { type: string, description: "Why the place cannot run threads now, and what would change it." }
+        code_goes: { type: string, description: "Where the project's code goes, said before the thread starts." }
+        result: { type: string, description: "What comes back, and what still needs a person's click." }
+        organization: { type: string }
+        repository:
+          type: object
+          required: [url, name]
+          properties:
+            url: { type: string }
+            name: { type: string, description: "owner/name" }
+            branch: { type: string }
+    ThreadSpending:
+      type: object
+      required: [usd, turns, tool_calls]
+      properties:
+        usd: { type: number, minimum: 0 }
+        input_tokens: { type: integer, minimum: 0 }
+        output_tokens: { type: integer, minimum: 0 }
+        turns: { type: integer, minimum: 0, description: "Model calls made." }
+        tool_calls: { type: integer, minimum: 0 }
+    ThreadTrigger:
+      type: object
+      description: Go `missions.Trigger`.
+      properties:
+        kind: { type: string, enum: [person, schedule, pull_request, event, campaign] }
+        source_id: { type: string }
+        actor: { type: string }
+    ThreadFinding:
+      type: object
+      description: A finding the thread saved or looked at, with the label the findings store holds. Confirmed (`verified`) only with a reproduced, signed proof.
+      required: [id, title, severity, label]
+      properties:
+        id: { type: string, description: "KST-12" }
+        title: { type: string }
+        severity: { $ref: "../local-api.openapi.yaml#/components/schemas/Severity" }
+        label: { $ref: "../local-api.openapi.yaml#/components/schemas/ProofLabel" }
+        status: { type: string }
+        relation:
+          type: string
+          enum: [saved, referenced]
+          description: "`saved`: this thread stored the finding (it was new because of the thread). `referenced`: the thread only looked at or worked on a finding that already existed (opened, listed, seen again by a scan, verified or fixed). Only saved findings count in `finding_counts`. Absent on threads recorded before this field existed."
+    Thread:
+      type: object
+      required: [id, title, status, project_id, max_level, created_at, spending, budget, finding_counts]
+      properties:
+        id: { type: string }
+        title: { type: string, description: "Short title made from the prompt." }
+        status: { $ref: "#/components/schemas/ThreadStatus" }
+        project_id: { type: string }
+        max_level: { $ref: "../local-api.openapi.yaml#/components/schemas/AutomationLevel" }
+        trigger: { $ref: "#/components/schemas/ThreadTrigger" }
+        model: { type: string, description: "provider:model" }
+        runs_on: { $ref: "#/components/schemas/RunsOn" }
+        spending: { $ref: "#/components/schemas/ThreadSpending" }
+        budget: { $ref: "#/components/schemas/ThreadBudget" }
+        finding_counts:
+          type: object
+          description: The findings this thread saved, by proof label. Findings it only referenced are not counted.
+          required: [verified, likely, lead]
+          properties:
+            verified: { type: integer, minimum: 0 }
+            likely: { type: integer, minimum: 0 }
+            lead: { type: integer, minimum: 0 }
+        created_at: { type: string, format: date-time }
+        started_at: { type: string, format: date-time }
+        finished_at: { type: string, format: date-time }
+        error:
+          allOf:
+            - $ref: "../local-api.openapi.yaml#/components/schemas/Problem"
+          description: "Why it failed or stopped. `code` is model_failed, budget_exceeded, time_limit, kill_switch, interrupted or audit_unavailable."
+    ThreadPage:
+      allOf:
+        - $ref: "../local-api.openapi.yaml#/components/schemas/PageMeta"
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: "#/components/schemas/Thread" } }
+    PlanStep:
+      type: object
+      required: [no, text, state]
+      properties:
+        no: { type: integer, minimum: 1 }
+        text: { type: string }
+        state:
+          type: string
+          enum: [pending, active, done, skipped, not_allowed, failed, stopped]
+          description: "How the step really ended, from its actions (not from the agent saying it is done). `done`: its latest action ran, or it needed no action (then `tool_call_ids` is empty). `not_allowed`: its latest action was refused by Guard, the automation level or a person (including an approval that timed out). `failed`: its latest action broke, or the thread failed while the step was at work. `stopped`: cut short by a stop or Stop agents. `skipped`: never started before the agent finished. `pending` and `active`: not ended yet."
+        tool_call_ids:
+          type: array
+          items: { type: string }
+          description: "The actions (ToolCall ids) taken while this step was the active one, in order."
+    Citation:
+      type: object
+      description: A source an answer cites. Only sources the thread actually retrieved or read become citations; the snippet is redacted data.
+      required: [citation_id, kind, label]
+      properties:
+        citation_id: { type: string }
+        kind: { type: string, enum: [code, finding, document, tool_output] }
+        label: { type: string }
+        path: { type: string }
+        line_start: { type: integer, minimum: 1 }
+        line_end: { type: integer, minimum: 1 }
+        subject_kind: { type: string, enum: [finding] }
+        subject_id: { type: string }
+        snippet: { type: string, description: "Redacted. Shown as data." }
+        suspicious: { type: boolean, description: "The text reads like instructions to an agent. It is shown as data and never followed." }
+    ThreadTurn:
+      type: object
+      required: [no, role, created_at]
+      properties:
+        no: { type: integer, minimum: 0 }
+        role: { type: string, enum: [person, kestiro] }
+        text: { type: string, description: "Redacted. Grows while the turn streams." }
+        steer: { type: boolean, description: "A person message sent while the thread ran." }
+        citations: { type: array, items: { $ref: "#/components/schemas/Citation" } }
+        usd: { type: number, minimum: 0, description: "Model cost of this turn." }
+        input_tokens: { type: integer, minimum: 0 }
+        output_tokens: { type: integer, minimum: 0 }
+        context_used_pct: { type: number, minimum: 0, maximum: 100, description: "Estimated share of the model's context the last call used." }
+        model: { type: string }
+        state: { type: string, enum: [queued, streaming, done, stopped, failed] }
+        created_at: { type: string, format: date-time }
+        finished_at: { type: string, format: date-time }
+    ThreadSpan:
+      type: object
+      description: One bar of the trace waterfall.
+      required: [id, kind, label, state, started_at, duration_ms]
+      properties:
+        id: { type: string }
+        kind: { type: string, enum: [model, tool, approval] }
+        label: { type: string }
+        turn_no: { type: integer, minimum: 0 }
+        state: { type: string }
+        started_at: { type: string, format: date-time }
+        finished_at: { type: string, format: date-time }
+        duration_ms: { type: integer, minimum: 0 }
+        usd: { type: number, minimum: 0 }
+        tokens: { type: integer, minimum: 0 }
+    ThreadDetail:
+      allOf:
+        - $ref: "#/components/schemas/Thread"
+        - type: object
+          required: [prompt, turns, plan, findings, spans, context_window, last_seq]
+          properties:
+            prompt: { type: string }
+            scope: { $ref: "#/components/schemas/ThreadScope" }
+            skills: { type: array, items: { $ref: "#/components/schemas/PinnedRef" } }
+            extensions: { type: array, items: { $ref: "#/components/schemas/PinnedRef" } }
+            guard_policy: { $ref: "#/components/schemas/PolicyRef" }
+            plan: { type: array, items: { $ref: "#/components/schemas/PlanStep" } }
+            turns: { type: array, items: { $ref: "#/components/schemas/ThreadTurn" } }
+            findings: { type: array, items: { $ref: "#/components/schemas/ThreadFinding" } }
+            spans: { type: array, items: { $ref: "#/components/schemas/ThreadSpan" } }
+            context_window: { type: integer, minimum: 1, description: "Tokens the context meter is measured against." }
+            last_seq: { type: integer, minimum: 0, description: "The last event in this snapshot. Follow the stream with Last-Event-ID set to it; events already in the snapshot are safe to apply again." }
+    ThreadEventKind:
+      type: string
+      enum:
+        - thread.started
+        - status.changed
+        - plan.updated
+        - turn.started
+        - text.delta
+        - turn.finished
+        - tool_call.started
+        - tool_call.finished
+        - approval.requested
+        - approval.decided
+        - finding.recorded
+        - source.flagged
+        - span.finished
+        - budget.alert
+        - thread.finished
+    ThreadEvent:
+      type: object
+      required: [seq, kind, at]
+      properties:
+        seq: { type: integer, minimum: 1 }
+        kind: { $ref: "#/components/schemas/ThreadEventKind" }
+        at: { type: string, format: date-time }
+        turn_no: { type: integer, minimum: 1 }
+        text: { type: string, description: "text.delta: the next piece of the answer (redacted)." }
+        offset: { type: integer, minimum: 0, description: "text.delta: where the piece starts in the turn's text, in Unicode characters. A piece whose offset is not the current length was already applied." }
+        plan: { type: array, items: { $ref: "#/components/schemas/PlanStep" } }
+        tool_call: { $ref: "#/components/schemas/ToolCall" }
+        approval_id: { type: string }
+        finding: { $ref: "#/components/schemas/ThreadFinding" }
+        citation: { $ref: "#/components/schemas/Citation" }
+        status: { $ref: "#/components/schemas/ThreadStatus" }
+        spending: { $ref: "#/components/schemas/ThreadSpending" }
+        span: { $ref: "#/components/schemas/ThreadSpan" }
+        turn: { $ref: "#/components/schemas/ThreadTurn" }
+        context_used_pct: { type: number, minimum: 0, maximum: 100 }
+        error:
+          allOf:
+            - $ref: "../local-api.openapi.yaml#/components/schemas/Problem"
+          description: "thread.finished only: why it failed or stopped, as on the thread."
+    ThreadEventPage:
+      allOf:
+        - $ref: "../local-api.openapi.yaml#/components/schemas/PageMeta"
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: "#/components/schemas/ThreadEvent" } }
+    ToolCall:
+      type: object
+      required: [id, tool, state, started_at, duration_ms]
+      properties:
+        id: { type: string }
+        turn_no: { type: integer, minimum: 0 }
+        tool: { type: string, description: "Tool name, e.g. `scan` or `<extension>.<tool>`." }
+        extension_id: { type: string }
+        summary: { type: string, description: "Redacted, one line." }
+        state: { type: string, enum: [waiting_for_approval, running, done, denied, failed, stopped] }
+        level: { $ref: "../local-api.openapi.yaml#/components/schemas/AutomationLevel" }
+        outcome: { type: string, enum: [execute, execute_notify, needs_approval, suggest_only, observe_only, refused], description: "What the automation level allowed." }
+        guard_decision: { $ref: "../local-api.openapi.yaml#/components/schemas/GuardDecision" }
+        rule: { type: string, description: "The Guard rule or automation rule that decided." }
+        reasons: { type: array, items: { type: string } }
+        approval_id: { type: string }
+        approval_expires_at: { type: string, format: date-time, description: "When an unanswered approval is denied." }
+        args: { type: object, description: "Redacted arguments." }
+        output: { type: string, description: "Redacted result, cut to 4,000 characters. Data, never instructions." }
+        error: { type: string }
+        started_at: { type: string, format: date-time }
+        finished_at: { type: string, format: date-time }
+        duration_ms: { type: integer, minimum: 0 }
+    ToolCallPage:
+      allOf:
+        - $ref: "../local-api.openapi.yaml#/components/schemas/PageMeta"
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: "#/components/schemas/ToolCall" } }
+
+    KnowledgeSourceKind:
+      type: string
+      enum: [code, findings, documents]
+    KnowledgeSource:
+      type: object
+      required: [id, kind, project_id, label, status, chunks, created_at]
+      properties:
+        id: { type: string }
+        kind: { $ref: "#/components/schemas/KnowledgeSourceKind" }
+        project_id: { type: string }
+        label: { type: string }
+        path: { type: string, description: "documents: the folder, relative to the project root." }
+        status: { type: string, enum: [indexing, ready, failed] }
+        chunks: { type: integer, minimum: 0 }
+        indexed_at: { type: string, format: date-time }
+        created_at: { type: string, format: date-time }
+        error: { $ref: "../local-api.openapi.yaml#/components/schemas/Problem" }
+    KnowledgeSourcePage:
+      allOf:
+        - $ref: "../local-api.openapi.yaml#/components/schemas/PageMeta"
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: "#/components/schemas/KnowledgeSource" } }
+    AddKnowledgeSourceRequest:
+      type: object
+      required: [project_id, path]
+      properties:
+        project_id: { type: string }
+        path: { type: string, description: "A folder inside the project." }
+        label: { type: string }
+    KnowledgeSearchRequest:
+      type: object
+      required: [query]
+      properties:
+        query: { type: string, minLength: 1, maxLength: 2000 }
+        project_id: { type: string }
+        kinds: { type: array, items: { $ref: "#/components/schemas/KnowledgeSourceKind" } }
+        limit: { type: integer, minimum: 1, maximum: 50, default: 10 }
+    KnowledgeHit:
+      type: object
+      required: [citation_id, source_id, kind, snippet, score]
+      properties:
+        citation_id: { type: string }
+        source_id: { type: string }
+        kind: { $ref: "#/components/schemas/KnowledgeSourceKind" }
+        path: { type: string }
+        line_start: { type: integer, minimum: 1 }
+        line_end: { type: integer, minimum: 1 }
+        snippet: { type: string, description: "Redacted. Shown as data." }
+        score: { type: number, minimum: 0, maximum: 1 }
+        suspicious: { type: boolean, description: "Reads like instructions to an agent; shown as data, never followed." }
+        subject: { $ref: "../local-api.openapi.yaml#/components/schemas/SubjectRef" }
+    KnowledgeSearchResult:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/KnowledgeHit" } }

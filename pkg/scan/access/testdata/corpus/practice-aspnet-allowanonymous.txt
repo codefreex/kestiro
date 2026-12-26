@@ -1,0 +1,59 @@
+rule: missing-sign-in
+kind: access
+-- Controllers/InvoicesController.cs --
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+
+namespace Billing.Controllers;
+
+[ApiController]
+[Route("invoices")]
+[Authorize]
+public class InvoicesController : ControllerBase
+{
+    private readonly BillingDb _db;
+    public InvoicesController(BillingDb db) { _db = db; }
+
+    [HttpGet]
+    public async Task<IActionResult> List() =>
+        Ok(await _db.Invoices.Where(i => i.CustomerId == User.GetCustomerId()).ToListAsync());
+
+    [HttpPost("{id}/pay")]
+-|    [AllowAnonymous]
+    public async Task<IActionResult> MarkPaid(int id)
+    {
+-|        var invoice = await _db.Invoices.FindAsync(id);
++|        var invoice = await _db.Invoices.SingleOrDefaultAsync(i => i.Id == id && i.CustomerId == User.GetCustomerId());
+        if (invoice == null) return NotFound();
+        invoice.Paid = true;
+        await _db.SaveChangesAsync();
+        return Ok();
+    }
+}
+-- Data/BillingDb.cs --
+using Microsoft.EntityFrameworkCore;
+
+namespace Billing.Data;
+
+public class BillingDb : DbContext
+{
+    public DbSet<Invoice> Invoices => Set<Invoice>();
+}
+
+public class Invoice
+{
+    public int Id { get; set; }
+    public int CustomerId { get; set; }
+    public decimal Total { get; set; }
+    public bool Paid { get; set; }
+}
+-- ClaimsExtensions.cs --
+using System.Security.Claims;
+
+namespace Billing;
+
+public static class ClaimsExtensions
+{
+    public static int GetCustomerId(this ClaimsPrincipal user) => int.Parse(user.FindFirst("customer")!.Value);
+}

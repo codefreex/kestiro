@@ -1,0 +1,40 @@
+rule: other-users-record
+kind: logic
+-- message.php --
+<?php
+require 'inc/header.php';
+
+if (empty($_SESSION['uid'])) {
+    header('Location: /login.php');
+    exit();
+}
+
+$stmt = $pdo->prepare('SELECT subject, body, recipient_id FROM messages WHERE id = ?');
+$stmt->execute([$_GET['id']]);
+$message = $stmt->fetch();
+-|if (!$message) {
++|if (!$message || $message['recipient_id'] != $_SESSION['uid']) {
+    http_response_code(404);
+    exit('No such message');
+}
+?>
+<h1><?= htmlspecialchars($message['subject']) ?></h1>
+<p><?= nl2br(htmlspecialchars($message['body'])) ?></p>
+-- inbox.php --
+<?php
+require 'inc/header.php';
+
+if (empty($_SESSION['uid'])) {
+    header('Location: /login.php');
+    exit();
+}
+
+$stmt = $pdo->prepare('SELECT id, subject FROM messages WHERE recipient_id = ? ORDER BY id DESC');
+$stmt->execute([$_SESSION['uid']]);
+foreach ($stmt as $row) {
+    echo '<a href="message.php?id=' . (int) $row['id'] . '">' . htmlspecialchars($row['subject']) . '</a>';
+}
+-- inc/header.php --
+<?php
+session_start();
+$pdo = new PDO(getenv('DSN'), getenv('DB_USER'), getenv('DB_PASS'));

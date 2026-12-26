@@ -1,0 +1,164 @@
+{
+  "$defs": {
+    "offline.Coverage": {
+      "properties": {
+        "as_of": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "records": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "as_of",
+        "name",
+        "records"
+      ],
+      "type": "object"
+    },
+    "ti.BundleManifest": {
+      "properties": {
+        "advisories": {
+          "type": "integer"
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "format": {
+          "type": "string"
+        },
+        "known_exploited": {
+          "type": "integer"
+        },
+        "scores": {
+          "type": "integer"
+        },
+        "sources": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "advisories",
+        "created_at",
+        "format",
+        "known_exploited",
+        "scores",
+        "sources"
+      ],
+      "type": "object"
+    },
+    "ti.IngestStats": {
+      "properties": {
+        "known_exploited": {
+          "type": "integer"
+        },
+        "merged": {
+          "type": "integer"
+        },
+        "new": {
+          "type": "integer"
+        },
+        "new_known_exploited": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "records_total": {
+          "type": "integer"
+        },
+        "scores": {
+          "type": "integer"
+        },
+        "source": {
+          "type": "string"
+        },
+        "updated": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "known_exploited",
+        "merged",
+        "new",
+        "records_total",
+        "scores",
+        "source",
+        "updated"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/coverage.intel.import.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "properties": {
+        "bundle": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ti.BundleManifest"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "complete_ecosystems": {
+          "items": {
+            "$ref": "#/$defs/offline.Coverage"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "imported": {
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ti.IngestStats"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "bundle",
+        "complete_ecosystems",
+        "imported"
+      ],
+      "type": "object"
+    },
+    {
+      "$ref": "#/$defs/ti.IngestStats"
+    },
+    {
+      "type": "null"
+    }
+  ],
+  "description": "Import a signed offline bundle, or a feed file from one source",
+  "title": "kestiro coverage intel import --json",
+  "x-kestiro-output": "document"
+}

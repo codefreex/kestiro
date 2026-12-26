@@ -1,0 +1,92 @@
+rule: missing-role-check
+kind: access
+-- src/users/users.controller.ts --
+import { Controller, Delete, Get, Param, Patch, Body, UseGuards, ParseIntPipe } from '@nestjs/common';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { RolesGuard } from '../auth/roles.guard';
+import { Roles } from '../auth/roles.decorator';
+import { UsersService } from './users.service';
+import { UpdatePlanDto } from './update-plan.dto';
+
+@Controller('users')
+@UseGuards(JwtAuthGuard, RolesGuard)
+export class UsersController {
+  constructor(private readonly users: UsersService) {}
+
+  @Get()
+  @Roles('admin')
+  findAll() {
+    return this.users.findAll();
+  }
+
+  @Patch(':id/plan')
+  @Roles('admin')
+  setPlan(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdatePlanDto) {
+    return this.users.setPlan(id, dto.plan);
+  }
+
+  @Delete(':id')
++|  @Roles('admin')
+  remove(@Param('id', ParseIntPipe) id: number) {
+    return this.users.remove(id);
+  }
+}
+-- src/users/users.service.ts --
+import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { User } from './user.entity';
+
+@Injectable()
+export class UsersService {
+  constructor(@InjectRepository(User) private readonly repo: Repository<User>) {}
+
+  findAll() {
+    return this.repo.find();
+  }
+
+  setPlan(id: number, plan: string) {
+    return this.repo.update(id, { plan });
+  }
+
+  async remove(id: number) {
+    await this.repo.delete(id);
+  }
+}
+-- src/users/user.entity.ts --
+import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
+
+@Entity()
+export class User {
+  @PrimaryGeneratedColumn() id: number;
+  @Column() email: string;
+  @Column() plan: string;
+  @Column() role: string;
+}
+-- src/users/update-plan.dto.ts --
+import { IsIn } from 'class-validator';
+export class UpdatePlanDto {
+  @IsIn(['free', 'pro']) plan: string;
+}
+-- src/auth/roles.decorator.ts --
+import { SetMetadata } from '@nestjs/common';
+export const Roles = (...roles: string[]) => SetMetadata('roles', roles);
+-- src/auth/roles.guard.ts --
+import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
+
+@Injectable()
+export class RolesGuard implements CanActivate {
+  constructor(private reflector: Reflector) {}
+  canActivate(context: ExecutionContext): boolean {
+    const roles = this.reflector.getAllAndOverride<string[]>('roles', [context.getHandler(), context.getClass()]);
+    if (!roles) return true;
+    const { user } = context.switchToHttp().getRequest();
+    return roles.includes(user.role);
+  }
+}
+-- src/auth/jwt-auth.guard.ts --
+import { Injectable } from '@nestjs/common';
+import { AuthGuard } from '@nestjs/passport';
+@Injectable()
+export class JwtAuthGuard extends AuthGuard('jwt') {}

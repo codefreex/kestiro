@@ -1,0 +1,42 @@
+rule: negative-amount
+kind: logic
+-- app.js --
+const express = require('express');
+const { Op } = require('sequelize');
+const { requireAuth } = require('./auth');
+const { Account, Item, Order } = require('./models');
+
+const app = express();
+app.use(express.json());
+
+app.post('/orders', requireAuth, async (req, res) => {
+  const quantity = Number(req.body.quantity);
+-|  if (quantity > 100) {
++|  if (!Number.isInteger(quantity) || quantity < 1 || quantity > 100) {
+    return res.status(400).json({ error: 'Not possible' });
+  }
+  const item = await Item.findByPk(req.body.itemId);
+  if (!item) return res.sendStatus(404);
+  const cost = item.price * quantity;
+  const [changed] = await Account.decrement(
+    { credit: cost },
+    { where: { userId: req.user.id, credit: { [Op.gte]: cost } } },
+  );
+  if (!changed) return res.status(400).json({ error: 'Not enough credit' });
+  await Order.create({ userId: req.user.id, itemId: item.id, quantity, cost });
+  res.sendStatus(201);
+});
+
+app.listen(3000);
+-- auth.js --
+const jwt = require('jsonwebtoken');
+
+exports.requireAuth = (req, res, next) => {
+  const token = (req.headers.authorization || '').replace('Bearer ', '');
+  try {
+    req.user = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
+    next();
+  } catch (e) {
+    res.sendStatus(401);
+  }
+};

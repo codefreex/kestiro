@@ -1,0 +1,50 @@
+{
+  "$defs": {
+    "cli.doctorCheck": {
+      "properties": {
+        "detail": {
+          "type": "string"
+        },
+        "fix": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "detail",
+        "name",
+        "status"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/config.doctor.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Check the setup: folders, settings, key storage, models, Docker, version",
+  "properties": {
+    "checks": {
+      "items": {
+        "$ref": "#/$defs/cli.doctorCheck"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "ok": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "checks",
+    "ok"
+  ],
+  "title": "kestiro config doctor --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

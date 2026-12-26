@@ -1,0 +1,457 @@
+openapi: 3.1.0
+info:
+  title: Kestiro local API, tools, binary analysis, fuzzing and proof timeline (fragment)
+  version: "0.1.0"
+  summary: Endpoints WP-3 adds to the local API (tools, binary analysis, fuzzing, proof timeline, variants).
+  description: |
+    A fragment of `docs/api/local-api.openapi.yaml`, following all of its conventions (see the
+    description of `missions.openapi.yaml` in this folder for the list). Handlers are registered in
+    `mountEngines` (`cli/internal/api/routes_engines.go`). `x-kestiro-status` is `planned` until
+    then, `implemented` after; `cli/internal/api/fragments_test.go` checks both.
+
+    External tools (Ghidra, rizin, AFL++, libFuzzer, QEMU and others) are programs the person
+    installs. Kestiro detects them and runs them as separate processes; GPL and LGPL tools are
+    never bundled, vendored or linked (ADR 0003 R2). When a tool is missing, the API says which one
+    and how to install it (503 `engine_unavailable`).
+
+    Proof labels follow the product rules: a fuzz crash becomes `verified` only after it replays in
+    the sandbox (3 of 3) and a signed evidence bundle is written; a crash that does not replay stays
+    a `lead` marked "not reproduced". Binary analysis and variant hunting produce `lead` findings
+    until verified (variants also have their severity capped at medium). Only files inside a
+    registered project are analysed, and the basic runner refuses untrusted binaries.
+
+    The proof timeline shows `verified` as the current label only when a `reproduced` step exists
+    and its signed proof checks out against the trusted keys; otherwise a confirmed finding whose
+    proof cannot be checked is shown as `likely`.
+  license:
+    name: Apache-2.0
+    identifier: Apache-2.0
+x-kestiro-fragment:
+  work_package: WP-3
+  mount: mountEngines
+  path_prefixes: [/tools, /binary, /fuzz, "/findings/{finding_id}/proof-timeline", "/findings/{finding_id}/variants"]
+servers:
+  - url: http://127.0.0.1:7420/api/v1
+security:
+  - session: []
+    sessionSecret: []
+tags:
+  - name: tools
+  - name: binary
+  - name: fuzzing
+  - name: proof
+
+paths:
+  # ---------------------------------------------------------------- tools
+  /tools:
+    get:
+      tags: [tools]
+      operationId: listTools
+      x-kestiro-status: implemented
+      summary: External tools Kestiro can use, whether each was found, its version and licence (`kestiro tools doctor`).
+      responses:
+        "200":
+          description: Every known tool.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, checked_at]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/ExternalTool" } }
+                  checked_at: { type: string, format: date-time }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /tools/detect:
+    post:
+      tags: [tools]
+      operationId: detectTools
+      x-kestiro-status: implemented
+      summary: Look for the tools again (after the person installed one).
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      responses:
+        "200":
+          description: Every known tool, freshly checked.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, checked_at]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/ExternalTool" } }
+                  checked_at: { type: string, format: date-time }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+
+  # ---------------------------------------------------------------- binary
+  /binary/analyses:
+    get:
+      tags: [binary]
+      operationId: listBinaryAnalyses
+      x-kestiro-status: implemented
+      summary: Binary analyses, newest first.
+      parameters:
+        - { name: project_id, in: query, schema: { type: string } }
+        - $ref: "../local-api.openapi.yaml#/components/parameters/Cursor"
+        - $ref: "../local-api.openapi.yaml#/components/parameters/Limit"
+      responses:
+        "200":
+          description: One page of analyses.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BinaryAnalysisPage" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+    post:
+      tags: [binary]
+      operationId: startBinaryAnalysis
+      x-kestiro-status: implemented
+      summary: Triage a binary (format, architecture, mitigations) or analyse it deeper with an external tool.
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StartBinaryAnalysisRequest" }
+      responses:
+        "202":
+          description: Started.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BinaryAnalysis" }
+        "402": { $ref: "../local-api.openapi.yaml#/components/responses/BudgetExceeded" }
+        "422": { $ref: "../local-api.openapi.yaml#/components/responses/Invalid" }
+        "503": { $ref: "../local-api.openapi.yaml#/components/responses/Unavailable" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /binary/analyses/{analysis_id}:
+    parameters:
+      - $ref: "#/components/parameters/AnalysisId"
+    get:
+      tags: [binary]
+      operationId: getBinaryAnalysis
+      x-kestiro-status: implemented
+      summary: One analysis with its mitigations and the leads it found.
+      responses:
+        "200":
+          description: The analysis.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BinaryAnalysis" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+
+  # ---------------------------------------------------------------- fuzzing
+  /fuzz/runs:
+    get:
+      tags: [fuzzing]
+      operationId: listFuzzRuns
+      x-kestiro-status: implemented
+      summary: Fuzz runs, newest first.
+      parameters:
+        - { name: project_id, in: query, schema: { type: string } }
+        - $ref: "../local-api.openapi.yaml#/components/parameters/Cursor"
+        - $ref: "../local-api.openapi.yaml#/components/parameters/Limit"
+      responses:
+        "200":
+          description: One page of fuzz runs.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FuzzRunPage" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+    post:
+      tags: [fuzzing]
+      operationId: startFuzzRun
+      x-kestiro-status: implemented
+      summary: Fuzz a target inside the sandbox for a bounded time.
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StartFuzzRunRequest" }
+      responses:
+        "202":
+          description: Started.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FuzzRun" }
+        "422": { $ref: "../local-api.openapi.yaml#/components/responses/Invalid" }
+        "503": { $ref: "../local-api.openapi.yaml#/components/responses/Unavailable" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /fuzz/runs/{fuzz_run_id}:
+    parameters:
+      - $ref: "#/components/parameters/FuzzRunId"
+    get:
+      tags: [fuzzing]
+      operationId: getFuzzRun
+      x-kestiro-status: implemented
+      summary: One fuzz run with its crashes and their replay results.
+      responses:
+        "200":
+          description: The fuzz run.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FuzzRun" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /fuzz/runs/{fuzz_run_id}/stop:
+    parameters:
+      - $ref: "#/components/parameters/FuzzRunId"
+    post:
+      tags: [fuzzing]
+      operationId: stopFuzzRun
+      x-kestiro-status: implemented
+      summary: Stop a fuzz run early. The sandbox is ended; crashes that already came back are still replayed and recorded. The run can continue later.
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      responses:
+        "200":
+          description: Stopping.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FuzzRun" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /fuzz/runs/{fuzz_run_id}/resume:
+    parameters:
+      - $ref: "#/components/parameters/FuzzRunId"
+    post:
+      tags: [fuzzing]
+      operationId: resumeFuzzRun
+      x-kestiro-status: implemented
+      summary: Continue a fuzz run that was stopped or interrupted, with the inputs built up so far and the time that was left.
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      responses:
+        "202":
+          description: Continuing.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FuzzRun" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        "409": { $ref: "../local-api.openapi.yaml#/components/responses/Conflict" }
+        "503": { $ref: "../local-api.openapi.yaml#/components/responses/Unavailable" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+
+  # ---------------------------------------------------------------- proof and variants
+  /findings/{finding_id}/proof-timeline:
+    parameters:
+      - $ref: "../local-api.openapi.yaml#/components/parameters/FindingId"
+    get:
+      tags: [proof]
+      operationId: getProofTimeline
+      x-kestiro-status: implemented
+      summary: How the finding got its label, step by step (detected, reproduced, replayed, signed, patch applied, tests passed, validated, fixed).
+      responses:
+        "200":
+          description: The timeline, oldest first.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProofTimeline" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /findings/{finding_id}/variants:
+    parameters:
+      - $ref: "../local-api.openapi.yaml#/components/parameters/FindingId"
+    get:
+      tags: [proof]
+      operationId: listFindingVariants
+      x-kestiro-status: implemented
+      summary: Findings linked to this one as variants (same flaw elsewhere). Each stays a lead until verified.
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/Cursor"
+        - $ref: "../local-api.openapi.yaml#/components/parameters/Limit"
+      responses:
+        "200":
+          description: One page of variants.
+          content:
+            application/json:
+              schema: { $ref: "../local-api.openapi.yaml#/components/schemas/FindingPage" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /findings/{finding_id}/variants/hunt:
+    parameters:
+      - $ref: "../local-api.openapi.yaml#/components/parameters/FindingId"
+    post:
+      tags: [proof]
+      operationId: huntFindingVariants
+      x-kestiro-status: implemented
+      summary: Look for variants of this finding across the project.
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                max_results: { type: integer, minimum: 1, maximum: 200, default: 50 }
+      responses:
+        "202":
+          description: Hunting; new variants appear on `GET /findings/{finding_id}/variants`.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VariantHunt" }
+        "402": { $ref: "../local-api.openapi.yaml#/components/responses/BudgetExceeded" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        "409": { $ref: "../local-api.openapi.yaml#/components/responses/Conflict" }
+        "422": { $ref: "../local-api.openapi.yaml#/components/responses/Invalid" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+
+components:
+  parameters:
+    AnalysisId:
+      { name: analysis_id, in: path, required: true, schema: { type: string } }
+    FuzzRunId:
+      { name: fuzz_run_id, in: path, required: true, schema: { type: string } }
+
+  schemas:
+    ExternalTool:
+      type: object
+      required: [id, name, purpose, licence, found, runs_as]
+      properties:
+        id: { type: string, description: "e.g. `ghidra`, `rizin`, `aflplusplus`, `libfuzzer`, `qemu`, `nuclei`, `zap`." }
+        name: { type: string }
+        purpose: { type: string, enum: [binary_analysis, fuzzing, emulation, scanning] }
+        licence: { type: string, description: "SPDX identifier, e.g. `Apache-2.0`, `LGPL-3.0-only`." }
+        found: { type: boolean }
+        version: { type: string }
+        path: { type: string }
+        runs_as: { type: string, const: separate_process, description: "Always a separate process; never linked." }
+        install_hint: { type: string, description: "How to install it, when not found." }
+        uses: { type: string, description: "What Kestiro uses the tool for, in plain words." }
+        min_version: { type: string }
+        too_old: { type: boolean, description: "Found, but older than the oldest version Kestiro works with." }
+        user_installed_only: { type: boolean, description: "GPL or LGPL tool: never shipped, only run when the person installed it." }
+        note: { type: string }
+    StartBinaryAnalysisRequest:
+      type: object
+      required: [project_id, path, depth]
+      properties:
+        project_id: { type: string }
+        path: { type: string, description: "Relative to the project root." }
+        depth: { type: string, enum: [triage, analyze] }
+        tool: { type: string, description: "analyze only: the external tool to use. Default: the best one found." }
+    Mitigations:
+      type: object
+      properties:
+        pie: { type: boolean }
+        nx: { type: boolean }
+        relro: { type: string, enum: [none, partial, full] }
+        stack_canary: { type: boolean }
+        fortify: { type: boolean }
+        cfg: { type: boolean, description: "Windows Control Flow Guard." }
+        aslr: { type: boolean }
+        code_signed: { type: boolean }
+    BinaryAnalysis:
+      type: object
+      required: [id, project_id, path, depth, status, created_at]
+      properties:
+        id: { type: string }
+        project_id: { type: string }
+        path: { type: string }
+        depth: { type: string, enum: [triage, analyze] }
+        status: { type: string, enum: [queued, running, done, failed] }
+        format: { type: string, enum: [elf, pe, macho, unknown] }
+        arch: { type: string }
+        sha256: { type: string }
+        mitigations: { $ref: "#/components/schemas/Mitigations" }
+        tool: { type: string }
+        findings: { type: array, items: { $ref: "../local-api.openapi.yaml#/components/schemas/SubjectRef" } }
+        risky_calls:
+          type: array
+          description: Risky library functions the program imports.
+          items:
+            type: object
+            required: [name, cwe, severity, why]
+            properties:
+              name: { type: string }
+              cwe: { type: string }
+              severity: { $ref: "../local-api.openapi.yaml#/components/schemas/Severity" }
+              why: { type: string }
+        leads: { type: integer, minimum: 0, description: "analyze only: call paths from input to a risky call." }
+        notes: { type: array, items: { type: string } }
+        created_at: { type: string, format: date-time }
+        finished_at: { type: string, format: date-time }
+        error: { $ref: "../local-api.openapi.yaml#/components/schemas/Problem" }
+    BinaryAnalysisPage:
+      allOf:
+        - $ref: "../local-api.openapi.yaml#/components/schemas/PageMeta"
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: "#/components/schemas/BinaryAnalysis" } }
+    StartFuzzRunRequest:
+      type: object
+      required: [project_id, target]
+      properties:
+        project_id: { type: string }
+        target: { type: string, description: "Harness or function to fuzz, relative to the project root." }
+        engine: { type: string, enum: [auto, go, libfuzzer, aflplusplus, rust, csharp, php, ruby, python, javascript], default: auto }
+        max_duration_s: { type: integer, minimum: 10, maximum: 86400, default: 600 }
+        seeds: { type: string, description: "Folder of seed inputs, relative to the project root." }
+    FuzzCrash:
+      type: object
+      required: [id, signature, replays_passed, replays_total, label]
+      properties:
+        id: { type: string }
+        signature: { type: string, description: "Short stack hash used to group duplicates." }
+        kind: { type: string, description: "e.g. `heap-buffer-overflow`, `panic`." }
+        title: { type: string }
+        replays_passed: { type: integer, minimum: 0 }
+        replays_total: { type: integer, minimum: 0 }
+        label: { $ref: "../local-api.openapi.yaml#/components/schemas/ProofLabel" }
+        not_reproduced: { type: boolean, description: "True when the crash did not replay; it stays a lead." }
+        evidence_bundle: { type: string, description: "Path of the signed bundle, when verified." }
+        finding: { $ref: "../local-api.openapi.yaml#/components/schemas/SubjectRef" }
+    FuzzRun:
+      type: object
+      required: [id, project_id, target, engine, status, created_at]
+      properties:
+        id: { type: string }
+        project_id: { type: string }
+        target: { type: string }
+        engine: { type: string, enum: [go, libfuzzer, aflplusplus, rust, csharp, php, ruby, python, javascript] }
+        status: { type: string, enum: [queued, running, replaying, done, failed, stopped] }
+        execs: { type: integer, minimum: 0 }
+        coverage_edges: { type: integer, minimum: 0 }
+        crashes: { type: array, items: { $ref: "#/components/schemas/FuzzCrash" } }
+        runner: { type: string, description: "The sandbox the run used (docker, gvisor, firecracker)." }
+        notes: { type: array, items: { type: string } }
+        created_at: { type: string, format: date-time }
+        finished_at: { type: string, format: date-time }
+        can_continue: { type: boolean, description: "True for a run that was stopped or interrupted; continue it with /resume." }
+        error: { $ref: "../local-api.openapi.yaml#/components/schemas/Problem" }
+    FuzzRunPage:
+      allOf:
+        - $ref: "../local-api.openapi.yaml#/components/schemas/PageMeta"
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: "#/components/schemas/FuzzRun" } }
+    ProofStep:
+      type: object
+      required: [kind, at, label]
+      properties:
+        kind: { type: string, enum: [detected, triaged, reproduced, replayed, signed, patch_applied, tests_passed, validated, fixed, retested, not_reproduced] }
+        at: { type: string, format: date-time }
+        label: { $ref: "../local-api.openapi.yaml#/components/schemas/ProofLabel" }
+        summary: { type: string }
+        actor: { $ref: "../local-api.openapi.yaml#/components/schemas/Actor" }
+        evidence_bundle: { type: string }
+        signature_valid: { type: boolean, description: "signed steps: whether the signed proof checks out against the trusted keys now." }
+    ProofTimeline:
+      type: object
+      required: [finding_uid, current_label, steps]
+      properties:
+        finding_uid: { type: string }
+        current_label: { $ref: "../local-api.openapi.yaml#/components/schemas/ProofLabel" }
+        steps: { type: array, items: { $ref: "#/components/schemas/ProofStep" } }
+    VariantHunt:
+      type: object
+      required: [finding_uid, status, started_at]
+      properties:
+        finding_uid: { type: string }
+        status: { type: string, enum: [running, done, failed] }
+        found: { type: integer, minimum: 0 }
+        started_at: { type: string, format: date-time }

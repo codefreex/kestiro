@@ -1,0 +1,32 @@
+rule: model-output-used
+kind: ai
+-- server.ts --
+import express from 'express';
+import Anthropic from '@anthropic-ai/sdk';
+import { Pool } from 'pg';
++|import { z } from 'zod';
+
+const app = express();
+app.use(express.json());
+const anthropic = new Anthropic();
+const pool = new Pool();
+
++|const Plan = z.object({ region: z.enum(['north', 'south', 'west', 'east']), from: z.string().date(), to: z.string().date() });
++|
+app.post('/reports', async (req, res) => {
+  const reply = await anthropic.messages.create({
+    model: 'claude-sonnet-4-5',
+    max_tokens: 500,
+-|    system: 'Turn the question into one PostgreSQL query over the table sales(day, region, cents). Answer with SQL only.',
++|    system: 'Turn the question into JSON with region, from and to.',
+    messages: [{ role: 'user', content: req.body.question }],
+  });
+-|  const sql = reply.content[0].type === 'text' ? reply.content[0].text : '';
+-|  const { rows } = await pool.query(sql);
+-|  res.json({ sql, rows });
++|  const plan = Plan.parse(JSON.parse(reply.content[0].type === 'text' ? reply.content[0].text : '{}'));
++|  const { rows } = await pool.query('SELECT day, cents FROM sales WHERE region = $1 AND day BETWEEN $2 AND $3', [plan.region, plan.from, plan.to]);
++|  res.json({ rows });
+});
+
+app.listen(3000);

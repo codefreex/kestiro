@@ -1,0 +1,20 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.10.0.schema.json
+PackageIdentifier: Codefreex.Kestiro
+PackageVersion: <<.Version>>
+InstallerType: zip
+NestedInstallerType: portable
+NestedInstallerFiles:
+  - RelativeFilePath: kestiro.exe
+    PortableCommandAlias: kestiro
+Commands:
+  - kestiro
+ReleaseDate: <<.Day>>
+Installers:
+  - Architecture: x64
+    InstallerUrl: <<.URL (.Archive "windows" "amd64")>>
+    InstallerSha256: <<.Upper (.Sum (.Archive "windows" "amd64"))>>
+  - Architecture: arm64
+    InstallerUrl: <<.URL (.Archive "windows" "arm64")>>
+    InstallerSha256: <<.Upper (.Sum (.Archive "windows" "arm64"))>>
+ManifestType: installer
+ManifestVersion: 1.10.0

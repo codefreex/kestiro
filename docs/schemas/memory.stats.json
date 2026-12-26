@@ -1,0 +1,116 @@
+{
+  "$defs": {
+    "memory.Settings": {
+      "properties": {
+        "candidates": {
+          "type": "integer"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "inject": {
+          "type": "integer"
+        },
+        "retire_after_failures": {
+          "type": "integer"
+        },
+        "share_across_projects": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "candidates",
+        "enabled",
+        "inject",
+        "retire_after_failures",
+        "share_across_projects"
+      ],
+      "type": "object"
+    },
+    "memory.Stats": {
+      "properties": {
+        "by_weakness": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "entries": {
+          "type": "integer"
+        },
+        "excluded_repositories": {
+          "type": "integer"
+        },
+        "failures": {
+          "type": "integer"
+        },
+        "projects": {
+          "type": "integer"
+        },
+        "retired": {
+          "type": "integer"
+        },
+        "reuses_that_failed": {
+          "type": "integer"
+        },
+        "reuses_that_passed": {
+          "type": "integer"
+        },
+        "successes": {
+          "type": "integer"
+        },
+        "times_reused": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "by_weakness",
+        "entries",
+        "excluded_repositories",
+        "failures",
+        "projects",
+        "retired",
+        "reuses_that_failed",
+        "reuses_that_passed",
+        "successes",
+        "times_reused"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/memory.stats.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Count what fix memory holds and how often reuse helped",
+  "properties": {
+    "decisions": {
+      "additionalProperties": {
+        "type": "integer"
+      },
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "fix_memory": {
+      "$ref": "#/$defs/memory.Stats"
+    },
+    "memory_hash": {
+      "type": "string"
+    },
+    "settings": {
+      "$ref": "#/$defs/memory.Settings"
+    }
+  },
+  "required": [
+    "decisions",
+    "fix_memory",
+    "memory_hash",
+    "settings"
+  ],
+  "title": "kestiro memory stats --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

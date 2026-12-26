@@ -1,0 +1,32 @@
+rule: unsafe-upload
+kind: access
+-- index.js --
+const express = require('express');
+const multer = require('multer');
+const path = require('path');
++|const crypto = require('crypto');
+const { requireAuth } = require('./auth');
+
+const app = express();
+app.use(express.static(path.join(__dirname, 'public')));
+
++|const types = { 'image/png': '.png', 'image/jpeg': '.jpg' };
+const storage = multer.diskStorage({
+  destination: path.join(__dirname, 'public/avatars'),
+-|  filename: (req, file, cb) => cb(null, file.originalname),
++|  filename: (req, file, cb) => cb(null, crypto.randomUUID() + types[file.mimetype]),
+});
+-|const upload = multer({ storage });
++|const upload = multer({
++|  storage,
++|  limits: { fileSize: 1024 * 1024 },
++|  fileFilter: (req, file, cb) => cb(null, file.mimetype in types),
++|});
+
+app.post('/avatar', requireAuth, upload.single('avatar'), (req, res) => {
+  res.json({ url: '/avatars/' + req.file.filename });
+});
+
+app.listen(3000);
+-- auth.js --
+exports.requireAuth = (req, res, next) => (req.user ? next() : res.sendStatus(401));

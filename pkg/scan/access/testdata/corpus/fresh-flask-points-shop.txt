@@ -1,0 +1,57 @@
+rule: price-from-request
+kind: logic
+-- shop.py --
+from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
+from flask_login import current_user, login_required
+
+from .models import Purchase, Reward, db
+
+bp = Blueprint("shop", __name__, url_prefix="/shop")
+
+
+@bp.get("/")
+@login_required
+def index():
+    return render_template("shop.html", rewards=Reward.query.order_by(Reward.points).all())
+
+
+@bp.post("/buy")
+@login_required
+def buy():
+    reward = Reward.query.get_or_404(request.form["reward_id"])
+-|    cost = int(request.form["points"])
++|    cost = reward.points
+    db.session.query(type(current_user)).filter_by(id=current_user.id).populate_existing().with_for_update().one()
+    if cost < 0 or current_user.points < cost:
+        flash("Not enough points")
+        return redirect(url_for("shop.index"))
+    current_user.points -= cost
+    db.session.add(Purchase(user_id=current_user.id, reward_id=reward.id, points=cost))
+    db.session.commit()
+    return redirect(url_for("shop.index"))
+-- __init__.py --
+import os
+
+from flask import Flask
+from flask_login import LoginManager
+from flask_wtf import CSRFProtect
+
+from .models import User, db
+from .shop import bp
+
+login = LoginManager()
+
+
+def create_app():
+    app = Flask(__name__)
+    app.config["SECRET_KEY"] = os.environ["SECRET_KEY"]
+    db.init_app(app)
+    CSRFProtect(app)
+    login.init_app(app)
+    app.register_blueprint(bp)
+    return app
+
+
+@login.user_loader
+def load(user_id):
+    return db.session.get(User, user_id)

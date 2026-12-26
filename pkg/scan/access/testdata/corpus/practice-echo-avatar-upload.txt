@@ -1,0 +1,56 @@
+rule: unsafe-upload
+kind: logic
+-- server.go --
+package main
+
+import (
+	"io"
+	"net/http"
+	"os"
+	"path/filepath"
+
+	"github.com/google/uuid"
+	"github.com/labstack/echo/v4"
+	"github.com/labstack/echo/v4/middleware"
+)
+
+var allowed = map[string]bool{".png": true, ".jpg": true, ".webp": true}
+
+func upload(c echo.Context) error {
+	file, err := c.FormFile("avatar")
+	if err != nil {
+		return err
+	}
+	src, err := file.Open()
+	if err != nil {
+		return err
+	}
+	defer src.Close()
++|	ext := filepath.Ext(file.Filename)
++|	if !allowed[ext] {
++|		return echo.NewHTTPError(http.StatusBadRequest, "Images only")
++|	}
+-|	dst, err := os.Create(filepath.Join("public/avatars", file.Filename))
++|	dst, err := os.Create(filepath.Join("public/avatars", uuid.NewString()+ext))
+	if err != nil {
+		return err
+	}
+	defer dst.Close()
+	if _, err = io.Copy(dst, src); err != nil {
+		return err
+	}
+	return c.NoContent(http.StatusCreated)
+}
+
+func main() {
+	e := echo.New()
+	e.Static("/", "public")
+	g := e.Group("/me")
+	g.Use(middleware.KeyAuth(checkKey))
+	g.POST("/avatar", upload)
+	e.Logger.Fatal(e.Start(":1323"))
+}
+
+func checkKey(key string, c echo.Context) (bool, error) {
+	return key == os.Getenv("API_KEY"), nil
+}

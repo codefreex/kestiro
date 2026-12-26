@@ -1,0 +1,37 @@
+rule: role-from-request
+kind: access
+-- Controllers/AccountController.cs --
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
+using Portal.Models;
+
+namespace Portal.Controllers;
+
+public class AccountController : Controller
+{
+    private readonly UserManager<AppUser> _users;
+
+    public AccountController(UserManager<AppUser> users) => _users = users;
+
+    [HttpPost, AllowAnonymous, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Register(RegisterForm form)
+    {
+        if (!ModelState.IsValid) return View(form);
+        var user = new AppUser { UserName = form.Email, Email = form.Email };
+        var made = await _users.CreateAsync(user, form.Password);
+        if (!made.Succeeded) return View(form);
+-|        await _users.AddToRoleAsync(user, form.Role);
++|        await _users.AddToRoleAsync(user, "Reader");
+        return RedirectToAction("Login");
+    }
+}
+-- Models/RegisterForm.cs --
+namespace Portal.Models;
+
+public class RegisterForm
+{
+    public string Email { get; set; } = "";
+    public string Password { get; set; } = "";
+-|    public string Role { get; set; } = "Reader";
+}

@@ -1,0 +1,27 @@
+# kestiro guard approvals deny
+
+Deny a held call
+
+```text
+Deny a held call
+
+Usage:
+  kestiro guard approvals deny <request> [flags]
+
+Flags:
+      --reason string   note recorded with the answer
+
+Global Flags:
+      --budget float     spending cap for this command in USD (default 5)
+      --config string    config file (default ~/.kestiro/config.yaml)
+      --json             machine-readable output
+      --model string     model for this command, as provider:model
+      --no-color         plain output
+      --no-update        never contact the update server
+      --offline          no network except the local model endpoint
+      --project string   project folder (default: current folder)
+  -v, --verbose count    more logging (-v, -vv)
+      --yes              answer yes to confirmations (never skips scope checks)
+```
+
+Part of [kestiro guard approvals](kestiro_guard_approvals.md).

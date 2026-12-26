@@ -1,0 +1,81 @@
+rule: other-users-record
+kind: access
+-- app/main.py --
+from fastapi import FastAPI
+
+from app.routers import records
+
+app = FastAPI()
+app.include_router(records.router, prefix="/records", tags=["records"])
+-- app/deps.py --
+import os
+from typing import Annotated
+
+import jwt
+from fastapi import Depends, HTTPException
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlmodel import Session, create_engine
+
+from app.models import User
+
+engine = create_engine(os.environ["DATABASE_URL"])
+bearer = HTTPBearer()
+
+
+def get_session():
+    with Session(engine) as session:
+        yield session
+
+
+SessionDep = Annotated[Session, Depends(get_session)]
+
+
+def get_current_user(session: SessionDep, credentials: Annotated[HTTPAuthorizationCredentials, Depends(bearer)]) -> User:
+    if credentials.scheme != "Bearer":
+        raise HTTPException(status_code=401)
+    try:
+        payload = jwt.decode(credentials.credentials, os.environ["SECRET"], algorithms=["HS256"])
+    except jwt.PyJWTError:
+        raise HTTPException(status_code=401)
+    user = session.get(User, payload["sub"])
+    if not user:
+        raise HTTPException(status_code=401)
+    return user
+
+
+CurrentUser = Annotated[User, Depends(get_current_user)]
+-- app/models.py --
+from sqlmodel import Field, SQLModel
+
+
+class User(SQLModel, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    email: str
+
+
+class HealthRecord(SQLModel, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    patient_id: int = Field(foreign_key="user.id")
+    note: str
+-- app/routers/records.py --
+from fastapi import APIRouter, HTTPException
+from sqlmodel import select
+
+from app.deps import CurrentUser, SessionDep
+from app.models import HealthRecord
+
+router = APIRouter()
+
+
+@router.get("/")
+def my_records(session: SessionDep, user: CurrentUser):
+    return session.exec(select(HealthRecord).where(HealthRecord.patient_id == user.id)).all()
+
+
+@router.get("/{record_id}")
+def one_record(record_id: int, session: SessionDep, user: CurrentUser):
+    record = session.get(HealthRecord, record_id)
+-|    if record is None:
++|    if record is None or record.patient_id != user.id:
+        raise HTTPException(status_code=404)
+    return record

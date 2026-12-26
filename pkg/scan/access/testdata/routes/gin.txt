@@ -1,0 +1,70 @@
+want: POST /login open
+want: GET /v1/photos signed in, owner
+want: DELETE /v1/photos/{id} signed in, owner
+-- go.mod --
+module example.com/photos
+
+go 1.22
+
+require (
+	github.com/gin-gonic/gin v1.10.0
+	gorm.io/gorm v1.25.0
+)
+-- main.go --
+package main
+
+import (
+	"net/http"
+
+	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
+)
+
+type Photo struct {
+	gorm.Model
+	UserID uint
+	URL    string
+}
+
+var db *gorm.DB
+
+func auth() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		id, err := userID(c.GetHeader("Authorization"))
+		if err != nil {
+			c.AbortWithStatus(http.StatusUnauthorized)
+			return
+		}
+		c.Set("user_id", id)
+		c.Next()
+	}
+}
+
+func main() {
+	r := gin.Default()
+	r.POST("/login", login)
+	v1 := r.Group("/v1", auth())
+	{
+		v1.GET("/photos", list)
+		v1.DELETE("/photos/:id", remove)
+	}
+	r.Run()
+}
+
+func login(c *gin.Context) { c.JSON(200, gin.H{"token": tokenFor(c.PostForm("email"), c.PostForm("password"))}) }
+
+func list(c *gin.Context) {
+	var photos []Photo
+	db.Where("user_id = ?", c.GetUint("user_id")).Find(&photos)
+	c.JSON(200, photos)
+}
+
+func remove(c *gin.Context) {
+	var photo Photo
+	if err := db.Where("id = ? AND user_id = ?", c.Param("id"), c.GetUint("user_id")).First(&photo).Error; err != nil {
+		c.Status(404)
+		return
+	}
+	db.Delete(&photo)
+	c.Status(204)
+}

@@ -1,0 +1,36 @@
+rule: missing-sign-in
+kind: access
+-- app/api/sites/route.ts --
+import { NextResponse } from 'next/server'
+import { getServerSession } from 'next-auth'
+import { prisma } from '../../../lib/prisma'
+
+export async function GET() {
+  const session = await getServerSession()
+  if (!session) return NextResponse.json({ error: 'sign in' }, { status: 401 })
+  return NextResponse.json(await prisma.site.findMany({ where: { userId: session.user.id } }))
+}
+-- app/api/sites/[siteId]/route.ts --
+import { NextResponse } from 'next/server'
+import { getServerSession } from 'next-auth'
+import { prisma } from '../../../../lib/prisma'
+
+export async function DELETE(request: Request, { params }: { params: { siteId: string } }) {
++|  const session = await getServerSession()
++|  if (!session) return NextResponse.json({ error: 'sign in' }, { status: 401 })
+-|  await prisma.site.delete({ where: { id: params.siteId } })
++|  await prisma.site.deleteMany({ where: { id: params.siteId, userId: session.user.id } })
+  return new NextResponse(null, { status: 204 })
+}
+-- app/api/sites/[siteId]/widget/route.ts --
+import { NextResponse } from 'next/server'
+import { prisma } from '../../../../../lib/prisma'
+
+export async function GET(request: Request, { params }: { params: { siteId: string } }) {
+  const site = await prisma.site.findUnique({ where: { id: params.siteId } })
+  if (!site) return NextResponse.json({ enabled: false })
+  return NextResponse.json({ enabled: true, color: site.color }, { headers: { 'Cache-Control': 'public, max-age=60' } })
+}
+-- lib/prisma.ts --
+import { PrismaClient } from '@prisma/client'
+export const prisma = new PrismaClient()

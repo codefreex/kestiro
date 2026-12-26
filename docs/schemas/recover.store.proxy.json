@@ -1,0 +1,24 @@
+{
+  "$id": "https://kestiro.io/schemas/cli/recover.store.proxy.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Check and record what an agent does through the store's API",
+  "properties": {
+    "agent": {
+      "type": "string"
+    },
+    "listen": {
+      "type": "string"
+    },
+    "store": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "agent",
+    "listen",
+    "store"
+  ],
+  "title": "kestiro recover store proxy --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

@@ -1,0 +1,43 @@
+rule: race-on-balance
+kind: logic
+-- cards/models.py --
+from django.conf import settings
+from django.db import models
+
+
+class GiftCard(models.Model):
+    code = models.CharField(max_length=24, unique=True)
+    amount = models.PositiveIntegerField()
+    redeemed = models.BooleanField(default=False)
+
+
+class Wallet(models.Model):
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    balance = models.PositiveIntegerField(default=0)
+-- cards/views.py --
+from django.contrib.auth.decorators import login_required
+from django.db.models import F
+from django.http import JsonResponse
+from django.views.decorators.http import require_POST
+
+from .models import GiftCard, Wallet
+
+
+@require_POST
+@login_required
+def redeem(request):
+    card = GiftCard.objects.filter(code=request.POST["code"]).first()
+    if card is None or card.redeemed:
+        return JsonResponse({"error": "This card cannot be used."}, status=400)
+-|    card.redeemed = True
+-|    card.save()
++|    if not GiftCard.objects.filter(pk=card.pk, redeemed=False).update(redeemed=True):
++|        return JsonResponse({"error": "This card cannot be used."}, status=400)
+    Wallet.objects.filter(user=request.user).update(balance=F("balance") + card.amount)
+    return JsonResponse({"added": card.amount})
+-- cards/urls.py --
+from django.urls import path
+
+from . import views
+
+urlpatterns = [path("redeem/", views.redeem)]

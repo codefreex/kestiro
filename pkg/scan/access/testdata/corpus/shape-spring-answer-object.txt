@@ -1,0 +1,90 @@
+rule: other-users-record
+kind: access
+-- PolicyController.java --
+package insurance;
+
+import java.security.Principal;
+import java.util.List;
+import java.util.UUID;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/policies")
+public class PolicyController {
+  private final PolicyRepository policies;
+
+  public PolicyController(PolicyRepository policies) {
+    this.policies = policies;
+  }
+
+  @GetMapping
+  public List<Policy> mine(Principal who) {
+    return policies.findByOwnerUsername(who.getName());
+  }
+
+  @GetMapping("/{id}")
+  public ResponseEntity<PolicyView> one(@PathVariable UUID id, Principal who) {
+    PolicyView view = find(id, who);
+    if (view == null) return ResponseEntity.notFound().build();
+    return ResponseEntity.ok().body(view);
+  }
+
+  private PolicyView find(UUID id, Principal who) {
+    Policy policy = policies.findByUuid(id);
+-|    if (policy != null) {
++|    if (policy != null && policy.getOwner().getUsername().equals(who.getName())) {
+      return new PolicyView(id, policy.getOwner().getFullName(), policy.getPremium());
+    }
+    return null;
+  }
+}
+-- PolicyView.java --
+package insurance;
+
+import java.math.BigDecimal;
+import java.util.UUID;
+
+public class PolicyView {
+  private final UUID id;
+  private final String name;
+  private final BigDecimal premium;
+
+  public PolicyView(UUID id, String name, BigDecimal premium) {
+    this.id = id;
+    this.name = name;
+    this.premium = premium;
+  }
+
+  public UUID getId() { return id; }
+  public String getName() { return name; }
+  public BigDecimal getPremium() { return premium; }
+}
+-- Policy.java --
+package insurance;
+
+import jakarta.persistence.*;
+import java.math.BigDecimal;
+import java.util.UUID;
+
+@Entity
+public class Policy {
+  @Id @GeneratedValue private Long id;
+  private UUID uuid;
+  private BigDecimal premium;
+  @ManyToOne private Customer owner;
+
+  public Customer getOwner() { return owner; }
+  public BigDecimal getPremium() { return premium; }
+}
+-- PolicyRepository.java --
+package insurance;
+
+import java.util.List;
+import java.util.UUID;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+public interface PolicyRepository extends JpaRepository<Policy, Long> {
+  Policy findByUuid(UUID uuid);
+  List<Policy> findByOwnerUsername(String username);
+}

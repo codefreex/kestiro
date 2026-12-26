@@ -1,0 +1,33 @@
+rule: other-users-record
+kind: access
+-- app.js --
+const express = require('express')
+const session = require('express-session')
+const db = require('./db')
+const { ensureLoggedIn } = require('./guards')
+
+const app = express()
+app.use(express.json())
+app.use(session({ secret: process.env.SESSION_SECRET, resave: false, saveUninitialized: false, cookie: { sameSite: 'strict' } }))
+
+app.get('/memberships', ensureLoggedIn, async (req, res) => {
+  res.json(await db('memberships').where({ user_id: req.session.userId }))
+})
+
+app.post('/memberships/:id/cancel', ensureLoggedIn, async (req, res, next) => {
+  try {
+-|    const changed = await db('memberships').where({ id: req.params.id }).update({ cancelled_at: db.fn.now() })
++|    const changed = await db('memberships').where({ id: req.params.id, user_id: req.session.userId }).update({ cancelled_at: db.fn.now() })
+    if (!changed) return res.sendStatus(404)
+    res.sendStatus(204)
+  } catch (err) { next(err) }
+})
+
+app.listen(3000)
+-- db.js --
+module.exports = require('knex')({ client: 'pg', connection: process.env.DATABASE_URL })
+-- guards.js --
+exports.ensureLoggedIn = (req, res, next) => {
+  if (!req.session.userId) return res.sendStatus(401)
+  next()
+}

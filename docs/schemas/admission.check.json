@@ -1,0 +1,153 @@
+{
+  "$defs": {
+    "admission.Decision": {
+      "properties": {
+        "images": {
+          "items": {
+            "$ref": "#/$defs/admission.ImageSeen"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "kind": {
+          "type": "string"
+        },
+        "mode": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "namespace": {
+          "type": "string"
+        },
+        "operation": {
+          "type": "string"
+        },
+        "problems": {
+          "items": {
+            "$ref": "#/$defs/admission.Problem"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "result": {
+          "type": "string"
+        },
+        "time": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "took_ms": {
+          "type": "integer"
+        },
+        "user": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "mode",
+        "name",
+        "namespace",
+        "operation",
+        "result",
+        "time",
+        "took_ms",
+        "user"
+      ],
+      "type": "object"
+    },
+    "admission.ImageSeen": {
+      "properties": {
+        "digest": {
+          "type": "string"
+        },
+        "image": {
+          "type": "string"
+        },
+        "signed_by": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "image"
+      ],
+      "type": "object"
+    },
+    "admission.Problem": {
+      "properties": {
+        "action": {
+          "type": "string"
+        },
+        "image": {
+          "type": "string"
+        },
+        "rule": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "unsure": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "action",
+        "rule",
+        "text"
+      ],
+      "type": "object"
+    },
+    "cli.admissionChecked": {
+      "properties": {
+        "checked": {
+          "type": "integer"
+        },
+        "images": {
+          "type": "string"
+        },
+        "without_pod": {
+          "type": "integer"
+        },
+        "workloads": {
+          "items": {
+            "$ref": "#/$defs/admission.Decision"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "would_block": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "checked",
+        "images",
+        "without_pod",
+        "workloads",
+        "would_block"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/admission.check.json",
+  "$ref": "#/$defs/cli.admissionChecked",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Say what the controller would block, for files or for a running cluster",
+  "title": "kestiro admission check --json",
+  "x-kestiro-output": "document"
+}

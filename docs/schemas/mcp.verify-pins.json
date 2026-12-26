@@ -1,0 +1,117 @@
+{
+  "$defs": {
+    "mcpaudit.PinCheck": {
+      "properties": {
+        "approved_by": {
+          "type": "string"
+        },
+        "changes": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "current_hash": {
+          "type": "string"
+        },
+        "pinned_hash": {
+          "type": "string"
+        },
+        "server": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "tool": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "server",
+        "status",
+        "tool"
+      ],
+      "type": "object"
+    },
+    "mcpaudit.VerifyResult": {
+      "properties": {
+        "changed": {
+          "type": "integer"
+        },
+        "checks": {
+          "items": {
+            "$ref": "#/$defs/mcpaudit.PinCheck"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "not_pinned": {
+          "type": "integer"
+        },
+        "removed": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "changed",
+        "checks",
+        "not_pinned",
+        "removed"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/mcp.verify-pins.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "properties": {
+        "checks": {
+          "items": {},
+          "type": "array"
+        }
+      },
+      "required": [
+        "checks"
+      ],
+      "type": "object"
+    },
+    {
+      "properties": {
+        "errors": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "result": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/mcpaudit.VerifyResult"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "errors",
+        "result"
+      ],
+      "type": "object"
+    }
+  ],
+  "description": "Check that pinned MCP tools have not changed",
+  "title": "kestiro mcp verify-pins --json",
+  "x-kestiro-output": "document"
+}

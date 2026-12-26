@@ -1,0 +1,219 @@
+{
+  "$defs": {
+    "guard.LayerInfo": {
+      "properties": {
+        "forced_monitor": {
+          "type": "boolean"
+        },
+        "mode": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "signature": {
+          "$ref": "#/$defs/policy.SignatureStatus"
+        },
+        "source": {
+          "type": "string"
+        },
+        "warnings": {
+          "items": {
+            "$ref": "#/$defs/policy.Issue"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "forced_monitor",
+        "mode",
+        "path",
+        "sha256",
+        "signature",
+        "source"
+      ],
+      "type": "object"
+    },
+    "killswitch.AuditEntry": {
+      "properties": {
+        "action": {
+          "type": "string"
+        },
+        "actor": {
+          "type": "string"
+        },
+        "at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "hard": {
+          "type": "boolean"
+        },
+        "hash": {
+          "type": "string"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "prev_hash": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "scope": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        },
+        "target": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "action",
+        "actor",
+        "at",
+        "hash",
+        "id",
+        "prev_hash",
+        "reason",
+        "scope",
+        "target"
+      ],
+      "type": "object"
+    },
+    "killswitch.Entry": {
+      "properties": {
+        "active": {
+          "type": "boolean"
+        },
+        "actor": {
+          "type": "string"
+        },
+        "changed_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "hard": {
+          "type": "boolean"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "scope": {
+          "type": "string"
+        },
+        "target": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "active",
+        "changed_at",
+        "scope",
+        "target"
+      ],
+      "type": "object"
+    },
+    "policy.Issue": {
+      "properties": {
+        "column": {
+          "type": "integer"
+        },
+        "line": {
+          "type": "integer"
+        },
+        "message": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "severity": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "message",
+        "severity"
+      ],
+      "type": "object"
+    },
+    "policy.SignatureStatus": {
+      "properties": {
+        "key_id": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "valid": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "valid"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/guard.status.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Show stopped agents, the policy mode and waiting approvals",
+  "properties": {
+    "mode": {
+      "type": "string"
+    },
+    "pending_approvals": {
+      "type": "integer"
+    },
+    "policies": {
+      "items": {
+        "$ref": "#/$defs/guard.LayerInfo"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "policy_error": {
+      "type": "string"
+    },
+    "recent_changes": {
+      "items": {
+        "$ref": "#/$defs/killswitch.AuditEntry"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "stopped": {
+      "items": {
+        "$ref": "#/$defs/killswitch.Entry"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "mode",
+    "pending_approvals",
+    "policies",
+    "recent_changes",
+    "stopped"
+  ],
+  "title": "kestiro guard status --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

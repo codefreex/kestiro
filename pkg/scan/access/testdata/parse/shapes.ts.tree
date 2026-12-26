@@ -1,0 +1,15 @@
+class Body < 
+  field name:string
+  field items:Array<T>
+class Orders < Api @Controller("orders")
+  field db:Db @$private() @$readonly()
+  field log:Log @Inject(TOKEN) @$public()
+  fn constructor(db:Db @$private() @$readonly(), log:Log @Inject(TOKEN) @$public())
+     super()
+  fn one(id:string @Param("id"), req:Request @Req())Promise<Order|null> @Get(":id")
+     (o = (Order)await(this.db.find({id: id})))
+    return ((o.owner === req.user.id) ? o : null)
+ (Role = {Admin: "admin", User: "user"})
+ (pick = <fn pick(xs:T[, n=0);   return (T)xs[n]>)
+fn isUser(x:unknown)x
+  return (typeof(x) === "object")

@@ -1,0 +1,68 @@
+rule: missing-role-check
+kind: access
+-- app/controllers/application_controller.rb --
+class ApplicationController < ActionController::Base
+  before_action :authenticate_user!
+
+  private
+
+  def require_compliance!
+    head :forbidden unless current_user.compliance?
+  end
+end
+-- app/controllers/verifications_controller.rb --
+class VerificationsController < ApplicationController
+-|  before_action :require_compliance!, only: %i[index reject]
++|  before_action :require_compliance!, only: %i[index approve reject]
+  before_action :load, only: %i[approve reject]
+
+  def index
+    @verifications = Verification.pending
+  end
+
+  def create
+    @verification = current_user.verifications.create!(params.require(:verification).permit(:document))
+    redirect_to root_path
+  end
+
+  def approve
+    @verification.update!(status: "approved", reviewed_at: Time.current)
+    redirect_to verifications_path
+  end
+
+  def reject
+    @verification.update!(status: "rejected", reviewed_at: Time.current)
+    redirect_to verifications_path
+  end
+
+  private
+
+  def load
+    @verification = Verification.find(params[:id])
+  end
+end
+-- app/models/verification.rb --
+class Verification < ApplicationRecord
+  belongs_to :user
+  has_one_attached :document
+  scope :pending, -> { where(status: "pending") }
+end
+-- app/models/user.rb --
+class User < ApplicationRecord
+  devise :database_authenticatable, :registerable
+  has_many :verifications
+
+  def compliance?
+    role == "compliance"
+  end
+end
+-- config/routes.rb --
+Rails.application.routes.draw do
+  devise_for :users
+  resources :verifications, only: %i[index create] do
+    member do
+      post :approve
+      post :reject
+    end
+  end
+end

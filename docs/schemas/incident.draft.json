@@ -1,0 +1,32 @@
+{
+  "$id": "https://kestiro.io/schemas/cli/incident.draft.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Write a draft notice for a person to review and file",
+  "properties": {
+    "draft": {
+      "type": "string"
+    },
+    "file": {
+      "type": "string"
+    },
+    "incident": {
+      "type": "integer"
+    },
+    "report": {
+      "type": "string"
+    },
+    "rule": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "draft",
+    "file",
+    "incident",
+    "report",
+    "rule"
+  ],
+  "title": "kestiro incident draft --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

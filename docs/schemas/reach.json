@@ -1,0 +1,167 @@
+{
+  "$defs": {
+    "cli.reachOutput": {
+      "properties": {
+        "guide": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/rotate.Guide"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "reach": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/rotate.Reach"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    },
+    "rotate.Access": {
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "level": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "private": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "kind",
+        "name"
+      ],
+      "type": "object"
+    },
+    "rotate.Guide": {
+      "properties": {
+        "automatic": {
+          "type": "string"
+        },
+        "page": {
+          "type": "string"
+        },
+        "service": {
+          "type": "string"
+        },
+        "steps": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "what": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "automatic",
+        "steps",
+        "what"
+      ],
+      "type": "object"
+    },
+    "rotate.Reach": {
+      "properties": {
+        "access": {
+          "items": {
+            "$ref": "#/$defs/rotate.Access"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "account": {
+          "type": "string"
+        },
+        "calls": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "checked_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "credential": {
+          "type": "string"
+        },
+        "data": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "level": {
+          "type": "string"
+        },
+        "limits": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "live": {
+          "type": "boolean"
+        },
+        "provider": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "total": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "access",
+        "calls",
+        "checked_at",
+        "credential",
+        "kind",
+        "live",
+        "provider",
+        "summary",
+        "total"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/reach.json",
+  "$ref": "#/$defs/cli.reachOutput",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "List what a leaked key can open",
+  "title": "kestiro reach --json",
+  "x-kestiro-output": "document"
+}

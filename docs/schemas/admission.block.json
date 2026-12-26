@@ -1,0 +1,41 @@
+{
+  "$defs": {
+    "cli.admissionBlocked": {
+      "properties": {
+        "added": {
+          "type": "boolean"
+        },
+        "blocked": {
+          "type": "boolean"
+        },
+        "findings": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "image": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "added",
+        "blocked",
+        "image"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/admission.block.json",
+  "$ref": "#/$defs/cli.admissionBlocked",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Block an image that was built from this project when it has confirmed critical findings",
+  "title": "kestiro admission block --json",
+  "x-kestiro-output": "document"
+}

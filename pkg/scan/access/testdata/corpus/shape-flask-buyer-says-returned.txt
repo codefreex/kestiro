@@ -1,0 +1,45 @@
+rule: unproven-payment
+kind: logic
+-- app.py --
+from flask import Flask, abort, jsonify, request
+from flask_login import LoginManager, current_user, login_required
+
+from models import Order, db
+
+app = Flask(__name__)
+login = LoginManager(app)
+
+
+@app.put("/orders/<int:order_id>")
+@login_required
+def change(order_id):
+    order = Order.query.filter_by(id=order_id, user_id=current_user.id).with_for_update().first_or_404()
+    wanted = request.get_json()["status"]
+-|    if wanted not in ("delivered", "returned"):
++|    if wanted != "return_asked":
+        abort(400)
+    if order.status == wanted:
+        return jsonify(status=order.status)
+    order.status = wanted
+-|    if wanted == "returned":
+-|        current_user.credit = current_user.credit + order.quantity * order.unit_price
+    db.session.commit()
+    return jsonify(status=order.status)
+-- models.py --
+from flask_login import UserMixin
+from flask_sqlalchemy import SQLAlchemy
+
+db = SQLAlchemy(session_options={})
+
+
+class User(UserMixin, db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    credit = db.Column(db.Integer, default=0)
+
+
+class Order(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, nullable=False)
+    quantity = db.Column(db.Integer, nullable=False)
+    unit_price = db.Column(db.Integer, nullable=False)
+    status = db.Column(db.String(20), default="paid")

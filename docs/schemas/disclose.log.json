@@ -1,0 +1,71 @@
+{
+  "$defs": {
+    "desk.LogEntry": {
+      "properties": {
+        "actor": {
+          "type": "string"
+        },
+        "at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "detail": {
+          "additionalProperties": {},
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "hash": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "seq": {
+          "type": "integer"
+        },
+        "subject": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "actor",
+        "at",
+        "hash",
+        "kind",
+        "seq",
+        "subject"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/disclose.log.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What was done, by whom, in a log that shows any change",
+  "properties": {
+    "broken_at": {
+      "type": "integer"
+    },
+    "checked": {
+      "type": "integer"
+    },
+    "entries": {
+      "items": {
+        "$ref": "#/$defs/desk.LogEntry"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "broken_at",
+    "checked",
+    "entries"
+  ],
+  "title": "kestiro disclose log --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

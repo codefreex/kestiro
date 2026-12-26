@@ -1,0 +1,40 @@
+rule: other-users-record
+kind: access
+-- health/views.py --
+from django.contrib.auth.decorators import login_required
+from django.http import JsonResponse
+from django.shortcuts import render
+
+from .models import Reading
+
+
+@login_required
+def dashboard(request):
+    return render(request, "health/dashboard.html", {"user_id": request.user.pk})
+
+
+@login_required
+def readings(request):
+-|    user_id = request.GET.get("user_id", request.user.pk)
++|    user_id = request.user.pk
+    data = Reading.objects.filter(patient_id=user_id).values("kind", "value", "taken_at")
+    return JsonResponse({"readings": list(data)})
+-- health/models.py --
+from django.conf import settings
+from django.db import models
+
+
+class Reading(models.Model):
+    patient = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    kind = models.CharField(max_length=30)
+    value = models.FloatField()
+    taken_at = models.DateTimeField(auto_now_add=True)
+-- health/urls.py --
+from django.urls import path
+
+from . import views
+
+urlpatterns = [
+    path("dashboard/", views.dashboard),
+    path("api/readings/", views.readings),
+]

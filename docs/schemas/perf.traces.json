@@ -1,0 +1,126 @@
+{
+  "$defs": {
+    "cli.perfAnswer": {
+      "properties": {
+        "cannot_tell": {
+          "type": "integer"
+        },
+        "comparisons": {
+          "items": {
+            "$ref": "#/$defs/perf.Comparison"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "limit": {
+          "type": "number"
+        },
+        "only_after": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "only_before": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "slower": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "cannot_tell",
+        "comparisons",
+        "limit",
+        "slower"
+      ],
+      "type": "object"
+    },
+    "perf.Comparison": {
+      "properties": {
+        "after": {
+          "$ref": "#/$defs/perf.Summary"
+        },
+        "before": {
+          "$ref": "#/$defs/perf.Summary"
+        },
+        "chance_of_luck": {
+          "type": "number"
+        },
+        "change": {
+          "type": "number"
+        },
+        "change_high": {
+          "type": "number"
+        },
+        "change_low": {
+          "type": "number"
+        },
+        "name": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "result": {
+          "type": "string"
+        },
+        "unit": {
+          "type": "string"
+        },
+        "usual_movement": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "after",
+        "before",
+        "chance_of_luck",
+        "change",
+        "change_high",
+        "change_low",
+        "name",
+        "reason",
+        "result",
+        "unit"
+      ],
+      "type": "object"
+    },
+    "perf.Summary": {
+      "properties": {
+        "count": {
+          "type": "integer"
+        },
+        "median": {
+          "type": "number"
+        },
+        "p95": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "count",
+        "median",
+        "p95"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/perf.traces.json",
+  "$ref": "#/$defs/cli.perfAnswer",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Find operations that became slower in traces of a running service",
+  "title": "kestiro perf traces --json",
+  "x-kestiro-output": "document"
+}

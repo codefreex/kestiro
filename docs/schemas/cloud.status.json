@@ -1,0 +1,320 @@
+{
+  "$defs": {
+    "cli.machineStatus": {
+      "properties": {
+        "connected": {
+          "type": "boolean"
+        },
+        "following": {
+          "items": {
+            "$ref": "#/$defs/gateway.CloudFollowerInfo"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "organization": {
+          "type": "string"
+        },
+        "phones_not_trusted": {
+          "items": {
+            "$ref": "#/$defs/gateway.CloudPhone"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "policies": {
+          "items": {
+            "$ref": "#/$defs/cloudclient.PolicyRef"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "policies_in_force": {
+          "type": "integer"
+        },
+        "policy_key_note": {
+          "type": "string"
+        },
+        "policy_signing_key": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/cloudclient.SigningKey"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "problem": {
+          "type": "string"
+        },
+        "sharing": {
+          "$ref": "#/$defs/gateway.CloudSharing"
+        },
+        "stops": {
+          "items": {
+            "$ref": "#/$defs/cloudclient.KillEntry"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "team": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "connected",
+        "following",
+        "id",
+        "name",
+        "organization",
+        "phones_not_trusted",
+        "policies",
+        "policies_in_force",
+        "sharing",
+        "stops"
+      ],
+      "type": "object"
+    },
+    "cloudclient.KillEntry": {
+      "properties": {
+        "active": {
+          "type": "boolean"
+        },
+        "changed_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "hard": {
+          "type": "boolean"
+        },
+        "label": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "scope": {
+          "type": "string"
+        },
+        "target": {
+          "type": "string"
+        },
+        "via": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "active",
+        "changed_at",
+        "hard",
+        "label",
+        "reason",
+        "scope",
+        "target",
+        "via"
+      ],
+      "type": "object"
+    },
+    "cloudclient.PolicyRef": {
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "scope": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "target": {
+          "type": "string"
+        },
+        "version": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "scope",
+        "sha256",
+        "target",
+        "version"
+      ],
+      "type": "object"
+    },
+    "cloudclient.SigningKey": {
+      "properties": {
+        "algorithm": {
+          "type": "string"
+        },
+        "key_id": {
+          "type": "string"
+        },
+        "public_key": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "algorithm",
+        "key_id",
+        "public_key"
+      ],
+      "type": "object"
+    },
+    "gateway.CloudFollowerInfo": {
+      "properties": {
+        "always": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string"
+        },
+        "pid": {
+          "type": "integer"
+        },
+        "seen_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "started_at": {
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "always",
+        "name",
+        "pid",
+        "seen_at",
+        "started_at"
+      ],
+      "type": "object"
+    },
+    "gateway.CloudPhone": {
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "first_seen": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "last_seen": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "person": {
+          "type": "string"
+        },
+        "trusted_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "trusted_by": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "first_seen",
+        "id",
+        "last_seen",
+        "name",
+        "person"
+      ],
+      "type": "object"
+    },
+    "gateway.CloudSharing": {
+      "properties": {
+        "approvals": {
+          "type": "boolean"
+        },
+        "background": {
+          "type": "boolean"
+        },
+        "content": {
+          "type": "boolean"
+        },
+        "history": {
+          "type": "boolean"
+        },
+        "hook_wait_seconds": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "approvals",
+        "background",
+        "content",
+        "history",
+        "hook_wait_seconds"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/cloud.status.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Check the connection to Kestiro Cloud and any stopped agents",
+  "properties": {
+    "email": {
+      "type": "string"
+    },
+    "machine": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/cli.machineStatus"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "organization": {
+      "type": "string"
+    },
+    "server": {
+      "type": "string"
+    },
+    "signed_in": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "server",
+    "signed_in"
+  ],
+  "title": "kestiro cloud status --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

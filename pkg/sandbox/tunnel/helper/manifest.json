@@ -1,0 +1,8 @@
+{
+  "builds_sha256": {
+    "amd64": "9dafa0503a73af1999457f40657f742e062679e59024ce866ac8b2574da96ace",
+    "arm64": "d0b8fd40633f4204ed67b7054df124cfa395edd8711745205d4505a3fd6da953"
+  },
+  "go": "go1.27.5",
+  "sources_sha256": "e6c8b186ede469bf70200a571c48b45a8d93db53d1b4eceea0ecfa3542e45170"
+}

@@ -1,0 +1,41 @@
+rule: check-without-effect
+kind: access
+-- routes/reports.js --
+const express = require('express');
+const guard = require('express-jwt-permissions')();
+const { validateToken } = require('../middleware/auth');
+const reports = require('../controllers/reports');
+
+const router = express.Router();
+
+-|router.get('/reports', validateToken, reports.list, guard.check(['report:read']));
++|router.get('/reports', validateToken, guard.check(['report:read']), reports.list);
+
+module.exports = router;
+-- controllers/reports.js --
+const { Report } = require('../models');
+
+module.exports = {
+  list: async (req, res) => {
+    const rows = await Report.findAll({ attributes: ['id', 'title'] });
+    res.json(rows);
+  },
+};
+-- middleware/auth.js --
+const jwt = require('jsonwebtoken');
+
+exports.validateToken = (req, res, next) => {
+  const header = req.headers.authorization;
+  if (!header) return res.sendStatus(401);
+  try {
+    req.user = jwt.verify(header.split(' ')[1], process.env.JWT_SECRET, { algorithms: ['HS256'] });
+  } catch (e) {
+    return res.sendStatus(401);
+  }
+  next();
+};
+-- app.js --
+const express = require('express');
+const app = express();
+app.use('/api', require('./routes/reports'));
+app.listen(3000);

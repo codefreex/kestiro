@@ -1,0 +1,183 @@
+# Kestiro Copyright 2026. Licensed under the Apache License, Version 2.0.
+#
+# Kestiro GitHub Action (composite). See README.md for usage and the safety
+# rules. Every input reaches the scripts through env: and is never written
+# into a run: script, so input text cannot become shell code.
+
+name: Kestiro security scan
+description: Scan a repository with Kestiro, upload SARIF to code scanning, and optionally review pull requests with inline comments.
+author: Codefreex
+branding:
+  icon: shield
+  color: purple
+
+inputs:
+  version:
+    description: >-
+      Kestiro release to install, for example 0.1.0. Required and pinned:
+      "latest" is refused so every run installs the same checked build.
+      The default is the release this Action was written for; raise it when
+      you upgrade.
+    required: true
+    default: "0.1.0"
+  public-key:
+    description: >-
+      Base64 Ed25519 release public key. When set, checksums.txt.sig must
+      match it before anything is installed. Without it only the archive's
+      SHA-256 in checksums.txt is checked.
+    required: false
+    default: ""
+  release-url:
+    description: Release folder to download from instead of GitHub releases (a mirror). Must use https.
+    required: false
+    default: ""
+  mode:
+    description: "What to run: scan (code, secrets, dependencies, config), sbom (SBOM and dependency check) or mcp-audit (the repository's MCP server and AI agent settings)."
+    required: false
+    default: scan
+  path:
+    description: Folder to check, relative to the repository root.
+    required: false
+    default: "."
+  fail-on:
+    description: Fail the job when a Likely or Confirmed finding is at or above this severity (critical, high, medium, low or none).
+    required: false
+    default: high
+  diff-base:
+    description: Only scan files changed since this git ref (for example origin/main). Needs a checkout with that history.
+    required: false
+    default: ""
+  baseline-sarif:
+    description: SARIF report of findings that already existed. They get no pull request comments.
+    required: false
+    default: ""
+  scope:
+    description: Scope file listing out-of-scope paths, checks, kinds or CWEs.
+    required: false
+    default: ""
+  profile:
+    description: "Scan profile: a built-in one such as pull-request, quick or deep (see kestiro profile list), or the name of a file in .kestiro/profiles. With diff-base, the profile is read as it was before the change."
+    required: false
+    default: ""
+  suppressions:
+    description: Suppressions file of accepted risks (each with a reason, an approver and an expiry).
+    required: false
+    default: ""
+  budget:
+    description: Most a configured model review may spend in this run, in US dollars. Empty uses Kestiro's default.
+    required: false
+    default: ""
+  model-review:
+    description: Let a configured model review the code as well as the pattern checks (true or false).
+    required: false
+    default: "true"
+  upload-sarif:
+    description: Upload the SARIF report to GitHub code scanning (needs permission security-events write).
+    required: false
+    default: "true"
+  pr-review:
+    description: On pull requests, build one review with an inline comment per new finding on the changed lines.
+    required: false
+    default: "false"
+  pr-review-max:
+    description: Most inline comments in the review. The most severe findings are kept; the rest are counted in the summary.
+    required: false
+    default: "50"
+  automation-level:
+    description: >-
+      How far Kestiro may act: watch only, suggest, ask first, act and tell
+      me, or fully automatic. Pull request comments are posted only at "act
+      and tell me" or higher; below that the review is saved as an artifact
+      and the step says why.
+    required: false
+    default: suggest
+  github-token:
+    description: Token used to read the pull request and post the review (needs pull-requests write to post).
+    required: false
+    default: ${{ github.token }}
+
+outputs:
+  sarif-file:
+    description: Path of the SARIF report (empty in sbom mode).
+    value: ${{ steps.run.outputs.sarif-file }}
+  sbom-file:
+    description: Path of the CycloneDX SBOM (sbom mode only).
+    value: ${{ steps.run.outputs.sbom-file }}
+  review-payload:
+    description: Path of the pull request review JSON (when pr-review is on).
+    value: ${{ steps.review.outputs.review-payload }}
+  findings-count:
+    description: Number of results in the SARIF report.
+    value: ${{ steps.run.outputs.findings-count }}
+  exit-code:
+    description: Kestiro's exit code (0 clean, 1 findings at or above fail-on, 4 partial).
+    value: ${{ steps.run.outputs.exit-code }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install Kestiro
+      id: install
+      shell: bash
+      env:
+        KESTIRO_VERSION: ${{ inputs.version }}
+        KESTIRO_PUBLIC_KEY: ${{ inputs.public-key }}
+        KESTIRO_RELEASE_BASE_URL: ${{ inputs.release-url }}
+      run: sh "$GITHUB_ACTION_PATH/scripts/install.sh"
+
+    - name: Run Kestiro
+      id: run
+      shell: bash
+      env:
+        KESTIRO_BIN: ${{ steps.install.outputs.kestiro }}
+        KESTIRO_MODE: ${{ inputs.mode }}
+        KESTIRO_PATH: ${{ inputs.path }}
+        KESTIRO_FAIL_ON: ${{ inputs.fail-on }}
+        KESTIRO_DIFF_BASE: ${{ inputs.diff-base }}
+        KESTIRO_SCOPE: ${{ inputs.scope }}
+        KESTIRO_PROFILE: ${{ inputs.profile }}
+        KESTIRO_SUPPRESSIONS: ${{ inputs.suppressions }}
+        KESTIRO_BUDGET: ${{ inputs.budget }}
+        KESTIRO_MODEL_REVIEW: ${{ inputs.model-review }}
+      run: sh "$GITHUB_ACTION_PATH/scripts/run.sh"
+
+    # Pinned to a full commit SHA: github/codeql-action v3.39.7.
+    - name: Upload SARIF to code scanning
+      if: always() && steps.run.outcome == 'success' && inputs.upload-sarif == 'true' && steps.run.outputs.sarif-file != ''
+      uses: github/codeql-action/upload-sarif@107d1bed955603d0450c957e04541fd3660ec063
+      with:
+        sarif_file: ${{ steps.run.outputs.sarif-file }}
+        category: kestiro-${{ inputs.mode }}
+
+    - name: Review the pull request
+      id: review
+      if: always() && steps.run.outcome == 'success' && inputs.pr-review == 'true'
+      shell: bash
+      env:
+        KESTIRO_BIN: ${{ steps.install.outputs.kestiro }}
+        KESTIRO_PR_REVIEW: ${{ inputs.pr-review }}
+        KESTIRO_SARIF_FILE: ${{ steps.run.outputs.sarif-file }}
+        KESTIRO_PR_REVIEW_MAX: ${{ inputs.pr-review-max }}
+        KESTIRO_BASELINE_SARIF: ${{ inputs.baseline-sarif }}
+        KESTIRO_AUTOMATION_LEVEL: ${{ inputs.automation-level }}
+        GITHUB_TOKEN: ${{ inputs.github-token }}
+      run: sh "$GITHUB_ACTION_PATH/scripts/review.sh"
+
+    # Pinned to a full commit SHA: actions/upload-artifact v7.0.2.
+    - name: Save the review as an artifact
+      if: always() && steps.review.outputs.review-payload != ''
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      with:
+        name: kestiro-review-${{ github.job }}-${{ strategy.job-index }}
+        path: ${{ steps.review.outputs.review-payload }}
+        if-no-files-found: ignore
+        overwrite: true
+        retention-days: 14
+
+    - name: Apply fail-on
+      if: always() && steps.run.outputs.exit-code != ''
+      shell: bash
+      env:
+        KESTIRO_EXIT_CODE: ${{ steps.run.outputs.exit-code }}
+        KESTIRO_FAIL_ON: ${{ inputs.fail-on }}
+      run: sh "$GITHUB_ACTION_PATH/scripts/finish.sh"

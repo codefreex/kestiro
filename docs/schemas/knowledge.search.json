@@ -1,0 +1,69 @@
+{
+  "$defs": {
+    "knowledge.Hit": {
+      "properties": {
+        "citation_id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "line_end": {
+          "type": "integer"
+        },
+        "line_start": {
+          "type": "integer"
+        },
+        "path": {
+          "type": "string"
+        },
+        "score": {
+          "type": "number"
+        },
+        "snippet": {
+          "type": "string"
+        },
+        "source_id": {
+          "type": "string"
+        },
+        "subject_id": {
+          "type": "string"
+        },
+        "subject_kind": {
+          "type": "string"
+        },
+        "suspicious": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "citation_id",
+        "kind",
+        "score",
+        "snippet",
+        "source_id"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/knowledge.search.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Search the index; every hit has a citation",
+  "properties": {
+    "hits": {
+      "items": {
+        "$ref": "#/$defs/knowledge.Hit"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "hits"
+  ],
+  "title": "kestiro knowledge search --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

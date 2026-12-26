@@ -1,0 +1,35 @@
+{
+  "$defs": {
+    "cli.out": {
+      "properties": {
+        "crashes": {
+          "type": "integer"
+        },
+        "ids": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "new": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "crashes",
+        "ids",
+        "new"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/fuzz.kernel.run.json",
+  "$ref": "#/$defs/cli.out",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Run syz-manager in a lab for a set time and save the crashes it finds",
+  "title": "kestiro fuzz kernel run --json",
+  "x-kestiro-output": "document"
+}

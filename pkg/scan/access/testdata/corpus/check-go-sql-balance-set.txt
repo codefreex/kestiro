@@ -1,0 +1,58 @@
+rule: race-on-balance
+kind: logic
+-- main.go --
+package main
+
+import (
+	"database/sql"
+	"net/http"
+	"strconv"
+
+	"github.com/golang-jwt/jwt/v5"
+	echojwt "github.com/labstack/echo-jwt/v4"
+	"github.com/labstack/echo/v4"
+)
+
+type api struct{ db *sql.DB }
+
+func userID(c echo.Context) string {
+	return c.Get("user").(*jwt.Token).Claims.(jwt.MapClaims)["sub"].(string)
+}
+
+func (a *api) redeemPoints(c echo.Context) error {
+	points, err := strconv.Atoi(c.FormValue("points"))
+	if err != nil || points <= 0 {
+		return c.NoContent(http.StatusBadRequest)
+	}
+	uid := userID(c)
+-|	var have int
+-|	if err := a.db.QueryRow("SELECT points FROM loyalty WHERE user_id = $1", uid).Scan(&have); err != nil {
+-|		return c.NoContent(http.StatusNotFound)
+-|	}
+-|	if have < points {
+-|		return c.String(http.StatusBadRequest, "not enough points")
+-|	}
+-|	if _, err := a.db.Exec("UPDATE loyalty SET points = $1 WHERE user_id = $2", have-points, uid); err != nil {
+-|		return err
+-|	}
++|	res, err := a.db.Exec("UPDATE loyalty SET points = points - $1 WHERE user_id = $2 AND points >= $1", points, uid)
++|	if err != nil {
++|		return err
++|	}
++|	if n, _ := res.RowsAffected(); n == 0 {
++|		return c.String(http.StatusBadRequest, "not enough points")
++|	}
+	_, err = a.db.Exec("INSERT INTO vouchers (user_id, value) VALUES ($1, $2)", uid, points/100)
+	if err != nil {
+		return err
+	}
+	return c.NoContent(http.StatusCreated)
+}
+
+func main() {
+	a := &api{db: open()}
+	e := echo.New()
+	g := e.Group("/v1", echojwt.JWT([]byte(secret())))
+	g.POST("/points/redeem", a.redeemPoints)
+	e.Start(":1323")
+}

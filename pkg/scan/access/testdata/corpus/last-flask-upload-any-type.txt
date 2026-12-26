@@ -1,0 +1,27 @@
+rule: unsafe-upload
+kind: access
+-- app.py --
+import os
+
+from flask import Flask, redirect, render_template, request, session
+from flask_wtf.csrf import CSRFProtect
+from werkzeug.utils import secure_filename
+
+app = Flask(__name__)
+app.secret_key = os.environ["KEY"]
+CSRFProtect(app)
+app.config["UPLOAD_FOLDER"] = "static/uploads"
++|ALLOWED = {"png", "jpg", "jpeg"}
+
+
+@app.route("/avatar", methods=["POST"])
+def avatar():
+    if not session.get("user"):
+        return redirect("/login")
+    f = request.files["avatar"]
+-|    f.save(os.path.join(app.config["UPLOAD_FOLDER"], f.filename))
++|    ext = f.filename.rsplit(".", 1)[-1].lower()
++|    if ext not in ALLOWED:
++|        return render_template("profile.html", error="Only pictures"), 400
++|    f.save(os.path.join(app.config["UPLOAD_FOLDER"], secure_filename(f.filename)))
+    return redirect("/profile")

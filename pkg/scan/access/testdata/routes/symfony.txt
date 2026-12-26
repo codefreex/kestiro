@@ -1,0 +1,59 @@
+want: GET /recipes open
+want: GET /recipes/{id}/notes signed in, owner
+want: DELETE /recipes/{id} signed in, role
+-- src/Controller/RecipeController.php --
+<?php
+
+namespace App\Controller;
+
+use App\Entity\Note;
+use App\Entity\Recipe;
+use App\Repository\NoteRepository;
+use App\Repository\RecipeRepository;
+use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
+
+#[Route('/recipes')]
+class RecipeController extends AbstractController
+{
+    #[Route('', methods: ['GET'])]
+    public function index(RecipeRepository $recipes): Response
+    {
+        return $this->json($recipes->findAll());
+    }
+
+    #[Route('/{id}/notes', methods: ['GET'])]
+    #[IsGranted('ROLE_USER')]
+    public function notes(int $id, NoteRepository $notes): Response
+    {
+        return $this->json($notes->findBy(['recipe' => $id, 'author' => $this->getUser()]));
+    }
+
+    #[Route('/{id}', methods: ['DELETE'])]
+    #[IsGranted('ROLE_ADMIN')]
+    public function delete(Recipe $recipe, EntityManagerInterface $em): Response
+    {
+        $em->remove($recipe);
+        $em->flush();
+        return new Response(null, 204);
+    }
+}
+-- src/Entity/Note.php --
+<?php
+
+namespace App\Entity;
+
+use Doctrine\ORM\Mapping as ORM;
+
+#[ORM\Entity]
+class Note
+{
+    #[ORM\Id, ORM\GeneratedValue, ORM\Column]
+    private ?int $id = null;
+
+    #[ORM\ManyToOne]
+    private ?User $author = null;
+}

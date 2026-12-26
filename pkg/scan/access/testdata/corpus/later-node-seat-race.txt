@@ -1,0 +1,39 @@
+rule: race-on-balance
+kind: logic
+-- models/show.js --
+import mongoose from 'mongoose';
+
+const show = new mongoose.Schema({ title: String, startsAt: Date, seatsLeft: { type: Number, min: 0 } });
+export const Show = mongoose.model('Show', show);
+export const Booking = mongoose.model('Booking', new mongoose.Schema({ show: mongoose.ObjectId, guest: mongoose.ObjectId }));
+-- routes/bookings.js --
+import { Router } from 'express';
+import { ensureLoggedIn } from 'connect-ensure-login';
+import { Booking, Show } from '../models/show.js';
+
+export const bookings = Router();
+
+bookings.post('/shows/:id/book', ensureLoggedIn(), async (req, res) => {
+-|  const show = await Show.findById(req.params.id);
+-|  if (!show || show.seatsLeft < 1) return res.status(409).send('Sold out');
+-|  show.seatsLeft -= 1;
+-|  await show.save();
++|  const show = await Show.findOneAndUpdate({ _id: req.params.id, seatsLeft: { $gt: 0 } }, { $inc: { seatsLeft: -1 } });
++|  if (!show) return res.status(409).send('Sold out');
+  await Booking.create({ show: show._id, guest: req.user._id });
+  res.redirect('/bookings');
+});
+-- app.js --
+import express from 'express';
+import session from 'express-session';
+import passport from 'passport';
+import lusca from 'lusca';
+import { bookings } from './routes/bookings.js';
+
+const app = express();
+app.use(express.urlencoded({ extended: false }));
+app.use(session({ secret: process.env.SESSION_SECRET, resave: false, saveUninitialized: false }));
+app.use(passport.session());
+app.use(lusca.csrf());
+app.use(bookings);
+app.listen(3000);

@@ -1,0 +1,1282 @@
+{
+  "$defs": {
+    "cli.fixShown": {
+      "properties": {
+        "approval_id": {
+          "type": "string"
+        },
+        "body": {
+          "type": "string"
+        },
+        "changed_files": {
+          "items": {
+            "$ref": "#/$defs/deliver.ChangedFile"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "finding_id": {
+          "type": "string"
+        },
+        "finding_kind": {
+          "type": "string"
+        },
+        "finding_title": {
+          "type": "string"
+        },
+        "finding_uid": {
+          "type": "string"
+        },
+        "history": {
+          "items": {
+            "$ref": "#/$defs/deliver.Event"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "merge": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/deliver.Merge"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "origin": {
+          "type": "string"
+        },
+        "package": {
+          "type": "string"
+        },
+        "production": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/deliver.Production"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "project_id": {
+          "type": "string"
+        },
+        "protected_branches": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "pull_request": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/deliver.Pull"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "pushed_branch": {
+          "type": "string"
+        },
+        "pushed_commit": {
+          "type": "string"
+        },
+        "remote": {
+          "type": "string"
+        },
+        "result": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/fix.Result"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "started_by": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "status_text": {
+          "type": "string"
+        },
+        "steps": {
+          "items": {
+            "$ref": "#/$defs/fix.Step"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "title": {
+          "type": "string"
+        },
+        "undo": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/deliver.Undo"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "updated_at": {
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "status_text"
+      ],
+      "type": "object"
+    },
+    "codehost.Check": {
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "state"
+      ],
+      "type": "object"
+    },
+    "codehost.Checks": {
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/codehost.Check"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "state": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "state"
+      ],
+      "type": "object"
+    },
+    "deliver.ChangedFile": {
+      "properties": {
+        "after": {
+          "type": "boolean"
+        },
+        "before": {
+          "type": "boolean"
+        },
+        "executable_after": {
+          "type": "boolean"
+        },
+        "executable_before": {
+          "type": "boolean"
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "after",
+        "before",
+        "path"
+      ],
+      "type": "object"
+    },
+    "deliver.Condition": {
+      "properties": {
+        "detail": {
+          "type": "string"
+        },
+        "key": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "text": {
+          "type": "string"
+        },
+        "wait": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "key",
+        "ok",
+        "text"
+      ],
+      "type": "object"
+    },
+    "deliver.Event": {
+      "properties": {
+        "actor": {
+          "type": "string"
+        },
+        "at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "actor",
+        "at",
+        "kind",
+        "text"
+      ],
+      "type": "object"
+    },
+    "deliver.Merge": {
+      "properties": {
+        "by": {
+          "type": "string"
+        },
+        "checked_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "conditions": {
+          "items": {
+            "$ref": "#/$defs/deliver.Condition"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "head_commit": {
+          "type": "string"
+        },
+        "ready_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "state": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "checked_at",
+        "state",
+        "text"
+      ],
+      "type": "object"
+    },
+    "deliver.Production": {
+      "properties": {
+        "at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "check_id": {
+          "type": "string"
+        },
+        "environment": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "at",
+        "check_id",
+        "state",
+        "text"
+      ],
+      "type": "object"
+    },
+    "deliver.Pull": {
+      "properties": {
+        "base": {
+          "type": "string"
+        },
+        "blocked": {
+          "type": "string"
+        },
+        "branch": {
+          "type": "string"
+        },
+        "checked_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "checks": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/codehost.Checks"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "draft": {
+          "type": "boolean"
+        },
+        "head_commit": {
+          "type": "string"
+        },
+        "host": {
+          "type": "string"
+        },
+        "merge_commit": {
+          "type": "string"
+        },
+        "number": {
+          "type": "integer"
+        },
+        "opened_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "opened_by": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "checked_at",
+        "draft",
+        "number",
+        "opened_at",
+        "repo",
+        "state",
+        "url"
+      ],
+      "type": "object"
+    },
+    "deliver.Undo": {
+      "properties": {
+        "at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "by": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "pull_request": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/deliver.Pull"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "at",
+        "by",
+        "kind",
+        "text"
+      ],
+      "type": "object"
+    },
+    "fix.Candidate": {
+      "properties": {
+        "breaking_change": {
+          "type": "boolean"
+        },
+        "build_passed": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "commit": {
+          "type": "string"
+        },
+        "discarded": {
+          "type": "string"
+        },
+        "file_checks": {
+          "items": {
+            "$ref": "#/$defs/fix.FileCheck"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "files": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "files_valid": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "lines_added": {
+          "type": "integer"
+        },
+        "lines_deleted": {
+          "type": "integer"
+        },
+        "linters": {
+          "items": {
+            "$ref": "#/$defs/fix.LintResult"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "model": {
+          "type": "string"
+        },
+        "n": {
+          "type": "integer"
+        },
+        "prompt_sha256": {
+          "type": "string"
+        },
+        "proof_gone": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "rank": {
+          "type": "integer"
+        },
+        "regression_test_passed": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "review": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/fix.Review"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "shown_by": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        },
+        "still_reported": {
+          "type": "boolean"
+        },
+        "style_score": {
+          "type": "number"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "tests": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/fix.TestCounts"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "tests_passed": {
+          "type": "boolean"
+        },
+        "unreviewed": {
+          "type": "boolean"
+        },
+        "upgrade": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/fix.Upgrade"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "lines_added",
+        "lines_deleted",
+        "n",
+        "source",
+        "style_score",
+        "summary",
+        "tests_passed"
+      ],
+      "type": "object"
+    },
+    "fix.FileCheck": {
+      "properties": {
+        "detail": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string"
+        },
+        "target": {
+          "type": "string"
+        },
+        "tool": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "state",
+        "target",
+        "tool"
+      ],
+      "type": "object"
+    },
+    "fix.LintResult": {
+      "properties": {
+        "command": {
+          "type": "string"
+        },
+        "formatted": {
+          "type": "boolean"
+        },
+        "new": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "state": {
+          "type": "string"
+        },
+        "tool": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "command",
+        "state",
+        "tool"
+      ],
+      "type": "object"
+    },
+    "fix.MemoryUse": {
+      "properties": {
+        "outcome": {
+          "type": "string"
+        },
+        "recorded": {
+          "type": "string"
+        },
+        "retired": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "used": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "fix.Move": {
+      "properties": {
+        "from": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "fix.PRInfo": {
+      "properties": {
+        "base": {
+          "type": "string"
+        },
+        "branch": {
+          "type": "string"
+        },
+        "draft": {
+          "type": "boolean"
+        },
+        "head_commit": {
+          "type": "string"
+        },
+        "host": {
+          "type": "string"
+        },
+        "number": {
+          "type": "integer"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "draft",
+        "number",
+        "repo",
+        "url"
+      ],
+      "type": "object"
+    },
+    "fix.RegressionInfo": {
+      "properties": {
+        "command": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "failed_before_fix": {
+          "type": "boolean"
+        },
+        "goes_through": {
+          "type": "string"
+        },
+        "marker": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "reused_from_proof": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "command",
+        "failed_before_fix",
+        "path",
+        "reused_from_proof"
+      ],
+      "type": "object"
+    },
+    "fix.Release": {
+      "properties": {
+        "changes": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "version"
+      ],
+      "type": "object"
+    },
+    "fix.ReleaseNotes": {
+      "properties": {
+        "breaking": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "note": {
+          "type": "string"
+        },
+        "releases": {
+          "items": {
+            "$ref": "#/$defs/fix.Release"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "source": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "fix.Result": {
+      "properties": {
+        "base_commit": {
+          "type": "string"
+        },
+        "branch": {
+          "type": "string"
+        },
+        "build_command": {
+          "type": "string"
+        },
+        "candidates": {
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/fix.Candidate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "commit": {
+          "type": "string"
+        },
+        "default_branch": {
+          "type": "string"
+        },
+        "fix_model": {
+          "type": "string"
+        },
+        "fix_model_family": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "isolation": {
+          "type": "string"
+        },
+        "linters_before": {
+          "items": {
+            "$ref": "#/$defs/fix.LintResult"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "memory": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/fix.MemoryUse"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "models": {
+          "$ref": "#/$defs/verify.ModelUse"
+        },
+        "no_tests_ran": {
+          "type": "boolean"
+        },
+        "notes": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "outcome": {
+          "type": "string"
+        },
+        "outcome_text": {
+          "type": "string"
+        },
+        "proof": {
+          "type": "string"
+        },
+        "proof_key": {
+          "type": "string"
+        },
+        "pull_request": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/fix.PRInfo"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "regression_test": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/fix.RegressionInfo"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "remote": {
+          "type": "string"
+        },
+        "resumed": {
+          "type": "boolean"
+        },
+        "review_model": {
+          "type": "string"
+        },
+        "review_model_family": {
+          "type": "string"
+        },
+        "root_cause": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/fix.RootCause"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "shown_by": {
+          "type": "string"
+        },
+        "steps": {
+          "items": {
+            "$ref": "#/$defs/fix.Step"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "test_command": {
+          "type": "string"
+        },
+        "tests_before": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/fix.TestCounts"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "title": {
+          "type": "string"
+        },
+        "winner": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "base_commit",
+        "candidates",
+        "fix_model",
+        "fix_model_family",
+        "id",
+        "models",
+        "outcome",
+        "outcome_text",
+        "review_model",
+        "review_model_family",
+        "test_command",
+        "title"
+      ],
+      "type": "object"
+    },
+    "fix.Review": {
+      "properties": {
+        "correctness": {
+          "type": "string"
+        },
+        "family": {
+          "type": "string"
+        },
+        "model": {
+          "type": "string"
+        },
+        "notes": {
+          "type": "string"
+        },
+        "objection": {
+          "type": "string"
+        },
+        "score": {
+          "type": "number"
+        },
+        "security": {
+          "type": "string"
+        },
+        "side_effects": {
+          "type": "string"
+        },
+        "stops_working": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "verdict": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "family",
+        "model",
+        "score",
+        "verdict"
+      ],
+      "type": "object"
+    },
+    "fix.RootCause": {
+      "properties": {
+        "approach": {
+          "type": "string"
+        },
+        "exploit": {
+          "type": "string"
+        },
+        "files": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "root_cause": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "approach",
+        "exploit",
+        "root_cause"
+      ],
+      "type": "object"
+    },
+    "fix.Step": {
+      "properties": {
+        "candidate": {
+          "type": "integer"
+        },
+        "detail": {
+          "type": "string"
+        },
+        "ended_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "kind": {
+          "type": "string"
+        },
+        "n": {
+          "type": "integer"
+        },
+        "started_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "state": {
+          "type": "string"
+        },
+        "tests": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/fix.TestCounts"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "n",
+        "started_at",
+        "state",
+        "title"
+      ],
+      "type": "object"
+    },
+    "fix.TestCase": {
+      "properties": {
+        "before": {
+          "type": "string"
+        },
+        "duration_ms": {
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "status"
+      ],
+      "type": "object"
+    },
+    "fix.TestCounts": {
+      "properties": {
+        "cases": {
+          "items": {
+            "$ref": "#/$defs/fix.TestCase"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "failed": {
+          "type": "integer"
+        },
+        "passed": {
+          "type": "integer"
+        },
+        "skipped": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "failed",
+        "passed",
+        "skipped"
+      ],
+      "type": "object"
+    },
+    "fix.Upgrade": {
+      "properties": {
+        "also_fixes": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "breaking": {
+          "type": "boolean"
+        },
+        "direct": {
+          "type": "boolean"
+        },
+        "ecosystem": {
+          "type": "string"
+        },
+        "from": {
+          "type": "string"
+        },
+        "manager": {
+          "type": "string"
+        },
+        "moved": {
+          "items": {
+            "$ref": "#/$defs/fix.Move"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "notes": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/fix.ReleaseNotes"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "refresh": {
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "breaking",
+        "direct",
+        "ecosystem",
+        "from",
+        "name",
+        "to"
+      ],
+      "type": "object"
+    },
+    "verify.ModelUse": {
+      "properties": {
+        "cost_usd": {
+          "type": "number"
+        },
+        "models": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "cost_usd",
+        "models"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/fix.undo.json",
+  "$ref": "#/$defs/cli.fixShown",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Take a fix back: close its pull request, or open one that reverts it",
+  "title": "kestiro fix undo --json",
+  "x-kestiro-output": "document"
+}

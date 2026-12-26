@@ -1,0 +1,50 @@
+rule: missing-sign-in
+kind: access
+-- src/plugins/auth.js --
+import fp from 'fastify-plugin';
+import jwt from '@fastify/jwt';
+
+export default fp(async (fastify) => {
+  fastify.register(jwt, { secret: process.env.JWT_SECRET });
+  fastify.decorate('authenticate', async (request, reply) => {
+    try {
+      await request.jwtVerify();
+    } catch (err) {
+      reply.send(err);
+    }
+  });
+});
+-- src/routes/devices.js --
+export default async function devices(fastify) {
+-|  fastify.get('/devices', { preHandler: [fastify.authenticate] }, async (request) => {
++|  fastify.addHook('onRequest', fastify.authenticate);
++|
++|  fastify.get('/devices', async (request) => {
+    const { rows } = await fastify.pg.query('SELECT * FROM devices WHERE owner_id = $1', [request.user.sub]);
+    return rows;
+  });
+
+-|  fastify.post('/devices', { preHandler: [fastify.authenticate] }, async (request) => {
++|  fastify.post('/devices', async (request) => {
+    const { name } = request.body;
+    await fastify.pg.query('INSERT INTO devices (name, owner_id) VALUES ($1, $2)', [name, request.user.sub]);
+    return { ok: true };
+  });
+
+  fastify.delete('/devices/:id', async (request) => {
+-|    await fastify.pg.query('DELETE FROM devices WHERE id = $1', [request.params.id]);
++|    await fastify.pg.query('DELETE FROM devices WHERE id = $1 AND owner_id = $2', [request.params.id, request.user.sub]);
+    return { ok: true };
+  });
+}
+-- src/server.js --
+import Fastify from 'fastify';
+import postgres from '@fastify/postgres';
+import auth from './plugins/auth.js';
+import devices from './routes/devices.js';
+
+const fastify = Fastify({ logger: true });
+fastify.register(postgres, { connectionString: process.env.DATABASE_URL });
+fastify.register(auth);
+fastify.register(devices, { prefix: '/v1' });
+fastify.listen({ port: 3000 });

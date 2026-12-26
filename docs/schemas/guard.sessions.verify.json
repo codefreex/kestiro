@@ -1,0 +1,58 @@
+{
+  "$defs": {
+    "recorder.Break": {
+      "properties": {
+        "problem": {
+          "type": "string"
+        },
+        "seq": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "problem",
+        "seq"
+      ],
+      "type": "object"
+    },
+    "recorder.VerifyReport": {
+      "properties": {
+        "broken": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/recorder.Break"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "head_seq": {
+          "type": "integer"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "records": {
+          "type": "integer"
+        },
+        "session_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "head_seq",
+        "ok",
+        "records",
+        "session_id"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/guard.sessions.verify.json",
+  "$ref": "#/$defs/recorder.VerifyReport",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Check that a session record was not changed",
+  "title": "kestiro guard sessions verify --json",
+  "x-kestiro-output": "document"
+}

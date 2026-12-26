@@ -1,0 +1,47 @@
+rule: other-users-record
+kind: logic
+-- src/main/java/bank/AccountResource.java --
+package bank;
+
+import jakarta.annotation.security.RolesAllowed;
+import jakarta.inject.Inject;
+import jakarta.persistence.EntityManager;
+import jakarta.ws.rs.*;
+import jakarta.ws.rs.core.Context;
+import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.SecurityContext;
+import java.util.List;
+
+@Path("/accounts")
+@Produces(MediaType.APPLICATION_JSON)
+@RolesAllowed("customer")
+public class AccountResource {
+    @Inject EntityManager em;
+
+    @GET
+    public List<Account> mine(@Context SecurityContext ctx) {
+        return em.createQuery("select a from Account a where a.holder = :holder", Account.class)
+            .setParameter("holder", ctx.getUserPrincipal().getName()).getResultList();
+    }
+
+    @GET
+    @Path("/{id}")
+    public Account one(@PathParam("id") long id, @Context SecurityContext ctx) {
+        Account account = em.find(Account.class, id);
+        if (account == null) throw new NotFoundException();
++|        if (!account.getHolder().equals(ctx.getUserPrincipal().getName())) throw new ForbiddenException();
+        return account;
+    }
+}
+-- src/main/java/bank/Account.java --
+package bank;
+
+import jakarta.persistence.*;
+
+@Entity
+public class Account {
+    @Id private long id;
+    private String holder;
+    private long balance;
+    public String getHolder() { return holder; }
+}

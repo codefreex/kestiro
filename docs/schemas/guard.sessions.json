@@ -1,0 +1,66 @@
+{
+  "$defs": {
+    "recorder.Session": {
+      "properties": {
+        "agent": {
+          "type": "string"
+        },
+        "ended_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "head_hash": {
+          "type": "string"
+        },
+        "head_seq": {
+          "type": "integer"
+        },
+        "id": {
+          "type": "string"
+        },
+        "mode": {
+          "type": "string"
+        },
+        "policy_sha": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        },
+        "started_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "team": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "head_hash",
+        "head_seq",
+        "id",
+        "started_at"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/guard.sessions.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "List recorded agent sessions",
+  "items": {
+    "$ref": "#/$defs/recorder.Session"
+  },
+  "title": "kestiro guard sessions --json",
+  "type": [
+    "array",
+    "null"
+  ],
+  "x-kestiro-output": "document"
+}

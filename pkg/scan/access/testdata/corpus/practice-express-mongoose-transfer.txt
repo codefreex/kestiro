@@ -1,0 +1,53 @@
+rule: race-on-balance
+kind: logic
+-- routes/wallet.js --
+const express = require('express');
+const mongoose = require('mongoose');
+const { requireAuth } = require('../middleware/auth');
+const Wallet = require('../models/wallet');
+
+const router = express.Router();
+router.use(requireAuth);
+
+router.post('/withdraw', async (req, res) => {
+  const amount = Number(req.body.amount);
+  if (!(amount > 0)) return res.status(400).json({ error: 'bad amount' });
+-|  const wallet = await Wallet.findOne({ user: req.user.id });
+-|  if (wallet.balance < amount) return res.status(400).json({ error: 'not enough' });
+-|  wallet.balance -= amount;
+-|  await wallet.save();
++|  const wallet = await Wallet.findOneAndUpdate(
++|    { user: req.user.id, balance: { $gte: amount } },
++|    { $inc: { balance: -amount } },
++|    { new: true },
++|  );
++|  if (!wallet) return res.status(400).json({ error: 'not enough' });
+  res.json({ balance: wallet.balance });
+});
+
+module.exports = router;
+-- models/wallet.js --
+const mongoose = require('mongoose');
+module.exports = mongoose.model('Wallet', new mongoose.Schema({
+  user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  balance: { type: Number, default: 0 },
+}));
+-- middleware/auth.js --
+const jwt = require('jsonwebtoken');
+exports.requireAuth = (req, res, next) => {
+  const token = req.cookies.token;
+  if (!token) return res.sendStatus(401);
+  jwt.verify(token, process.env.JWT_SECRET, (err, payload) => {
+    if (err) return res.sendStatus(401);
+    req.user = payload;
+    next();
+  });
+};
+-- app.js --
+const express = require('express');
+const cookieParser = require('cookie-parser');
+const app = express();
+app.use(express.json());
+app.use(cookieParser());
+app.use('/wallet', require('./routes/wallet'));
+app.listen(3000);

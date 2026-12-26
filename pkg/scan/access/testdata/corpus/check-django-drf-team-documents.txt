@@ -1,0 +1,45 @@
+rule: other-users-record
+kind: access
+-- docs/models.py --
+from django.conf import settings
+from django.db import models
+
+
+class Team(models.Model):
+    name = models.CharField(max_length=60)
+    members = models.ManyToManyField(settings.AUTH_USER_MODEL, related_name="teams")
+
+
+class Document(models.Model):
+    team = models.ForeignKey(Team, on_delete=models.CASCADE, related_name="documents")
+    title = models.CharField(max_length=120)
+    body = models.TextField()
+-- docs/api.py --
+from rest_framework import serializers, viewsets
+from rest_framework.permissions import IsAuthenticated
+
+from .models import Document
+
+
+class DocumentSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Document
+        fields = ["id", "title", "body"]
+
+
+class DocumentViewSet(viewsets.ModelViewSet):
+    serializer_class = DocumentSerializer
+    permission_classes = [IsAuthenticated]
+-|    queryset = Document.objects.all()
++|    queryset = Document.objects.none()
++|
++|    def get_queryset(self):
++|        return Document.objects.filter(team__members=self.request.user)
+-- docs/urls.py --
+from rest_framework.routers import DefaultRouter
+
+from .api import DocumentViewSet
+
+router = DefaultRouter()
+router.register("documents", DocumentViewSet, basename="document")
+urlpatterns = router.urls

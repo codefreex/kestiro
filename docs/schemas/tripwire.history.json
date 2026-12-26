@@ -1,0 +1,62 @@
+{
+  "$defs": {
+    "canary.Trigger": {
+      "properties": {
+        "at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "canary_id": {
+          "type": "string"
+        },
+        "client_ip": {
+          "type": "string"
+        },
+        "detail": {
+          "additionalProperties": {},
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "how": {
+          "type": "string"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "method": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        },
+        "user_agent": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "at",
+        "canary_id",
+        "id",
+        "source"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/tripwire.history.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Show recorded tripwire touches",
+  "items": {
+    "$ref": "#/$defs/canary.Trigger"
+  },
+  "title": "kestiro tripwire history --json",
+  "type": [
+    "array",
+    "null"
+  ],
+  "x-kestiro-output": "document"
+}

@@ -1,0 +1,24 @@
+{
+  "$id": "https://kestiro.io/schemas/cli/cloud.unlink.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Disconnect this machine from your organization",
+  "properties": {
+    "machine": {
+      "type": "string"
+    },
+    "organization": {
+      "type": "string"
+    },
+    "unlinked": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "machine",
+    "organization",
+    "unlinked"
+  ],
+  "title": "kestiro cloud unlink --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

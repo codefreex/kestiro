@@ -1,0 +1,47 @@
+{
+  "$id": "https://kestiro.io/schemas/cli/sbom.generate.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "properties": {
+        "ai_components": {
+          "type": "integer"
+        },
+        "format": {
+          "type": "string"
+        },
+        "packages": {
+          "type": "integer"
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "ai_components",
+        "format",
+        "packages",
+        "path"
+      ],
+      "type": "object"
+    },
+    {
+      "required": [
+        "bomFormat",
+        "specVersion"
+      ],
+      "title": "CycloneDX 1.6",
+      "type": "object"
+    },
+    {
+      "required": [
+        "spdxVersion"
+      ],
+      "title": "SPDX 2.3, with --format spdx",
+      "type": "object"
+    }
+  ],
+  "description": "Write a CycloneDX or SPDX SBOM",
+  "title": "kestiro sbom generate --json",
+  "x-kestiro-output": "document"
+}

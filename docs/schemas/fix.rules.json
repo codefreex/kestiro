@@ -1,0 +1,164 @@
+{
+  "$defs": {
+    "deliver.Event": {
+      "properties": {
+        "actor": {
+          "type": "string"
+        },
+        "at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "actor",
+        "at",
+        "kind",
+        "text"
+      ],
+      "type": "object"
+    },
+    "deliver.Pending": {
+      "properties": {
+        "approval_id": {
+          "type": "string"
+        },
+        "at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "by": {
+          "type": "string"
+        },
+        "policy": {
+          "$ref": "#/$defs/deliver.Policy"
+        }
+      },
+      "required": [
+        "approval_id",
+        "at",
+        "by",
+        "policy"
+      ],
+      "type": "object"
+    },
+    "deliver.Policy": {
+      "properties": {
+        "allow_production": {
+          "type": "boolean"
+        },
+        "auto_merge": {
+          "type": "boolean"
+        },
+        "environment": {
+          "type": "string"
+        },
+        "kinds": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "max_open_pull_requests": {
+          "type": "integer"
+        },
+        "min_review": {
+          "type": "number"
+        },
+        "two_person": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "allow_production",
+        "auto_merge",
+        "environment",
+        "kinds",
+        "max_open_pull_requests",
+        "min_review",
+        "two_person"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/fix.rules.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Show or change what Kestiro may do with fixes by itself",
+  "properties": {
+    "allow_production": {
+      "type": "boolean"
+    },
+    "auto_merge": {
+      "type": "boolean"
+    },
+    "environment": {
+      "type": "string"
+    },
+    "history": {
+      "items": {
+        "$ref": "#/$defs/deliver.Event"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "kinds": {
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "max_open_pull_requests": {
+      "type": "integer"
+    },
+    "min_review": {
+      "type": "number"
+    },
+    "pending": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/deliver.Pending"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "project_id": {
+      "type": "string"
+    },
+    "two_person": {
+      "type": "boolean"
+    },
+    "updated_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "updated_by": {
+      "type": "string"
+    }
+  },
+  "title": "kestiro fix rules --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

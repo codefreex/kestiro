@@ -1,0 +1,71 @@
+want: GET /version open
+want: GET /api/keys signed in, owner
+want: DELETE /api/admin/keys/{id} signed in, role
+-- go.mod --
+module example.com/keys
+
+go 1.22
+
+require github.com/go-chi/chi/v5 v5.0.12
+-- main.go --
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+
+	"github.com/go-chi/chi/v5"
+)
+
+type User struct {
+	ID   int64
+	Role string
+}
+
+type ctxKey string
+
+func requireUser(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		user, err := userFromToken(r.Header.Get("Authorization"))
+		if err != nil {
+			http.Error(w, "sign in first", http.StatusUnauthorized)
+			return
+		}
+		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), ctxKey("user"), user)))
+	})
+}
+
+func requireAdmin(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Context().Value(ctxKey("user")).(*User).Role != "admin" {
+			http.Error(w, "not allowed", http.StatusForbidden)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func main() {
+	r := chi.NewRouter()
+	r.Get("/version", func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("1")) })
+	r.Route("/api", func(r chi.Router) {
+		r.Use(requireUser)
+		r.Get("/keys", listKeys)
+		r.Route("/admin", func(r chi.Router) {
+			r.Use(requireAdmin)
+			r.Delete("/keys/{id}", removeKey)
+		})
+	})
+	http.ListenAndServe(":8000", r)
+}
+
+func listKeys(w http.ResponseWriter, r *http.Request) {
+	user := r.Context().Value(ctxKey("user")).(*User)
+	rows, _ := db.Query("SELECT id, name FROM api_keys WHERE user_id = $1", user.ID)
+	json.NewEncoder(w).Encode(rows)
+}
+
+func removeKey(w http.ResponseWriter, r *http.Request) {
+	db.Exec("DELETE FROM api_keys WHERE id = $1", chi.URLParam(r, "id"))
+}

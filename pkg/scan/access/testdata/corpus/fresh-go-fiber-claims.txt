@@ -1,0 +1,54 @@
+rule: claimed-identity
+kind: access
+-- main.go --
+package main
+
+import (
+	"os"
+
+	"github.com/gofiber/fiber/v2"
+	"github.com/golang-jwt/jwt/v5"
+	"gorm.io/gorm"
+)
+
+type Claims struct {
+	UserID uint   `json:"uid"`
+	Role   string `json:"role"`
+	jwt.RegisteredClaims
+}
+
+type Payment struct {
+	gorm.Model
+	UserID uint
+	Amount int64
+}
+
+var db *gorm.DB
+
+func caller(c *fiber.Ctx) (*Claims, error) {
+	raw := c.Cookies("auth")
+	claims := &Claims{}
+-|	_, _, err := jwt.NewParser().ParseUnverified(raw, claims)
++|	_, err := jwt.ParseWithClaims(raw, claims, func(t *jwt.Token) (any, error) { return []byte(os.Getenv("JWT_KEY")), nil }, jwt.WithValidMethods([]string{"HS256"}))
+	return claims, err
+}
+
+func payments(c *fiber.Ctx) error {
+	me, err := caller(c)
+	if err != nil {
+		return c.SendStatus(fiber.StatusUnauthorized)
+	}
+	var list []Payment
+	q := db.Order("created_at desc")
+	if me.Role != "finance" {
+		q = q.Where("user_id = ?", me.UserID)
+	}
+	q.Find(&list)
+	return c.JSON(list)
+}
+
+func main() {
+	app := fiber.New()
+	app.Get("/payments", payments)
+	app.Listen(":" + os.Getenv("PORT"))
+}

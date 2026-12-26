@@ -1,0 +1,7 @@
+{
+  "$id": "https://kestiro.io/schemas/cli/guard.proxy.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Run a stdio MCP server with every tool call checked by Guard. Speaks MCP on standard input and output.",
+  "title": "kestiro guard proxy --json",
+  "x-kestiro-output": "text"
+}

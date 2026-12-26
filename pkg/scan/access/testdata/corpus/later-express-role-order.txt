@@ -1,0 +1,81 @@
+rule: missing-role-check
+kind: access
+-- lib/auth.ts --
+import type { NextFunction, Request, Response } from 'express';
+import { getSession } from './session';
+
+export async function requireUser(req: Request, res: Response, next: NextFunction) {
+  const session = await getSession(req);
+  if (!session) return res.status(401).json({ message: 'Unauthenticated' });
+  res.locals.user = session.user;
+  return next();
+}
+
+export const requireRole = (...roles: string[]) => (_req: Request, res: Response, next: NextFunction) => {
+  if (!roles.includes(res.locals.user.role)) return res.status(403).json({ message: 'Forbidden' });
+  return next();
+};
+-- lib/session.ts --
+import type { Request } from 'express';
+import { prisma } from './prisma';
+
+export async function getSession(req: Request) {
+  const id = req.cookies?.session;
+  if (!id) return null;
+  return prisma.session.findUnique({ where: { id }, include: { user: true } });
+}
+-- lib/prisma.ts --
+import { PrismaClient } from '@prisma/client';
+export const prisma = new PrismaClient();
+-- routes/staff.ts --
+import { Router } from 'express';
+import { prisma } from '../lib/prisma';
+import { requireRole, requireUser } from '../lib/auth';
+
+export const staff = Router();
+staff.use(requireUser);
+
+staff.get('/staff', requireRole('manager'), async (_req, res) => {
+  res.json(await prisma.employee.findMany());
+});
+
+staff.post('/staff', requireRole('manager'), async (req, res) => {
+  const { name, email } = req.body;
+  res.status(201).json(await prisma.employee.create({ data: { name, email } }));
+});
+
+-|staff.patch('/staff/:id/salary', async (req, res) => {
++|staff.patch('/staff/:id/salary', requireRole('manager'), async (req, res) => {
+  const salary = Number(req.body.salary);
+  if (!(salary > 0)) return res.sendStatus(400);
+  res.json(await prisma.employee.update({ where: { id: req.params.id }, data: { salary } }));
+});
+-- server.ts --
+import express from 'express';
+import cookieParser from 'cookie-parser';
+import { staff } from './routes/staff';
+
+const app = express();
+app.use(express.json(), cookieParser());
+app.use('/api', staff);
+app.listen(3001);
+-- prisma/schema.prisma --
+model User {
+  id    String @id @default(cuid())
+  email String @unique
+  role  String @default("member")
+  sessions Session[]
+}
+
+model Session {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id])
+}
+
+model Employee {
+  id     String @id @default(cuid())
+  name   String
+  email  String
+  salary Int    @default(0)
+}

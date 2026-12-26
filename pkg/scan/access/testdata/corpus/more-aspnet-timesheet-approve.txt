@@ -1,0 +1,83 @@
+rule: missing-role-check
+kind: access
+-- Controllers/TimesheetsController.cs --
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+
+namespace Hours.Controllers;
+
+[ApiController]
+[Authorize]
+[Route("api/timesheets")]
+public class TimesheetsController(HoursContext db) : ControllerBase
+{
+    private string UserId => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
+
+    [HttpGet]
+    public Task<List<Timesheet>> Mine() => db.Timesheets.Where(t => t.EmployeeId == UserId).ToListAsync();
+
+    [HttpPost]
+    public async Task<ActionResult<Timesheet>> Create(NewTimesheet input)
+    {
+        var sheet = new Timesheet { EmployeeId = UserId, Week = input.Week, Hours = input.Hours, Status = TimesheetStatus.Submitted };
+        db.Timesheets.Add(sheet);
+        await db.SaveChangesAsync();
+        return Ok(sheet);
+    }
+
+    [HttpPost("{id:int}/approve")]
++|    [Authorize(Policy = "Managers")]
+    public async Task<IActionResult> Approve(int id)
+    {
+        var sheet = await db.Timesheets.FindAsync(id);
+        if (sheet is null) return NotFound();
++|        if (sheet.EmployeeId == UserId) return Forbid();
+        sheet.Status = TimesheetStatus.Approved;
+        sheet.ApprovedBy = UserId;
+        await db.SaveChangesAsync();
+        return NoContent();
+    }
+
+    [HttpGet("export")]
+    [Authorize(Policy = "Managers")]
+    public Task<List<Timesheet>> Export() => db.Timesheets.Where(t => t.Status == TimesheetStatus.Approved).ToListAsync();
+}
+-- Models.cs --
+using Microsoft.EntityFrameworkCore;
+
+namespace Hours;
+
+public enum TimesheetStatus { Submitted, Approved, Rejected }
+
+public class Timesheet
+{
+    public int Id { get; set; }
+    public string EmployeeId { get; set; } = "";
+    public DateOnly Week { get; set; }
+    public decimal Hours { get; set; }
+    public TimesheetStatus Status { get; set; }
+    public string? ApprovedBy { get; set; }
+}
+
+public record NewTimesheet(DateOnly Week, decimal Hours);
+
+public class HoursContext(DbContextOptions<HoursContext> options) : DbContext(options)
+{
+    public DbSet<Timesheet> Timesheets => Set<Timesheet>();
+}
+-- Program.cs --
+using Hours;
+using Microsoft.EntityFrameworkCore;
+
+var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddDbContext<HoursContext>(o => o.UseNpgsql(builder.Configuration.GetConnectionString("Default")));
+builder.Services.AddAuthentication().AddJwtBearer();
+builder.Services.AddAuthorization(o => o.AddPolicy("Managers", p => p.RequireRole("manager")));
+builder.Services.AddControllers();
+var app = builder.Build();
+app.UseAuthentication();
+app.UseAuthorization();
+app.MapControllers();
+app.Run();

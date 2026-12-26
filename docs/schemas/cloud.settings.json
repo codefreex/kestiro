@@ -1,0 +1,41 @@
+{
+  "$defs": {
+    "cli.cloudSettingsView": {
+      "properties": {
+        "approvals": {
+          "type": "boolean"
+        },
+        "background": {
+          "type": "boolean"
+        },
+        "content": {
+          "type": "boolean"
+        },
+        "file": {
+          "type": "string"
+        },
+        "history": {
+          "type": "boolean"
+        },
+        "hook_wait_seconds": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "approvals",
+        "background",
+        "content",
+        "file",
+        "history",
+        "hook_wait_seconds"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/cloud.settings.json",
+  "$ref": "#/$defs/cli.cloudSettingsView",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Choose what this machine sends to Kestiro Cloud",
+  "title": "kestiro cloud settings --json",
+  "x-kestiro-output": "document"
+}

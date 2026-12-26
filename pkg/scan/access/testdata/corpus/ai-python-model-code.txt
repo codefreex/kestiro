@@ -1,0 +1,39 @@
+rule: model-output-used
+kind: ai
+-- analyst.py --
++|import json
++|
+import pandas as pd
+-|from flask import Flask, jsonify, request
++|from flask import Flask, abort, jsonify, request
+from openai import OpenAI
+
+app = Flask(__name__)
+client = OpenAI()
+sales = pd.read_csv("sales.csv")
++|METRICS = {"sum": lambda s: s.sum(), "mean": lambda s: s.mean(), "max": lambda s: s.max()}
+
+
+def ask(question):
+    completion = client.chat.completions.create(
+        model="gpt-4o-mini",
++|        response_format={"type": "json_object"},
+        messages=[
+-|            {"role": "system", "content": "Answer with one pandas expression over the frame `sales`."},
++|            {"role": "system", "content": "Answer as JSON with the keys metric and column."},
+            {"role": "user", "content": question},
+        ],
+    )
+-|    return completion.choices[0].message.content
++|    return json.loads(completion.choices[0].message.content)
+
+
+@app.post("/ask")
+def answer():
+-|    expression = ask(request.json["question"])
+-|    result = eval(expression, {"sales": sales, "pd": pd})
++|    plan = ask(request.json["question"])
++|    if plan.get("metric") not in METRICS or plan.get("column") not in sales.columns:
++|        abort(400)
++|    result = METRICS[plan["metric"]](sales[plan["column"]])
+    return jsonify(result=str(result))

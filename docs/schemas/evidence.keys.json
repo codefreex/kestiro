@@ -1,0 +1,62 @@
+{
+  "$defs": {
+    "cli.evidenceKey": {
+      "properties": {
+        "key_id": {
+          "type": "string"
+        },
+        "public_key": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "revoked_at": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "key_id",
+        "status"
+      ],
+      "type": "object"
+    },
+    "cli.evidenceKeys": {
+      "properties": {
+        "kept_in": {
+          "type": "string"
+        },
+        "keys": {
+          "items": {
+            "$ref": "#/$defs/cli.evidenceKey"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "kept_in",
+        "keys"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/evidence.keys.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/cli.evidenceKeys"
+    },
+    {
+      "type": "null"
+    }
+  ],
+  "description": "List, replace, revoke and publish the keys that sign proof",
+  "title": "kestiro evidence keys --json",
+  "x-kestiro-output": "document"
+}

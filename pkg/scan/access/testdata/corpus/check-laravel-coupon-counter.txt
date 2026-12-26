@@ -1,0 +1,50 @@
+rule: race-on-balance
+kind: logic
+-- app/Http/Controllers/CheckoutController.php --
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Coupon;
+use App\Models\Order;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+
+class CheckoutController extends Controller
+{
+    public function applyCoupon(Request $request, Order $order)
+    {
+        $this->authorize('update', $order);
+        $data = $request->validate(['code' => 'required|string|max:40']);
+-|        $coupon = Coupon::where('code', $data['code'])->firstOrFail();
+-|        if ($coupon->uses_left < 1) {
+-|            return back()->withErrors(['code' => 'This code was used up.']);
+-|        }
+-|        $coupon->uses_left = $coupon->uses_left - 1;
+-|        $coupon->save();
+-|        $order->update(['discount' => $coupon->percent]);
++|        $ok = DB::transaction(function () use ($data, $order) {
++|            $coupon = Coupon::where('code', $data['code'])->lockForUpdate()->firstOrFail();
++|            if ($coupon->uses_left < 1) {
++|                return false;
++|            }
++|            $coupon->uses_left = $coupon->uses_left - 1;
++|            $coupon->save();
++|            $order->update(['discount' => $coupon->percent]);
++|            return true;
++|        });
++|        if (!$ok) {
++|            return back()->withErrors(['code' => 'This code was used up.']);
++|        }
+        return back();
+    }
+}
+-- routes/web.php --
+<?php
+
+use App\Http\Controllers\CheckoutController;
+use Illuminate\Support\Facades\Route;
+
+Route::middleware('auth')->group(function () {
+    Route::post('/orders/{order}/coupon', [CheckoutController::class, 'applyCoupon']);
+});

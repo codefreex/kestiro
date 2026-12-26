@@ -1,0 +1,89 @@
+{
+  "$defs": {
+    "bench.Metric": {
+      "properties": {
+        "better": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "main": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string"
+        },
+        "of": {
+          "type": "number"
+        },
+        "unit": {
+          "type": "string"
+        },
+        "value": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "better",
+        "id",
+        "name",
+        "value"
+      ],
+      "type": "object"
+    },
+    "cli.line": {
+      "properties": {
+        "metrics": {
+          "items": {
+            "$ref": "#/$defs/bench.Metric"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "result_folder": {
+          "type": "string"
+        },
+        "suite": {
+          "type": "string"
+        },
+        "system": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "metrics",
+        "result_folder",
+        "suite",
+        "system"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/bench.run.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Run every suite that needs nothing but Kestiro, or a pinned configuration",
+  "properties": {
+    "folder": {
+      "type": "string"
+    },
+    "results": {
+      "items": {
+        "$ref": "#/$defs/cli.line"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "folder",
+    "results"
+  ],
+  "title": "kestiro bench run --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

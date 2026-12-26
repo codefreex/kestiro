@@ -1,0 +1,41 @@
+rule: race-on-balance
+kind: logic
+-- src/app.js --
+const express = require('express')
+const { requireAuth } = require('./auth')
+const { User, Ticket } = require('./models')
+
+const app = express()
+app.use(express.json())
+
+app.post('/seats', requireAuth, async (req, res) => {
+-|  if (req.user.credits < 5) return res.status(402).json({ error: 'Not enough credits' })
+-|  req.user.credits -= 5
+-|  await req.user.save()
++|  const { modifiedCount } = await User.updateOne({ _id: req.user.id, credits: { $gte: 5 } }, { $inc: { credits: -5 } })
++|  if (!modifiedCount) return res.status(402).json({ error: 'Not enough credits' })
+  const ticket = await Ticket.create({ userId: req.user.id })
+  res.status(201).json(ticket)
+})
+
+module.exports = app
+-- src/auth.js --
+const jwt = require('jsonwebtoken')
+const { User } = require('./models')
+
+exports.requireAuth = async (req, res, next) => {
+  const token = (req.headers.authorization || '').replace('Bearer ', '')
+  try {
+    const { id } = jwt.verify(token, process.env.JWT_SECRET)
+    req.user = await User.findById(id)
+  } catch {
+    return res.status(401).json({ error: 'Sign in first' })
+  }
+  if (!req.user) return res.status(401).json({ error: 'Sign in first' })
+  next()
+}
+-- src/models.js --
+const mongoose = require('mongoose')
+
+exports.User = mongoose.model('User', new mongoose.Schema({ email: String, credits: { type: Number, default: 0 } }))
+exports.Ticket = mongoose.model('Ticket', new mongoose.Schema({ userId: mongoose.Types.ObjectId }))

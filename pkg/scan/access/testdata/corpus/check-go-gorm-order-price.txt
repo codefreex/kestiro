@@ -1,0 +1,132 @@
+rule: price-from-request
+kind: logic
+-- main.go --
+package main
+
+import (
+	"example.com/shop/controllers"
+	"example.com/shop/initializers"
+	"example.com/shop/middleware"
+	"github.com/gin-gonic/gin"
+)
+
+func init() {
+	initializers.ConnectToDB()
+}
+
+func main() {
+	r := gin.Default()
+	r.POST("/orders", middleware.RequireAuth, controllers.OrderCreate)
+	r.Run()
+}
+-- initializers/db.go --
+package initializers
+
+import (
+	"os"
+
+	"gorm.io/driver/postgres"
+	"gorm.io/gorm"
+)
+
+var DB *gorm.DB
+
+func ConnectToDB() {
+	var err error
+	DB, err = gorm.Open(postgres.Open(os.Getenv("DB_URL")), &gorm.Config{})
+	if err != nil {
+		panic("no database")
+	}
+}
+-- models/models.go --
+package models
+
+import "gorm.io/gorm"
+
+type Product struct {
+	gorm.Model
+	Name  string
+	Price float64
+}
+
+type Order struct {
+	gorm.Model
+	UserID    uint
+	ProductID uint
+	Quantity  int
+	Total     float64
+}
+
+type User struct {
+	gorm.Model
+	Email    string `gorm:"unique"`
+	Password string
+}
+-- middleware/auth.go --
+package middleware
+
+import (
+	"net/http"
+	"os"
+
+	"example.com/shop/initializers"
+	"example.com/shop/models"
+	"github.com/gin-gonic/gin"
+	"github.com/golang-jwt/jwt/v5"
+)
+
+func RequireAuth(c *gin.Context) {
+	tokenString, err := c.Cookie("Authorization")
+	if err != nil {
+		c.AbortWithStatus(http.StatusUnauthorized)
+		return
+	}
+	token, err := jwt.Parse(tokenString, func(token *jwt.Token) (interface{}, error) {
+		return []byte(os.Getenv("SECRET")), nil
+	}, jwt.WithValidMethods([]string{"HS256"}))
+	if err != nil || !token.Valid {
+		c.AbortWithStatus(http.StatusUnauthorized)
+		return
+	}
+	claims := token.Claims.(jwt.MapClaims)
+	var user models.User
+	initializers.DB.First(&user, claims["sub"])
+	if user.ID == 0 {
+		c.AbortWithStatus(http.StatusUnauthorized)
+		return
+	}
+	c.Set("user", user)
+	c.Next()
+}
+-- controllers/orders.go --
+package controllers
+
+import (
+	"net/http"
+
+	"example.com/shop/initializers"
+	"example.com/shop/models"
+	"github.com/gin-gonic/gin"
+)
+
+func OrderCreate(c *gin.Context) {
+	user := c.MustGet("user").(models.User)
+	var body struct {
+		ProductID uint    `json:"product_id" binding:"required"`
+		Quantity  int     `json:"quantity" binding:"required,min=1"`
+		Price     float64 `json:"price"`
+	}
+	if c.ShouldBindJSON(&body) != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "bad request"})
+		return
+	}
+	var product models.Product
+	if initializers.DB.First(&product, body.ProductID).Error != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "no such product"})
+		return
+	}
+-|	order := models.Order{UserID: user.ID, ProductID: product.ID, Quantity: body.Quantity, Total: body.Price * float64(body.Quantity)}
++|	order := models.Order{UserID: user.ID, ProductID: product.ID, Quantity: body.Quantity, Total: product.Price * float64(body.Quantity)}
+	initializers.DB.Create(&order)
+	c.JSON(http.StatusCreated, gin.H{"order": order})
+}

@@ -1,0 +1,54 @@
+rule: other-users-record
+kind: logic
+-- src/schema.ts --
+export const typeDefs = `#graphql
+  type Review { id: ID! text: String! authorId: ID! }
+  type Query { reviews(productId: ID!): [Review!]! }
+  type Mutation { editReview(id: ID!, text: String!): Review! deleteReview(id: ID!): Boolean! }
+`;
+-- src/models/Review.ts --
+import { Schema, model } from 'mongoose';
+export const Review = model('Review', new Schema({
+  text: String,
+  productId: String,
+  authorId: { type: Schema.Types.ObjectId, ref: 'User' },
+}));
+-- src/resolvers.ts --
+import { GraphQLError } from 'graphql';
+import { Review } from './models/Review';
+function mustBeSignedIn(ctx) {
+  if (!ctx.user) throw new GraphQLError('Sign in first', { extensions: { code: 'UNAUTHENTICATED' } });
+}
+export const resolvers = {
+  Query: {
+    reviews: (_: unknown, { productId }) => Review.find({ productId }),
+  },
+  Mutation: {
+    editReview: async (_: unknown, { id, text }, ctx) => {
+      mustBeSignedIn(ctx);
+      const review = await Review.findById(id);
+      if (!review || String(review.authorId) !== ctx.user.id) throw new GraphQLError('Not found');
+      review.text = text;
+      return review.save();
+    },
+    deleteReview: async (_: unknown, { id }, ctx) => {
+      mustBeSignedIn(ctx);
+-|      await Review.findByIdAndDelete(id);
++|      await Review.findOneAndDelete({ _id: id, authorId: ctx.user.id });
+      return true;
+    },
+  },
+};
+-- src/index.ts --
+import { ApolloServer } from '@apollo/server';
+import { startStandaloneServer } from '@apollo/server/standalone';
+import jwt from 'jsonwebtoken';
+import { typeDefs } from './schema';
+import { resolvers } from './resolvers';
+const server = new ApolloServer({ typeDefs, resolvers });
+startStandaloneServer(server, {
+  context: async ({ req }) => {
+    const token = (req.headers.authorization ?? '').replace('Bearer ', '');
+    try { return { user: jwt.verify(token, process.env.JWT_SECRET!) }; } catch { return { user: null }; }
+  },
+});

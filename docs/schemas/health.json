@@ -1,0 +1,106 @@
+{
+  "$defs": {
+    "health.Day": {
+      "properties": {
+        "day": {
+          "type": "string"
+        },
+        "score": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "day",
+        "score"
+      ],
+      "type": "object"
+    },
+    "health.Part": {
+      "properties": {
+        "delta": {
+          "type": "integer"
+        },
+        "detail": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "delta",
+        "detail",
+        "name"
+      ],
+      "type": "object"
+    },
+    "health.Score": {
+      "properties": {
+        "at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "formula": {
+          "type": "string"
+        },
+        "parts": {
+          "items": {
+            "$ref": "#/$defs/health.Part"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "project_id": {
+          "type": "string"
+        },
+        "raise": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "score": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "at",
+        "formula",
+        "parts",
+        "project_id",
+        "raise",
+        "score"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/health.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Show this project's health score and how it is counted",
+  "properties": {
+    "score": {
+      "$ref": "#/$defs/health.Score"
+    },
+    "trend": {
+      "items": {
+        "$ref": "#/$defs/health.Day"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "score",
+    "trend"
+  ],
+  "title": "kestiro health --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

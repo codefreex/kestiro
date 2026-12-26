@@ -1,0 +1,425 @@
+{
+  "$defs": {
+    "budget.CostPlan": {
+      "properties": {
+        "budgets": {
+          "items": {
+            "$ref": "#/$defs/budget.WindowStatus"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "fits": {
+          "type": "boolean"
+        },
+        "high_usd": {
+          "type": "number"
+        },
+        "lines": {
+          "items": {
+            "$ref": "#/$defs/budget.PlanLine"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "low_usd": {
+          "type": "number"
+        },
+        "may_stop_early": {
+          "type": "boolean"
+        },
+        "notes": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "remaining_usd": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "budgets",
+        "fits",
+        "high_usd",
+        "lines",
+        "low_usd",
+        "may_stop_early",
+        "remaining_usd"
+      ],
+      "type": "object"
+    },
+    "budget.PlanLine": {
+      "properties": {
+        "calls": {
+          "type": "integer"
+        },
+        "high_usd": {
+          "type": "number"
+        },
+        "input_tokens": {
+          "type": "integer"
+        },
+        "label": {
+          "type": "string"
+        },
+        "low_usd": {
+          "type": "number"
+        },
+        "max_output_tokens": {
+          "type": "integer"
+        },
+        "model": {
+          "type": "string"
+        },
+        "price": {
+          "$ref": "#/$defs/budget.Price"
+        }
+      },
+      "required": [
+        "calls",
+        "high_usd",
+        "input_tokens",
+        "label",
+        "low_usd",
+        "max_output_tokens",
+        "model",
+        "price"
+      ],
+      "type": "object"
+    },
+    "budget.Price": {
+      "properties": {
+        "input_per_mtok": {
+          "type": "number"
+        },
+        "known": {
+          "type": "boolean"
+        },
+        "output_per_mtok": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "input_per_mtok",
+        "known",
+        "output_per_mtok"
+      ],
+      "type": "object"
+    },
+    "budget.WindowStatus": {
+      "properties": {
+        "limit_usd": {
+          "type": "number"
+        },
+        "period": {
+          "type": "string"
+        },
+        "remaining_usd": {
+          "type": "number"
+        },
+        "spent_usd": {
+          "type": "number"
+        },
+        "team": {
+          "type": "string"
+        },
+        "window": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "limit_usd",
+        "period",
+        "remaining_usd",
+        "spent_usd",
+        "window"
+      ],
+      "type": "object"
+    },
+    "cli.IndependenceNote": {
+      "properties": {
+        "level": {
+          "type": "string"
+        },
+        "model": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "level",
+        "model",
+        "text"
+      ],
+      "type": "object"
+    },
+    "cli.vfyOutput": {
+      "properties": {
+        "blocked": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "independence": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/cli.IndependenceNote"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "kind": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "method": {
+          "type": "string"
+        },
+        "models": {
+          "$ref": "#/$defs/verify.ModelUse"
+        },
+        "outcome": {
+          "type": "string"
+        },
+        "outcome_text": {
+          "type": "string"
+        },
+        "proof": {
+          "type": "string"
+        },
+        "proof_key": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "resumed": {
+          "type": "boolean"
+        },
+        "sandbox": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/verify.SandboxInfo"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "status": {
+          "type": "string"
+        },
+        "test": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/verify.ProofTest"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "sandbox.PackagesInfo": {
+      "properties": {
+        "base_image": {
+          "type": "string"
+        },
+        "blocked": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "downloaded_bytes": {
+          "type": "integer"
+        },
+        "installed_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "isolation": {
+          "type": "string"
+        },
+        "key": {
+          "type": "string"
+        },
+        "registries": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "reused": {
+          "type": "boolean"
+        },
+        "seconds": {
+          "type": "number"
+        },
+        "system_packages": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "warning": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "base_image",
+        "installed_at",
+        "key",
+        "reused"
+      ],
+      "type": "object"
+    },
+    "verify.ModelUse": {
+      "properties": {
+        "cost_usd": {
+          "type": "number"
+        },
+        "models": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "cost_usd",
+        "models"
+      ],
+      "type": "object"
+    },
+    "verify.ProofTest": {
+      "properties": {
+        "command": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "language": {
+          "type": "string"
+        },
+        "nonce": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "command",
+        "nonce",
+        "path"
+      ],
+      "type": "object"
+    },
+    "verify.SandboxInfo": {
+      "properties": {
+        "duration": {
+          "type": "string"
+        },
+        "exit_code": {
+          "type": "integer"
+        },
+        "image": {
+          "type": "string"
+        },
+        "isolation": {
+          "type": "string"
+        },
+        "network": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "packages": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/sandbox.PackagesInfo"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "run_id": {
+          "type": "string"
+        },
+        "runner": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "duration",
+        "exit_code",
+        "isolation",
+        "network",
+        "run_id",
+        "runner"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/verify.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "items": {
+        "$ref": "#/$defs/cli.vfyOutput"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    {
+      "$ref": "#/$defs/budget.CostPlan"
+    },
+    {
+      "type": "null"
+    }
+  ],
+  "description": "Reproduce a finding in isolation and label it",
+  "title": "kestiro verify --json",
+  "x-kestiro-output": "document"
+}

@@ -1,0 +1,43 @@
+rule: missing-role-check
+kind: access
+-- routes/web.php --
+<?php
+
+use App\Http\Controllers\MemberController;
+use Illuminate\Support\Facades\Route;
+
+Route::middleware('auth')->group(function () {
+    Route::get('/members', [MemberController::class, 'index'])->middleware('can:manage-members');
+    Route::delete('/members/{user}', [MemberController::class, 'destroy'])->middleware('can:manage-members');
+-|    Route::put('/members/{user}/role', [MemberController::class, 'role']);
++|    Route::put('/members/{user}/role', [MemberController::class, 'role'])->middleware('can:manage-members');
+});
+-- app/Http/Controllers/MemberController.php --
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\User;
+use Illuminate\Http\Request;
+
+class MemberController extends Controller
+{
+    public function index()
+    {
+        return view('members.index', ['members' => User::orderBy('name')->get()]);
+    }
+
+    public function destroy(User $user)
+    {
+        $user->delete();
+        return back();
+    }
+
+    public function role(Request $request, User $user)
+    {
+        $data = $request->validate(['role' => 'required|in:member,editor,admin']);
+        $user->role = $data['role'];
+        $user->save();
+        return back()->with('status', 'Role changed');
+    }
+}

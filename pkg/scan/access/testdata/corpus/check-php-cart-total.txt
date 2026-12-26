@@ -1,0 +1,31 @@
+rule: price-from-request
+kind: logic
+-- checkout.php --
+<?php
+session_start();
+require 'db.php';
+if (!isset($_SESSION['customer_id'])) {
+    header('Location: login.php');
+    exit;
+}
+if (!hash_equals($_SESSION['csrf'] ?? '', $_POST['csrf'] ?? '')) {
+    http_response_code(403);
+    exit;
+}
+$productId = (int) $_POST['product_id'];
+$qty = max(1, (int) $_POST['qty']);
+$stmt = $pdo->prepare('SELECT id, price FROM products WHERE id = :id');
+$stmt->execute(['id' => $productId]);
+$product = $stmt->fetch(PDO::FETCH_ASSOC);
+if (!$product) {
+    http_response_code(404);
+    exit;
+}
+-|$total = $_POST['price'] * $qty;
++|$total = $product['price'] * $qty;
+$insert = $pdo->prepare('INSERT INTO orders (customer_id, product_id, qty, total) VALUES (?, ?, ?, ?)');
+$insert->execute([$_SESSION['customer_id'], $product['id'], $qty, $total]);
+header('Location: thanks.php?id=' . $pdo->lastInsertId());
+-- db.php --
+<?php
+$pdo = new PDO(getenv('DB_DSN'), getenv('DB_USER'), getenv('DB_PASS'));

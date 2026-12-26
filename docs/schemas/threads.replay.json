@@ -1,0 +1,117 @@
+{
+  "$defs": {
+    "missions.ReplayCall": {
+      "properties": {
+        "args": {
+          "additionalProperties": {},
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "decision": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string"
+        },
+        "tool": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "decision",
+        "state",
+        "tool"
+      ],
+      "type": "object"
+    },
+    "missions.ReplayDifference": {
+      "properties": {
+        "no": {
+          "type": "integer"
+        },
+        "recorded": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/missions.ReplayCall"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "replayed": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/missions.ReplayCall"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "no"
+      ],
+      "type": "object"
+    },
+    "missions.ReplayReport": {
+      "properties": {
+        "ai_answers": {
+          "type": "integer"
+        },
+        "calls": {
+          "items": {
+            "$ref": "#/$defs/missions.ReplayCall"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "differences": {
+          "items": {
+            "$ref": "#/$defs/missions.ReplayDifference"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "recorded_calls": {
+          "type": "integer"
+        },
+        "same": {
+          "type": "boolean"
+        },
+        "thread_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "ai_answers",
+        "calls",
+        "differences",
+        "recorded_calls",
+        "same",
+        "thread_id"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/threads.replay.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/missions.ReplayReport"
+    },
+    {
+      "type": "null"
+    }
+  ],
+  "description": "Run a thread again from its recording and compare its actions",
+  "title": "kestiro threads replay --json",
+  "x-kestiro-output": "document"
+}

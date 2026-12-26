@@ -1,0 +1,16 @@
+{
+  "$id": "https://kestiro.io/schemas/cli/disclose.mail.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Choose the mail channel for reports to vendors",
+  "properties": {
+    "mail_channel": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "mail_channel"
+  ],
+  "title": "kestiro disclose mail --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

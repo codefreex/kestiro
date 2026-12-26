@@ -1,0 +1,71 @@
+{
+  "$defs": {
+    "gateway.CloudPhone": {
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "first_seen": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "last_seen": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "person": {
+          "type": "string"
+        },
+        "trusted_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "trusted_by": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "first_seen",
+        "id",
+        "last_seen",
+        "name",
+        "person"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/cloud.phones.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Phones that may confirm money, recovery and key changes here",
+  "properties": {
+    "phones": {
+      "items": {
+        "$ref": "#/$defs/gateway.CloudPhone"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "phones"
+  ],
+  "title": "kestiro cloud phones --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

@@ -1,0 +1,23 @@
+pkgbase = kestiro-bin
+	pkgdesc = <<.OneLine>>
+	pkgver = <<.ArchVersion>>
+	pkgrel = 1
+	url = <<.Homepage>>
+	arch = x86_64
+	arch = aarch64
+	license = Apache-2.0
+	makedepends = openssl
+	provides = kestiro
+	conflicts = kestiro
+	options = !strip
+	options = !debug
+	source = checksums-<<.ArchVersion>>.txt::<<.URL "checksums.txt">>
+	source = checksums-<<.ArchVersion>>.txt.ed25519::<<.URL "checksums.txt.sig">>
+	sha256sums = SKIP
+	sha256sums = SKIP
+	source_x86_64 = <<.URL (.Archive "linux" "amd64")>>
+	sha256sums_x86_64 = <<.Sum (.Archive "linux" "amd64")>>
+	source_aarch64 = <<.URL (.Archive "linux" "arm64")>>
+	sha256sums_aarch64 = <<.Sum (.Archive "linux" "arm64")>>
+
+pkgname = kestiro-bin

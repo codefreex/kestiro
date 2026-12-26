@@ -1,0 +1,68 @@
+rule: other-users-record
+kind: logic
+-- src/Controller/AddressController.php --
+<?php
+
+namespace App\Controller;
+
+use App\Entity\Address;
+use App\Form\AddressType;
+use App\Repository\AddressRepository;
+use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\Routing\Attribute\Route;
+
+class AddressController extends AbstractController
+{
+    #[Route('/account/addresses', methods: ['GET'])]
+    public function list(AddressRepository $addresses): JsonResponse
+    {
+        $this->denyAccessUnlessGranted('ROLE_USER');
+        return $this->json($addresses->findBy(['customer' => $this->getUser()]));
+    }
+
+    #[Route('/account/addresses/{id}', methods: ['DELETE'])]
+    public function remove(int $id, AddressRepository $addresses, EntityManagerInterface $em): JsonResponse
+    {
+        $this->denyAccessUnlessGranted('ROLE_USER');
+        $address = $addresses->find($id);
+        if (!$address) {
+            throw $this->createNotFoundException();
+        }
++|        if ($address->getCustomer() !== $this->getUser()) {
++|            throw $this->createAccessDeniedException();
++|        }
+        $em->remove($address);
+        $em->flush();
+        return $this->json(null, 204);
+    }
+}
+-- src/Entity/Address.php --
+<?php
+
+namespace App\Entity;
+
+use Doctrine\ORM\Mapping as ORM;
+
+#[ORM\Entity(repositoryClass: AddressRepository::class)]
+class Address
+{
+    #[ORM\Id]
+    #[ORM\GeneratedValue]
+    #[ORM\Column]
+    private ?int $id = null;
+
+    #[ORM\Column(length: 255)]
+    private string $street;
+
+    #[ORM\ManyToOne]
+    #[ORM\JoinColumn(nullable: false)]
+    private Customer $customer;
+
+    public function getCustomer(): Customer
+    {
+        return $this->customer;
+    }
+}

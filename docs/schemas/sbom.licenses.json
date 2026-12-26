@@ -1,0 +1,154 @@
+{
+  "$defs": {
+    "cli.row": {
+      "properties": {
+        "class": {
+          "type": "string"
+        },
+        "dev": {
+          "type": "boolean"
+        },
+        "license": {
+          "type": "string"
+        },
+        "package": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "class",
+        "license",
+        "package",
+        "version"
+      ],
+      "type": "object"
+    },
+    "deps.Package": {
+      "properties": {
+        "arch": {
+          "type": "string"
+        },
+        "dev": {
+          "type": "boolean"
+        },
+        "direct": {
+          "type": "boolean"
+        },
+        "ecosystem": {
+          "type": "string"
+        },
+        "file": {
+          "type": "string"
+        },
+        "install_script": {
+          "type": "boolean"
+        },
+        "installed": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "license": {
+          "type": "string"
+        },
+        "line": {
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "ecosystem",
+        "file",
+        "name"
+      ],
+      "type": "object"
+    },
+    "sbom.Issue": {
+      "properties": {
+        "class": {
+          "type": "string"
+        },
+        "license": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "package": {
+          "$ref": "#/$defs/deps.Package"
+        },
+        "severity": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "class",
+        "license",
+        "message",
+        "package",
+        "severity"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/sbom.licenses.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "List dependency licenses and flag ones that do not fit the project",
+  "properties": {
+    "by_class": {
+      "additionalProperties": {
+        "type": "integer"
+      },
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "issues": {
+      "items": {
+        "$ref": "#/$defs/sbom.Issue"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "packages": {
+      "items": {
+        "$ref": "#/$defs/cli.row"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "project_license": {
+      "type": "string"
+    },
+    "proprietary": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "by_class",
+    "issues",
+    "packages",
+    "project_license",
+    "proprietary"
+  ],
+  "title": "kestiro sbom licenses --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

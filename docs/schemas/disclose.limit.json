@@ -1,0 +1,39 @@
+{
+  "$defs": {
+    "desk.Cap": {
+      "properties": {
+        "earned": {
+          "type": "integer"
+        },
+        "limit": {
+          "type": "integer"
+        },
+        "next": {
+          "type": "string"
+        },
+        "platform": {
+          "type": "string"
+        },
+        "unclear": {
+          "type": "integer"
+        },
+        "used": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "earned",
+        "limit",
+        "platform",
+        "used"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/disclose.limit.json",
+  "$ref": "#/$defs/desk.Cap",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Send fewer reports a day to a platform",
+  "title": "kestiro disclose limit --json",
+  "x-kestiro-output": "document"
+}

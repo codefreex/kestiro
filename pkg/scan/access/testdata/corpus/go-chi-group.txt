@@ -1,0 +1,87 @@
+rule: missing-role-check
+kind: access
+-- server.go --
+package api
+
+import (
+	"net/http"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/go-chi/jwtauth/v5"
+	"github.com/jmoiron/sqlx"
+)
+
+type API struct {
+	DB   *sqlx.DB
+	Auth *jwtauth.JWTAuth
+}
+
+func (a *API) Routes() http.Handler {
+	r := chi.NewRouter()
+	r.Group(func(r chi.Router) {
+		r.Use(jwtauth.Verifier(a.Auth))
+		r.Use(jwtauth.Authenticator(a.Auth))
+		r.Get("/me", a.me)
+
+		r.Route("/admin", func(r chi.Router) {
+-|			r.With(a.adminOnly).Get("/customers", a.listCustomers)
+-|			r.With(a.adminOnly).Post("/customers/{id}/suspend", a.suspend)
++|			r.Use(a.adminOnly)
++|			r.Get("/customers", a.listCustomers)
++|			r.Post("/customers/{id}/suspend", a.suspend)
+			r.Delete("/customers/{id}", a.deleteCustomer)
+		})
+	})
+	return r
+}
+
+func (a *API) adminOnly(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, claims, _ := jwtauth.FromContext(r.Context())
+		if claims["role"] != "admin" {
+			http.Error(w, http.StatusText(http.StatusForbidden), http.StatusForbidden)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+-- customers.go --
+package api
+
+import (
+	"encoding/json"
+	"net/http"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/go-chi/jwtauth/v5"
+)
+
+type Customer struct {
+	ID        int    `db:"id"`
+	Email     string `db:"email"`
+	Suspended bool   `db:"suspended"`
+}
+
+func (a *API) me(w http.ResponseWriter, r *http.Request) {
+	_, claims, _ := jwtauth.FromContext(r.Context())
+	json.NewEncoder(w).Encode(claims)
+}
+
+func (a *API) listCustomers(w http.ResponseWriter, r *http.Request) {
+	var cs []Customer
+	if err := a.DB.Select(&cs, "SELECT id, email, suspended FROM customers"); err != nil {
+		http.Error(w, "error", 500)
+		return
+	}
+	json.NewEncoder(w).Encode(cs)
+}
+
+func (a *API) suspend(w http.ResponseWriter, r *http.Request) {
+	a.DB.MustExec("UPDATE customers SET suspended = true WHERE id = $1", chi.URLParam(r, "id"))
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (a *API) deleteCustomer(w http.ResponseWriter, r *http.Request) {
+	a.DB.MustExec("DELETE FROM customers WHERE id = $1", chi.URLParam(r, "id"))
+	w.WriteHeader(http.StatusNoContent)
+}

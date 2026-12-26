@@ -1,0 +1,44 @@
+{
+  "$defs": {
+    "notify.Result": {
+      "properties": {
+        "attempts": {
+          "type": "integer"
+        },
+        "channel": {
+          "type": "string"
+        },
+        "duration_ns": {
+          "description": "nanoseconds",
+          "type": "integer"
+        },
+        "error": {
+          "type": "string"
+        },
+        "event_id": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "skipped": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "attempts",
+        "channel",
+        "duration_ns",
+        "event_id",
+        "ok"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/alerts.test.json",
+  "$ref": "#/$defs/notify.Result",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Send a test alert to one channel",
+  "title": "kestiro alerts test --json",
+  "x-kestiro-output": "document"
+}

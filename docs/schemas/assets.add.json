@@ -1,0 +1,106 @@
+{
+  "$defs": {
+    "assets.Asset": {
+      "properties": {
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "env": {
+          "type": "string"
+        },
+        "host": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "last_checked_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "last_error": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "port": {
+          "type": "integer"
+        },
+        "proof_method": {
+          "type": "string"
+        },
+        "scheme": {
+          "type": "string"
+        },
+        "token": {
+          "type": "string"
+        },
+        "value": {
+          "type": "string"
+        },
+        "verified_at": {
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "created_at",
+        "env",
+        "id",
+        "kind",
+        "token",
+        "value"
+      ],
+      "type": "object"
+    },
+    "cli.assetProofInstructions": {
+      "properties": {
+        "dns_name": {
+          "type": "string"
+        },
+        "dns_value": {
+          "type": "string"
+        },
+        "file_content": {
+          "type": "string"
+        },
+        "file_urls": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "note": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/assets.add.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Register an asset you own",
+  "properties": {
+    "asset": {
+      "$ref": "#/$defs/assets.Asset"
+    },
+    "proof": {
+      "$ref": "#/$defs/cli.assetProofInstructions"
+    }
+  },
+  "required": [
+    "asset",
+    "proof"
+  ],
+  "title": "kestiro assets add --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

@@ -1,0 +1,10 @@
+AddressSanitizer:DEADLYSIGNAL
+=================================================================
+==12==ERROR: AddressSanitizer: SEGV on unknown address 0x000000000008 (pc 0x55e1 bp 0x7ffd sp 0x7ffd T0)
+==12==The signal is caused by a READ memory access.
+==12==Hint: address points to the zero page.
+    #0 0x55e1c0 in get_name /work/src/user.c:19:20
+    #1 0x55e2d0 in LLVMFuzzerTestOneInput /work/fuzz/fuzz_user.c:7:3
+
+AddressSanitizer can not provide additional info.
+SUMMARY: AddressSanitizer: SEGV /work/src/user.c:19:20 in get_name

@@ -1,0 +1,113 @@
+rule: missing-role-check
+kind: access
+-- main.go --
+package main
+
+import (
+	"database/sql"
+	"net/http"
+	"os"
+
+	"github.com/alexedwards/scs/v2"
+	"github.com/go-chi/chi/v5"
+	_ "github.com/jackc/pgx/v5/stdlib"
+)
+
+type app struct {
+	db       *sql.DB
+	sessions *scs.SessionManager
+}
+
+func main() {
+	db, err := sql.Open("pgx", os.Getenv("DATABASE_URL"))
+	if err != nil {
+		panic(err)
+	}
+	a := &app{db: db, sessions: scs.New()}
+	a.sessions.Cookie.SameSite = http.SameSiteStrictMode
+	r := chi.NewRouter()
+	r.Use(a.sessions.LoadAndSave)
+	r.Post("/login", a.login)
+	r.Group(func(r chi.Router) {
+		r.Use(a.requireLogin)
+		r.Get("/support/tickets", a.tickets)
+		r.Post("/support/users/{id}/impersonate", a.impersonate)
+	})
+	http.ListenAndServe(":8000", r)
+}
+-- handlers.go --
+package main
+
+import (
+	"encoding/json"
+	"net/http"
+
+	"github.com/go-chi/chi/v5"
+	"golang.org/x/crypto/bcrypt"
+)
+
+func (a *app) requireLogin(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if a.sessions.GetInt64(r.Context(), "user_id") == 0 {
+			http.Error(w, "sign in first", http.StatusUnauthorized)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func (a *app) isSupport(r *http.Request) bool {
+	var ok bool
+	err := a.db.QueryRowContext(r.Context(), "SELECT is_support FROM users WHERE id = $1", a.sessions.GetInt64(r.Context(), "user_id")).Scan(&ok)
+	return err == nil && ok
+}
+
+func (a *app) login(w http.ResponseWriter, r *http.Request) {
+	var id int64
+	var hash string
+	if err := a.db.QueryRowContext(r.Context(), "SELECT id, password_hash FROM users WHERE email = $1", r.FormValue("email")).Scan(&id, &hash); err != nil || bcrypt.CompareHashAndPassword([]byte(hash), []byte(r.FormValue("password"))) != nil {
+		http.Error(w, "wrong email or password", http.StatusUnauthorized)
+		return
+	}
+	a.sessions.RenewToken(r.Context())
+	a.sessions.Put(r.Context(), "user_id", id)
+}
+
+func (a *app) tickets(w http.ResponseWriter, r *http.Request) {
+	if !a.isSupport(r) {
+		http.Error(w, "not allowed", http.StatusForbidden)
+		return
+	}
+	rows, err := a.db.QueryContext(r.Context(), "SELECT id, subject FROM tickets ORDER BY id DESC")
+	if err != nil {
+		http.Error(w, "try again", http.StatusInternalServerError)
+		return
+	}
+	defer rows.Close()
+	type ticket struct {
+		ID      int64
+		Subject string
+	}
+	var out []ticket
+	for rows.Next() {
+		var t ticket
+		rows.Scan(&t.ID, &t.Subject)
+		out = append(out, t)
+	}
+	json.NewEncoder(w).Encode(out)
+}
+
+func (a *app) impersonate(w http.ResponseWriter, r *http.Request) {
++|	if !a.isSupport(r) {
++|		http.Error(w, "not allowed", http.StatusForbidden)
++|		return
++|	}
+	var id int64
+	if err := a.db.QueryRowContext(r.Context(), "SELECT id FROM users WHERE id = $1", chi.URLParam(r, "id")).Scan(&id); err != nil {
+		http.Error(w, "no such user", http.StatusNotFound)
+		return
+	}
+	a.sessions.RenewToken(r.Context())
+	a.sessions.Put(r.Context(), "user_id", id)
+	http.Redirect(w, r, "/", http.StatusSeeOther)
+}

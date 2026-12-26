@@ -1,0 +1,428 @@
+{
+  "$defs": {
+    "crash.Frame": {
+      "properties": {
+        "file": {
+          "type": "string"
+        },
+        "function": {
+          "type": "string"
+        },
+        "line": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "function"
+      ],
+      "type": "object"
+    },
+    "crash.Report": {
+      "properties": {
+        "access": {
+          "type": "string"
+        },
+        "cwe": {
+          "type": "string"
+        },
+        "detector": {
+          "type": "string"
+        },
+        "frames": {
+          "items": {
+            "$ref": "#/$defs/crash.Frame"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "kind": {
+          "type": "string"
+        },
+        "severity": {
+          "type": "string"
+        },
+        "signature": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "cwe",
+        "detector",
+        "frames",
+        "kind",
+        "severity",
+        "signature",
+        "summary",
+        "title"
+      ],
+      "type": "object"
+    },
+    "fuzz.Crash": {
+      "properties": {
+        "evidence_bundle": {
+          "type": "string"
+        },
+        "finding_id": {
+          "type": "string"
+        },
+        "finding_uid": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "input": {
+          "contentEncoding": "base64",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "input_name": {
+          "type": "string"
+        },
+        "input_sha256": {
+          "type": "string"
+        },
+        "input_size": {
+          "type": "integer"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "not_reproduced": {
+          "type": "boolean"
+        },
+        "replays": {
+          "items": {
+            "$ref": "#/$defs/fuzz.Replay"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "replays_passed": {
+          "type": "integer"
+        },
+        "replays_total": {
+          "type": "integer"
+        },
+        "report": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/crash.Report"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "signature": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "input_name",
+        "input_sha256",
+        "input_size",
+        "kind",
+        "label",
+        "not_reproduced",
+        "replays",
+        "replays_passed",
+        "replays_total",
+        "report",
+        "signature",
+        "title"
+      ],
+      "type": "object"
+    },
+    "fuzz.Record": {
+      "properties": {
+        "can_continue": {
+          "type": "boolean"
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "duration": {
+          "type": "string"
+        },
+        "engine": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "finished_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "project_id": {
+          "type": "string"
+        },
+        "result": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/fuzz.Result"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "settings": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/fuzz.Settings"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "status": {
+          "type": "string"
+        },
+        "target": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "created_at",
+        "duration",
+        "engine",
+        "id",
+        "project_id",
+        "status",
+        "target"
+      ],
+      "type": "object"
+    },
+    "fuzz.Replay": {
+      "properties": {
+        "crashed": {
+          "type": "boolean"
+        },
+        "duration": {
+          "type": "string"
+        },
+        "exit_code": {
+          "type": "integer"
+        },
+        "n": {
+          "type": "integer"
+        },
+        "runner": {
+          "type": "string"
+        },
+        "same_place": {
+          "type": "boolean"
+        },
+        "signature": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "crashed",
+        "duration",
+        "exit_code",
+        "n",
+        "runner",
+        "same_place"
+      ],
+      "type": "object"
+    },
+    "fuzz.Result": {
+      "properties": {
+        "coverage_edges": {
+          "type": "integer"
+        },
+        "crashes": {
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/fuzz.Crash"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "engine": {
+          "type": "string"
+        },
+        "execs": {
+          "type": "integer"
+        },
+        "finished_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "image": {
+          "type": "string"
+        },
+        "isolation": {
+          "type": "string"
+        },
+        "notes": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "runner": {
+          "type": "string"
+        },
+        "started_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "stopped": {
+          "type": "boolean"
+        },
+        "target": {
+          "$ref": "#/$defs/fuzz.Target"
+        }
+      },
+      "required": [
+        "coverage_edges",
+        "crashes",
+        "engine",
+        "execs",
+        "finished_at",
+        "image",
+        "isolation",
+        "runner",
+        "started_at",
+        "target"
+      ],
+      "type": "object"
+    },
+    "fuzz.Settings": {
+      "properties": {
+        "build": {
+          "type": "string"
+        },
+        "duration_s": {
+          "type": "integer"
+        },
+        "image": {
+          "type": "string"
+        },
+        "sandbox": {
+          "type": "string"
+        },
+        "seeds": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "duration_s"
+      ],
+      "type": "object"
+    },
+    "fuzz.Target": {
+      "properties": {
+        "dir": {
+          "type": "string"
+        },
+        "engine": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "dir",
+        "engine",
+        "name",
+        "path"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/fuzz.crashes.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "items": {
+        "$ref": "#/$defs/fuzz.Record"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    {
+      "properties": {
+        "run": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/fuzz.Record"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "written": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "run",
+        "written"
+      ],
+      "type": "object"
+    }
+  ],
+  "description": "List fuzz runs and their crashes, or copy crash inputs into the project's test corpus",
+  "title": "kestiro fuzz crashes --json",
+  "x-kestiro-output": "document"
+}

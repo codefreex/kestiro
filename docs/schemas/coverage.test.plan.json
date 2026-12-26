@@ -1,0 +1,196 @@
+{
+  "$defs": {
+    "validate.Options": {
+      "properties": {
+        "controls": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "destination": {
+          "type": "string"
+        },
+        "production": {
+          "type": "boolean"
+        },
+        "tests": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "web": {
+          "type": "string"
+        },
+        "web_area": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "validate.Plan": {
+      "properties": {
+        "expires_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "made_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "notes": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "options": {
+          "$ref": "#/$defs/validate.Options"
+        },
+        "steps": {
+          "items": {
+            "$ref": "#/$defs/validate.Step"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "expires_at",
+        "id",
+        "made_at",
+        "notes",
+        "options",
+        "steps"
+      ],
+      "type": "object"
+    },
+    "validate.Step": {
+      "properties": {
+        "area": {
+          "type": "string"
+        },
+        "area_name": {
+          "type": "string"
+        },
+        "asset_id": {
+          "type": "string"
+        },
+        "clean_up": {
+          "type": "string"
+        },
+        "control": {
+          "type": "string"
+        },
+        "does": {
+          "type": "string"
+        },
+        "expect": {
+          "type": "string"
+        },
+        "expect_text": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "mode": {
+          "type": "string"
+        },
+        "needs": {
+          "type": "string"
+        },
+        "normal": {
+          "type": "boolean"
+        },
+        "target": {
+          "type": "string"
+        },
+        "techniques": {
+          "items": {
+            "$ref": "#/$defs/validate.Technique"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "title": {
+          "type": "string"
+        },
+        "touches": {
+          "type": "string"
+        },
+        "why_not": {
+          "type": "string"
+        },
+        "will_run": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "area",
+        "area_name",
+        "clean_up",
+        "does",
+        "expect",
+        "expect_text",
+        "id",
+        "normal",
+        "target",
+        "techniques",
+        "title",
+        "touches",
+        "will_run"
+      ],
+      "type": "object"
+    },
+    "validate.Technique": {
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "list": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "list",
+        "name"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/coverage.test.plan.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/validate.Plan"
+    },
+    {
+      "type": "null"
+    }
+  ],
+  "description": "Make a plan: what each test would do here. Nothing is sent",
+  "title": "kestiro coverage test plan --json",
+  "x-kestiro-output": "document"
+}

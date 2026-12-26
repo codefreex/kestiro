@@ -1,0 +1,268 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kestiro.io/schemas/guard-policy/v1.json",
+  "title": "Kestiro Guard policy",
+  "description": "Rules Guard applies to every tool call an AI agent makes. Rules are checked in order and the first match decides. Tools not listed as read tools are treated as write tools. A policy that is not signed by a trusted key runs in monitor mode. A local policy can only make a central policy stricter.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version"],
+  "properties": {
+    "version": { "const": 1 },
+    "agent": { "type": "string", "description": "Agent this policy applies to." },
+    "team": { "type": "string", "description": "Team the agent belongs to (for team-wide stops and caps)." },
+    "mode": {
+      "enum": ["monitor", "enforce"],
+      "default": "monitor",
+      "description": "monitor records what would happen and never blocks; enforce blocks, holds and withholds."
+    },
+    "approval_valid_for": {
+      "type": "string",
+      "description": "How long an approved held call stays usable, as a duration such as 15m or 1h. At most 24h."
+    },
+    "defaults": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "What happens when no rule matches.",
+      "properties": {
+        "read": { "$ref": "#/$defs/action", "default": "allow" },
+        "write": { "$ref": "#/$defs/action", "default": "require_approval" }
+      }
+    },
+    "limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "usd_per_day": { "type": "number", "minimum": 0, "description": "Spending cap for the agent per calendar day, in US dollars." },
+        "tokens_per_day": { "type": "integer", "minimum": 0, "description": "Model tokens the agent may use per calendar day, read from the agent's own usage records or the model provider's answers." },
+        "calls_per_minute": { "type": "integer", "minimum": 0 },
+        "identical_call_repeat": { "type": "integer", "minimum": 0, "description": "Identical calls allowed in a row; the next one is blocked." },
+        "money_moved": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["currency"],
+          "description": "Caps on the total amount money tools move, in whole units of one currency. Exceeding a cap holds every further money call from the agent for approval.",
+          "properties": {
+            "currency": { "type": "string", "pattern": "^[A-Za-z]{3}$" },
+            "per_agent_per_hour": { "type": "number", "minimum": 0 },
+            "per_agent_per_day": { "type": "number", "minimum": 0 },
+            "per_customer_per_day": { "type": "number", "minimum": 0 }
+          }
+        }
+      }
+    },
+    "tools": {
+      "type": "object",
+      "description": "Per-tool settings. Keys are tool names or patterns such as stripe.*.",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": { "enum": ["read", "write"] },
+          "money": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["amount"],
+            "properties": {
+              "amount": { "type": "string", "description": "Argument path of the amount." },
+              "unit": { "enum": ["minor", "major"], "default": "minor" },
+              "currency": { "type": "string", "description": "Argument path of the currency code." },
+              "default_currency": { "type": "string", "pattern": "^[A-Za-z]{3}$" },
+              "customer": { "type": "string", "description": "Argument path of the customer id." }
+            }
+          },
+          "output_schema": { "type": "object", "description": "JSON Schema every result must match." },
+          "ids": { "type": "array", "minItems": 1, "items": { "type": "string" }, "description": "Arguments that name something that exists. Their value must be one the agent has really been shown." },
+          "memory": { "enum": ["read", "write"], "description": "The tool saves (write) or brings back (read) what an agent remembers." }
+        }
+      }
+    },
+    "rules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "then"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._\\-]{0,63}$" },
+          "description": { "type": "string" },
+          "when": { "$ref": "#/$defs/when" },
+          "then": { "$ref": "#/$defs/then" }
+        }
+      }
+    },
+    "redact": {
+      "type": "array",
+      "description": "Data types masked in results before the agent sees them.",
+      "items": { "$ref": "#/$defs/dataType" }
+    },
+    "detect": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "injection_threshold": { "type": "number", "exclusiveMinimum": 0, "maximum": 1, "default": 0.7 },
+        "bulk_pii_threshold": { "type": "integer", "minimum": 1, "default": 20 },
+        "unusual_behavior": { "$ref": "#/$defs/reaction", "default": "alert", "description": "The agent does something it does not normally do." },
+        "conflicts": { "$ref": "#/$defs/reaction", "default": "alert", "description": "Two agents change the same thing shortly after each other." },
+        "unseen_ids": { "$ref": "#/$defs/reaction", "default": "alert", "description": "A change names an id that nothing the agent read contains." },
+        "memory": { "$ref": "#/$defs/reaction", "default": "hold", "description": "Instructions are being saved in an agent's memory. hold keeps the entry aside for a person; block refuses it." }
+      }
+    },
+    "browser": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "What an agent that drives a browser or a desktop may do.",
+      "properties": {
+        "allowed_sites": { "type": "array", "items": { "type": "string" }, "description": "The only sites the agent may open. A site covers its subdomains." },
+        "blocked_sites": { "type": "array", "items": { "type": "string" } },
+        "forms": { "$ref": "#/$defs/browserAction", "default": "allow" },
+        "payments": { "$ref": "#/$defs/browserAction", "default": "deny" },
+        "sign_ins": { "$ref": "#/$defs/browserAction", "default": "require_approval" },
+        "downloads": { "$ref": "#/$defs/browserAction", "default": "require_approval" },
+        "uploads": { "$ref": "#/$defs/browserAction", "default": "require_approval" },
+        "clipboard": { "$ref": "#/$defs/browserAction", "default": "require_approval" },
+        "scripts": { "$ref": "#/$defs/browserAction", "default": "require_approval" },
+        "screenshots": { "enum": ["show", "mask", "withhold"], "default": "mask" }
+      }
+    }
+  },
+  "$defs": {
+    "action": { "enum": ["allow", "deny", "require_approval", "quarantine"] },
+    "reaction": { "enum": ["off", "alert", "hold", "block"] },
+    "browserAction": { "enum": ["allow", "require_approval", "deny"] },
+    "rateLimit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["calls", "per"],
+      "description": "Lets only so many of the matching calls run.",
+      "properties": {
+        "calls": { "type": "integer", "minimum": 1 },
+        "per": { "type": "string", "description": "A time up to one day, such as 1m, 1h or day." },
+        "over": { "enum": ["deny", "require_approval"], "default": "deny" },
+        "by": { "enum": ["agent", "user", "session", "all"], "default": "agent" },
+        "message": { "type": "string" }
+      }
+    },
+    "redactList": {
+      "description": "Data types masked in the call before it is sent, and in its result.",
+      "oneOf": [ { "$ref": "#/$defs/dataType" }, { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/dataType" } } ]
+    },
+    "textOrList": {
+      "oneOf": [
+        { "type": "string", "minLength": 1 },
+        { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } }
+      ]
+    },
+    "dataType": {
+      "type": "string",
+      "description": "A category (secrets, pii, card_numbers, emails, bulk_pii) or a specific kind (aws_key, github_token, stripe_key, private_key, jwt, password, email, card_number, ...)."
+    },
+    "argOps": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "eq": {}, "ne": {},
+        "lt": { "type": "number" }, "lte": { "type": "number" },
+        "gt": { "type": "number" }, "gte": { "type": "number" },
+        "in": { "type": "array" }, "not_in": { "type": "array" },
+        "regex": { "type": "string" }, "contains": { "type": "string" },
+        "exists": { "type": "boolean" }
+      }
+    },
+    "when": {
+      "type": "object",
+      "description": "Every condition in the block must match. An empty block matches every call.",
+      "properties": {
+        "tool": { "$ref": "#/$defs/textOrList" },
+        "tool_in": { "$ref": "#/$defs/textOrList" },
+        "server": { "$ref": "#/$defs/textOrList" },
+        "agent": { "$ref": "#/$defs/textOrList" },
+        "team": { "$ref": "#/$defs/textOrList" },
+        "user": { "$ref": "#/$defs/textOrList", "description": "The person the agent works for." },
+        "env": { "$ref": "#/$defs/textOrList" },
+        "kind": { "enum": ["read", "write"] },
+        "sql.op": { "$ref": "#/$defs/textOrList" },
+        "sql.rows_estimate_gt": { "type": "number" },
+        "sql.rows_estimate_gte": { "type": "number" },
+        "sql.rows_estimate_lt": { "type": "number" },
+        "sql.rows_estimate_lte": { "type": "number" },
+        "dlp.contains": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/dataType" } },
+        "recipient.domain_in": { "$ref": "#/$defs/textOrList" },
+        "recipient.domain_not_in": { "$ref": "#/$defs/textOrList" },
+        "money": { "type": "boolean" },
+        "money.currency": { "$ref": "#/$defs/textOrList" },
+        "money.amount_gt": { "type": "number" },
+        "money.amount_gte": { "type": "number" },
+        "money.amount_lt": { "type": "number" },
+        "money.amount_lte": { "type": "number" },
+        "injection.score_gte": { "type": "number", "minimum": 0, "maximum": 1 },
+        "command.dangerous": { "type": "boolean" },
+        "command.signal": { "$ref": "#/$defs/textOrList" },
+        "path.sensitive": { "type": "boolean" },
+        "browser.action": { "$ref": "#/$defs/textOrList", "description": "open, click, type, form, payment, sign_in, download, upload, clipboard, script or look." },
+        "browser.site_in": { "$ref": "#/$defs/textOrList" },
+        "browser.site_not_in": { "$ref": "#/$defs/textOrList" },
+        "time.between": { "type": "string", "pattern": "^\\d{2}:\\d{2}-\\d{2}:\\d{2}$" },
+        "time.outside": { "type": "string", "pattern": "^\\d{2}:\\d{2}-\\d{2}:\\d{2}$" },
+        "time.days": { "type": "array", "items": { "type": "string" } },
+        "any": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/when" } },
+        "not": { "$ref": "#/$defs/when" }
+      },
+      "patternProperties": {
+        "^args\\.[^\\s]+_(eq|ne|in|not_in|regex|contains|exists|lt|lte|gt|gte)$": {},
+        "^args\\.[^\\s]+$": { "anyOf": [ { "$ref": "#/$defs/argOps" }, {} ] }
+      },
+      "additionalProperties": false
+    },
+    "then": {
+      "oneOf": [
+        { "$ref": "#/$defs/action" },
+        {
+          "type": "object",
+          "minProperties": 1,
+          "maxProperties": 1,
+          "properties": {
+            "allow": {
+              "oneOf": [
+                { "type": "null" },
+                { "type": "string" },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "message": { "type": "string" },
+                    "rate_limit": { "$ref": "#/$defs/rateLimit" },
+                    "redact": { "$ref": "#/$defs/redactList" }
+                  }
+                }
+              ]
+            },
+            "rate_limit": { "$ref": "#/$defs/rateLimit" },
+            "redact": { "$ref": "#/$defs/redactList" },
+            "deny": { "$ref": "#/$defs/thenBody" },
+            "quarantine": { "$ref": "#/$defs/thenBody" },
+            "require_approval": {
+              "type": ["object", "null", "string"],
+              "additionalProperties": false,
+              "properties": {
+                "message": { "type": "string" },
+                "approvers": { "$ref": "#/$defs/textOrList" },
+                "timeout": { "type": "string", "pattern": "^[0-9]+(\\.[0-9]+)?(s|m|h)([0-9]+(s|m))?$", "default": "15m" },
+                "on_timeout": { "const": "deny" },
+                "redact": { "$ref": "#/$defs/redactList" }
+              }
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "thenBody": {
+      "oneOf": [
+        { "type": "null" },
+        { "type": "string" },
+        { "type": "object", "additionalProperties": false, "properties": { "message": { "type": "string" } } }
+      ]
+    }
+  }
+}

@@ -1,0 +1,114 @@
+rule: other-users-record
+kind: access
+-- src/main/java/com/shop/claim/Claim.java --
+package com.shop.claim;
+
+import jakarta.persistence.*;
+
+@Entity
+public class Claim {
+  @Id @GeneratedValue private Long id;
+  @ManyToOne private Customer customer;
+  private String description;
+  private String status;
+  public Long getId() { return id; }
+  public Customer getCustomer() { return customer; }
+  public String getDescription() { return description; }
+  public void setDescription(String d) { this.description = d; }
+}
+-- src/main/java/com/shop/claim/Customer.java --
+package com.shop.claim;
+
+import jakarta.persistence.*;
+
+@Entity
+public class Customer {
+  @Id @GeneratedValue private Long id;
+  private String username;
+  public Long getId() { return id; }
+  public String getUsername() { return username; }
+}
+-- src/main/java/com/shop/claim/ClaimRepository.java --
+package com.shop.claim;
+
+import java.util.List;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+public interface ClaimRepository extends JpaRepository<Claim, Long> {
+  List<Claim> findByCustomerUsername(String username);
+}
+-- src/main/java/com/shop/claim/ClaimService.java --
+package com.shop.claim;
+
+import java.util.List;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class ClaimService {
+  private final ClaimRepository claims;
+
+  public ClaimService(ClaimRepository claims) {
+    this.claims = claims;
+  }
+
+  public List<Claim> of(String username) {
+    return claims.findByCustomerUsername(username);
+  }
+
+  @Transactional
+  public Claim describe(Long id, String description, String username) {
+    Claim claim = claims.findById(id).orElseThrow();
++|    if (!claim.getCustomer().getUsername().equals(username)) {
++|      throw new AccessDeniedException("not your claim");
++|    }
+    claim.setDescription(description);
+    return claims.save(claim);
+  }
+}
+-- src/main/java/com/shop/claim/ClaimController.java --
+package com.shop.claim;
+
+import java.security.Principal;
+import java.util.List;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/api/claims")
+public class ClaimController {
+  private final ClaimService service;
+
+  public ClaimController(ClaimService service) {
+    this.service = service;
+  }
+
+  record Text(String description) {}
+
+  @GetMapping
+  public List<Claim> mine(Principal principal) {
+    return service.of(principal.getName());
+  }
+
+  @PutMapping("/{id}/description")
+  public Claim describe(@PathVariable Long id, @RequestBody Text body, Principal principal) {
+    return service.describe(id, body.description(), principal.getName());
+  }
+}
+-- src/main/java/com/shop/SecurityConfig.java --
+package com.shop;
+
+import org.springframework.context.annotation.*;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.web.SecurityFilterChain;
+
+@Configuration
+public class SecurityConfig {
+  @Bean
+  SecurityFilterChain api(HttpSecurity http) throws Exception {
+    return http.csrf(c -> c.disable())
+        .authorizeHttpRequests(a -> a.anyRequest().authenticated())
+        .oauth2ResourceServer(o -> o.jwt(j -> {}))
+        .build();
+  }
+}

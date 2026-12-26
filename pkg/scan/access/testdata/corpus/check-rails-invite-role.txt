@@ -1,0 +1,39 @@
+rule: role-from-request
+kind: access
+-- app/controllers/invitations_controller.rb --
+class InvitationsController < ApplicationController
+  before_action :authenticate_user!
+
+  def create
+    project = current_user.projects.find(params[:project_id])
+    invitation = project.invitations.create!(email: params[:email], role: "viewer", token: SecureRandom.hex(20))
+    InvitationMailer.with(invitation: invitation).invite.deliver_later
+    head :created
+  end
+
+  def accept
+    invitation = Invitation.pending.find_by!(token: params[:token])
+-|    invitation.project.memberships.create!(user: current_user, role: params[:role])
++|    invitation.project.memberships.create!(user: current_user, role: invitation.role)
+    invitation.update!(accepted_at: Time.current)
+    head :ok
+  end
+end
+-- app/models/invitation.rb --
+class Invitation < ApplicationRecord
+  belongs_to :project
+  scope :pending, -> { where(accepted_at: nil) }
+end
+-- app/models/membership.rb --
+class Membership < ApplicationRecord
+  belongs_to :user
+  belongs_to :project
+  enum :role, { viewer: 0, editor: 1, admin: 2 }
+end
+-- config/routes.rb --
+Rails.application.routes.draw do
+  resources :projects, only: [] do
+    resources :invitations, only: :create
+  end
+  post "/invitations/:token/accept", to: "invitations#accept"
+end

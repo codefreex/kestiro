@@ -1,0 +1,70 @@
+rule: other-users-record
+kind: logic
+-- main.go --
+package main
+
+import (
+	"net/http"
+	"strings"
+
+	"github.com/gin-gonic/gin"
+	"github.com/golang-jwt/jwt/v5"
+	"gorm.io/driver/sqlite"
+	"gorm.io/gorm"
+)
+
+type Track struct {
+	ID       uint `gorm:"primaryKey"`
+	ArtistID uint
+	Title    string
+}
+
+var db *gorm.DB
+
+func AuthRequired() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		raw := strings.TrimPrefix(c.GetHeader("Authorization"), "Bearer ")
+		token, err := jwt.Parse(raw, func(t *jwt.Token) (interface{}, error) { return []byte("k"), nil }, jwt.WithValidMethods([]string{"HS256"}))
+		if err != nil || !token.Valid {
+			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+			return
+		}
+		claims := token.Claims.(jwt.MapClaims)
+		c.Set("artistID", uint(claims["sub"].(float64)))
+		c.Next()
+	}
+}
+
+func main() {
+	db, _ = gorm.Open(sqlite.Open("music.db"), &gorm.Config{})
+	r := gin.Default()
+	tracks := r.Group("/tracks", AuthRequired())
+	{
+		tracks.GET("", func(c *gin.Context) {
+			var mine []Track
+			db.Where("artist_id = ?", c.GetUint("artistID")).Find(&mine)
+			c.JSON(http.StatusOK, mine)
+		})
+		tracks.PUT("/:id", func(c *gin.Context) {
+			var track Track
+			if err := db.First(&track, c.Param("id")).Error; err != nil {
+				c.JSON(http.StatusNotFound, gin.H{"error": "not found"})
+				return
+			}
++|			if track.ArtistID != c.GetUint("artistID") {
++|				c.JSON(http.StatusForbidden, gin.H{"error": "not your track"})
++|				return
++|			}
+			var in struct {
+				Title string `json:"title" binding:"required"`
+			}
+			if err := c.ShouldBindJSON(&in); err != nil {
+				c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+				return
+			}
+			db.Model(&track).Update("title", in.Title)
+			c.JSON(http.StatusOK, track)
+		})
+	}
+	r.Run()
+}

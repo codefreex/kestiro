@@ -1,0 +1,42 @@
+{
+  "$defs": {
+    "verify.Settings": {
+      "properties": {
+        "build_command": {
+          "type": "string"
+        },
+        "image": {
+          "type": "string"
+        },
+        "install_command": {
+          "type": "string"
+        },
+        "install_minutes": {
+          "type": "integer"
+        },
+        "memory_mb": {
+          "type": "integer"
+        },
+        "packages_in_image": {
+          "type": "boolean"
+        },
+        "system_packages": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/verify.settings.json",
+  "$ref": "#/$defs/verify.Settings",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Show or change how this project's packages are installed for a proof",
+  "title": "kestiro verify settings --json",
+  "x-kestiro-output": "document"
+}

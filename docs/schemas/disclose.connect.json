@@ -1,0 +1,16 @@
+{
+  "$id": "https://kestiro.io/schemas/cli/disclose.connect.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Store your key for a platform (typed, never shown)",
+  "properties": {
+    "connected": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "connected"
+  ],
+  "title": "kestiro disclose connect --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

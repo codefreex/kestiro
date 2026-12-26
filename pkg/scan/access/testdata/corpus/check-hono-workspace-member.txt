@@ -1,0 +1,46 @@
+rule: other-users-record
+kind: logic
+-- src/index.ts --
+import { Hono } from 'hono'
+import { jwt } from 'hono/jwt'
+import { prisma } from './prisma'
+const app = new Hono<{ Variables: { jwtPayload: { sub: string } } }>()
+app.use('/workspaces/*', (c, next) => jwt({ secret: process.env.JWT_SECRET! })(c, next))
+
+app.get('/workspaces', async (c) => {
+  const userId = c.get('jwtPayload').sub
+  return c.json(await prisma.workspace.findMany({ where: { members: { some: { userId } } } }))
+})
+
+app.get('/workspaces/:workspaceId/secrets', async (c) => {
+  const workspaceId = c.req.param('workspaceId')
++|  const userId = c.get('jwtPayload').sub
++|  const member = await prisma.member.findFirst({ where: { workspaceId, userId } })
++|  if (!member) return c.json({ error: 'forbidden' }, 403)
+  const secrets = await prisma.secret.findMany({ where: { workspaceId } })
+  return c.json(secrets)
+})
+export default app
+-- src/prisma.ts --
+import { PrismaClient } from '@prisma/client'
+export const prisma = new PrismaClient()
+-- prisma/schema.prisma --
+model Workspace {
+  id      String   @id @default(cuid())
+  name    String
+  members Member[]
+  secrets Secret[]
+}
+model Member {
+  id          String    @id @default(cuid())
+  userId      String
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id])
+}
+model Secret {
+  id          String    @id @default(cuid())
+  workspaceId String
+  name        String
+  value       String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id])
+}

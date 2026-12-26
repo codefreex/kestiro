@@ -1,0 +1,42 @@
+rule: missing-sign-in
+kind: access
+-- src/server/api/trpc.ts --
+import { initTRPC, TRPCError } from '@trpc/server';
+import { getServerAuthSession } from '~/server/auth';
+import { db } from '~/server/db';
+
+export const createTRPCContext = async (opts: { headers: Headers }) => {
+  const session = await getServerAuthSession();
+  return { db, session, ...opts };
+};
+
+const t = initTRPC.context<typeof createTRPCContext>().create();
+export const createTRPCRouter = t.router;
+export const publicProcedure = t.procedure;
+export const protectedProcedure = t.procedure.use(({ ctx, next }) => {
+  if (!ctx.session?.user) {
+    throw new TRPCError({ code: 'UNAUTHORIZED' });
+  }
+  return next({ ctx: { session: { ...ctx.session, user: ctx.session.user } } });
+});
+-- src/server/api/routers/invite.ts --
+import { z } from 'zod';
+import { createTRPCRouter, protectedProcedure, publicProcedure } from '~/server/api/trpc';
+
+export const inviteRouter = createTRPCRouter({
+  list: protectedProcedure.query(({ ctx }) =>
+    ctx.db.invite.findMany({ where: { createdById: ctx.session.user.id } }),
+  ),
+  create: protectedProcedure
+    .input(z.object({ email: z.string().email() }))
+    .mutation(({ ctx, input }) =>
+      ctx.db.invite.create({ data: { email: input.email, createdById: ctx.session.user.id } }),
+    ),
+-|  revoke: publicProcedure
++|  revoke: protectedProcedure
+    .input(z.object({ id: z.string() }))
+    .mutation(({ ctx, input }) =>
+-|      ctx.db.invite.delete({ where: { id: input.id } }),
++|      ctx.db.invite.deleteMany({ where: { id: input.id, createdById: ctx.session.user.id } }),
+    ),
+});

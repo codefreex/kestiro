@@ -1,0 +1,60 @@
+rule: other-users-record
+kind: access
+-- app.py --
+import os
+import sqlite3
+from functools import wraps
+
+from flask import Flask, g, redirect, render_template, request, session, url_for
+from flask_wtf import CSRFProtect
+from werkzeug.security import check_password_hash
+
+app = Flask(__name__)
+app.secret_key = os.environ["APP_SECRET"]
+CSRFProtect(app)
+
+
+def get_db():
+    if "db" not in g:
+        g.db = sqlite3.connect("shop.db")
+        g.db.row_factory = sqlite3.Row
+    return g.db
+
+
+def login_required(f):
+    @wraps(f)
+    def wrapped(*args, **kwargs):
+        if "uid" not in session:
+            return redirect(url_for("login"))
+        return f(*args, **kwargs)
+
+    return wrapped
+
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    if request.method == "POST":
+        row = get_db().execute("SELECT * FROM users WHERE name = ?", (request.form["name"],)).fetchone()
+        if row and check_password_hash(row["password"], request.form["password"]):
+            session["uid"] = row["id"]
+            return redirect(url_for("receipts"))
+    return render_template("login.html")
+
+
+@app.route("/receipts")
+@login_required
+def receipts():
+    rows = get_db().execute("SELECT id, total FROM receipts WHERE uid = ?", (session["uid"],)).fetchall()
+    return render_template("receipts.html", rows=rows)
+
+
+@app.route("/receipt/<int:rid>")
+@login_required
+def receipt(rid):
+    db = get_db()
+-|    row = db.execute("SELECT * FROM receipts WHERE id = ?", (rid,)).fetchone()
++|    row = db.execute("SELECT * FROM receipts WHERE id = ? AND uid = ?", (rid, session["uid"])).fetchone()
+    if row is None:
+        return render_template("404.html"), 404
+    lines = db.execute("SELECT * FROM receipt_lines WHERE receipt_id = ?", (rid,)).fetchall()
+    return render_template("receipt.html", receipt=row, lines=lines)

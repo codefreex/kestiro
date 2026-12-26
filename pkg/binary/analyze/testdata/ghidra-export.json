@@ -1,0 +1,20 @@
+{"tool":"ghidra","tool_version":"11.2.1","functions":[
+ {"name":"entry","entry":"0x00101040","external":false,"calls":["__libc_start_main"]},
+ {"name":"main","entry":"0x00101150","external":false,"calls":["parse_file","log_line","setup"]},
+ {"name":"parse_file","entry":"0x00101200","external":false,"calls":["fopen","fread","parse_record","free"]},
+ {"name":"parse_record","entry":"0x00101290","external":false,"calls":["strcpy","copy_name"]},
+ {"name":"copy_name","entry":"0x00101300","external":false,"calls":["memcpy"]},
+ {"name":"log_line","entry":"0x00101350","external":false,"calls":["sprintf","puts"]},
+ {"name":"setup","entry":"0x00101400","external":false,"calls":["getenv","run_hook"]},
+ {"name":"run_hook","entry":"0x00101450","external":false,"calls":["system"]},
+ {"name":"strcpy","entry":"EXTERNAL:00000010","external":true,"calls":[]},
+ {"name":"memcpy","entry":"EXTERNAL:00000011","external":true,"calls":[]},
+ {"name":"sprintf","entry":"EXTERNAL:00000012","external":true,"calls":[]},
+ {"name":"system","entry":"EXTERNAL:00000013","external":true,"calls":[]},
+ {"name":"fread","entry":"EXTERNAL:00000014","external":true,"calls":[]},
+ {"name":"fopen","entry":"EXTERNAL:00000015","external":true,"calls":[]},
+ {"name":"getenv","entry":"EXTERNAL:00000016","external":true,"calls":[]},
+ {"name":"puts","entry":"EXTERNAL:00000017","external":true,"calls":[]},
+ {"name":"free","entry":"EXTERNAL:00000018","external":true,"calls":[]},
+ {"name":"__libc_start_main","entry":"EXTERNAL:00000019","external":true,"calls":[]}
+]}

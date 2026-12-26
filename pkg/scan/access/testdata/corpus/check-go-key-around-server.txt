@@ -1,0 +1,58 @@
+rule: no-sign-in-anywhere
+kind: logic
+-- go.mod --
+module example.com/app
+
+go 1.22
+-- main.go --
+package main
+
+import (
+	"crypto/subtle"
+	"database/sql"
+	"encoding/json"
+	"net/http"
+	"os"
+	"strings"
+)
+
+type server struct {
+	db  *sql.DB
+	key string
+}
+
+func (s *server) requireKey(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
+		if subtle.ConstantTimeCompare([]byte(got), []byte(s.key)) != 1 {
+			http.Error(w, "key needed", http.StatusUnauthorized)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func (s *server) jobs(w http.ResponseWriter, r *http.Request) {
+	rows, _ := s.db.Query("SELECT id, state FROM jobs")
+	json.NewEncoder(w).Encode(rows)
+}
+
+func (s *server) cancel(w http.ResponseWriter, r *http.Request) {
+	s.db.Exec("DELETE FROM jobs WHERE id = $1", r.PathValue("id"))
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *server) retry(w http.ResponseWriter, r *http.Request) {
+	s.db.Exec("UPDATE jobs SET state = 'waiting' WHERE id = $1", r.PathValue("id"))
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func main() {
+	s := &server{key: os.Getenv("SERVICE_KEY")}
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /jobs", s.jobs)
+	mux.HandleFunc("DELETE /jobs/{id}", s.cancel)
+	mux.HandleFunc("POST /jobs/{id}/retry", s.retry)
+-|	http.ListenAndServe(":8080", mux)
++|	http.ListenAndServe(":8080", s.requireKey(mux))
+}

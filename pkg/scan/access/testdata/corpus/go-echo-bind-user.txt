@@ -1,0 +1,50 @@
+rule: mass-assignment
+kind: logic
+-- handler.go --
+package main
+
+import (
+	"net/http"
+
+	"github.com/golang-jwt/jwt/v5"
+	echojwt "github.com/labstack/echo-jwt/v4"
+	"github.com/labstack/echo/v4"
+	"gorm.io/gorm"
+)
+
+type Member struct {
+	ID       uint   `json:"id"`
+	Name     string `json:"name"`
+	City     string `json:"city"`
+	Role     string `json:"role"`
+	Credits  int    `json:"credits"`
+}
+
+type handler struct{ db *gorm.DB }
+
+func (h *handler) updateMe(c echo.Context) error {
+	claims := c.Get("user").(*jwt.Token).Claims.(jwt.MapClaims)
++|	var in struct {
++|		Name string `json:"name"`
++|		City string `json:"city"`
++|	}
++|	if err := c.Bind(&in); err != nil {
++|		return err
++|	}
+	var member Member
+	if err := h.db.First(&member, claims["id"]).Error; err != nil {
+		return echo.ErrNotFound
+	}
+-|	if err := c.Bind(&member); err != nil {
+-|		return err
+-|	}
++|	member.Name, member.City = in.Name, in.City
+	h.db.Save(&member)
+	return c.JSON(http.StatusOK, member)
+}
+
+func routes(e *echo.Echo, h *handler, key []byte) {
+	api := e.Group("/api")
+	api.Use(echojwt.JWT(key))
+	api.PUT("/me", h.updateMe)
+}

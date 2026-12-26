@@ -1,0 +1,56 @@
+want: GET / open
+want: GET /me/trips signed in, owner
+want: PUT /me/trips/{id} signed in, owner
+-- go.mod --
+module example.com/trips
+
+go 1.22
+
+require (
+	github.com/labstack/echo/v4 v4.12.0
+	github.com/labstack/echo-jwt/v4 v4.2.0
+)
+-- main.go --
+package main
+
+import (
+	"net/http"
+
+	"github.com/golang-jwt/jwt/v5"
+	echojwt "github.com/labstack/echo-jwt/v4"
+	"github.com/labstack/echo/v4"
+)
+
+func userID(c echo.Context) string {
+	claims := c.Get("user").(*jwt.Token).Claims.(jwt.MapClaims)
+	return claims["sub"].(string)
+}
+
+func main() {
+	e := echo.New()
+	e.GET("/", func(c echo.Context) error { return c.String(200, "ok") })
+	me := e.Group("/me")
+	me.Use(echojwt.JWT(signingKey()))
+	me.GET("/trips", list)
+	me.PUT("/trips/:id", rename)
+	e.Start(":8000")
+}
+
+func list(c echo.Context) error {
+	rows, err := db.Query("SELECT id, name FROM trips WHERE owner_id = $1", userID(c))
+	if err != nil {
+		return err
+	}
+	return c.JSON(200, rows)
+}
+
+func rename(c echo.Context) error {
+	res, err := db.Exec("UPDATE trips SET name = $1 WHERE id = $2 AND owner_id = $3", c.FormValue("name"), c.Param("id"), userID(c))
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return echo.NewHTTPError(http.StatusNotFound)
+	}
+	return c.NoContent(204)
+}

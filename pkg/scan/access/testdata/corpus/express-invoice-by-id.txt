@@ -1,0 +1,58 @@
+rule: other-users-record
+kind: logic
+-- models/invoice.js --
+const mongoose = require('mongoose');
+
+const invoiceSchema = new mongoose.Schema({
+  owner: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  number: String,
+  lines: [{ text: String, cents: Number }],
+  paidAt: Date,
+});
+
+module.exports = mongoose.model('Invoice', invoiceSchema);
+-- middleware/session.js --
+module.exports = function requireLogin(req, res, next) {
+  if (!req.session.userId) {
+    return res.status(401).json({ error: 'Please sign in' });
+  }
+  next();
+};
+-- routes/invoices.js --
+const express = require('express');
+const Invoice = require('../models/invoice');
+const requireLogin = require('../middleware/session');
+
+const router = express.Router();
+router.use(requireLogin);
+
+router.get('/', async (req, res, next) => {
+  try {
+    const invoices = await Invoice.find({ owner: req.session.userId }).sort({ number: -1 });
+    res.json(invoices);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/:invoiceId', async (req, res, next) => {
+  try {
+    const invoice = await Invoice.findById(req.params.invoiceId);
+    if (!invoice) return res.sendStatus(404);
++|    if (!invoice.owner.equals(req.session.userId)) return res.sendStatus(404);
+    res.json(invoice);
+  } catch (err) {
+    next(err);
+  }
+});
+
+module.exports = router;
+-- app.js --
+const express = require('express');
+const session = require('express-session');
+
+const app = express();
+app.use(express.json());
+app.use(session({ secret: process.env.SESSION_SECRET, resave: false, saveUninitialized: false, cookie: { sameSite: 'lax' } }));
+app.use('/invoices', require('./routes/invoices'));
+app.listen(3000);

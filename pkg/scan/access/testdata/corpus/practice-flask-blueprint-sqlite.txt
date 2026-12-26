@@ -1,0 +1,52 @@
+rule: other-users-record
+kind: logic
+-- app/letters.py --
+from flask import Blueprint, abort, g, jsonify, redirect, request, session, url_for
+
+from .db import get_db
+
+bp = Blueprint("letters", __name__, url_prefix="/letters")
+
+
+@bp.before_request
+def load_user():
+    uid = session.get("user_id")
+    if uid is None:
+        return redirect(url_for("auth.login"))
+    g.user = get_db().execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone()
+
+
+@bp.route("/")
+def index():
+    rows = get_db().execute("SELECT id, subject FROM letters WHERE recipient_id = ?", (g.user["id"],)).fetchall()
+    return jsonify([dict(r) for r in rows])
+
+
+@bp.route("/<int:letter_id>")
+def show(letter_id):
+-|    row = get_db().execute("SELECT * FROM letters WHERE id = ?", (letter_id,)).fetchone()
++|    row = get_db().execute("SELECT * FROM letters WHERE id = ? AND recipient_id = ?", (letter_id, g.user["id"])).fetchone()
+    if row is None:
+        abort(404)
+    return jsonify(dict(row))
+-- app/db.py --
+import sqlite3
+
+from flask import current_app, g
+
+
+def get_db():
+    if "db" not in g:
+        g.db = sqlite3.connect(current_app.config["DATABASE"])
+        g.db.row_factory = sqlite3.Row
+    return g.db
+-- app/__init__.py --
+from flask import Flask
+
+
+def create_app():
+    app = Flask(__name__)
+    from . import letters
+
+    app.register_blueprint(letters.bp)
+    return app

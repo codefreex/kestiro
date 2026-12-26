@@ -1,0 +1,51 @@
+rule: other-users-record
+kind: access
+-- src/db.js --
+const knex = require('knex');
+module.exports = knex({ client: 'pg', connection: process.env.DATABASE_URL });
+-- src/services/subscriptions.js --
+const db = require('../db');
+
+class SubscriptionService {
+  async listFor(accountId) {
+    return db('subscriptions').where({ account_id: accountId }).orderBy('created_at', 'desc');
+  }
+
+-|  async cancel(subscriptionId) {
+-|    const [row] = await db('subscriptions').where('id', subscriptionId).update({ status: 'cancelled' }).returning('*');
++|  async cancel(subscriptionId, accountId) {
++|    const [row] = await db('subscriptions').where({ id: subscriptionId, account_id: accountId }).update({ status: 'cancelled' }).returning('*');
+    return row;
+  }
+}
+module.exports = new SubscriptionService();
+-- src/middleware/session.js --
+const db = require('../db');
+
+module.exports = async function session(req, res, next) {
+  const token = (req.get('authorization') || '').replace('Bearer ', '');
+  const row = token && await db('sessions').where('token', token).first();
+  if (!row) return res.status(401).json({ error: 'Sign in first' });
+  req.accountId = row.account_id;
+  next();
+};
+-- src/routes/subscriptions.js --
+const { Router } = require('express');
+const subscriptions = require('../services/subscriptions');
+const router = Router();
+
+router.get('/', async (req, res) => res.json(await subscriptions.listFor(req.accountId)));
+router.post('/:subscriptionId/cancel', async (req, res) => {
+-|  const row = await subscriptions.cancel(req.params.subscriptionId);
++|  const row = await subscriptions.cancel(req.params.subscriptionId, req.accountId);
+  if (!row) return res.sendStatus(404);
+  res.json(row);
+});
+module.exports = router;
+-- src/index.js --
+const express = require('express');
+const session = require('./middleware/session');
+const app = express();
+app.use(express.json());
+app.use('/subscriptions', session, require('./routes/subscriptions'));
+app.listen(8000);

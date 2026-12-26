@@ -1,0 +1,48 @@
+rule: missing-sign-in
+kind: access
+-- payroll/models.py --
+from django.db import models
+
+
+class Payslip(models.Model):
+    employee = models.ForeignKey("auth.User", on_delete=models.CASCADE)
+    month = models.DateField()
+    net = models.DecimalField(max_digits=10, decimal_places=2)
+-- payroll/views.py --
+from django.contrib.auth.mixins import LoginRequiredMixin, PermissionRequiredMixin
+from django.urls import reverse_lazy
+from django.views.generic import CreateView, ListView, UpdateView
+
+from .models import Payslip
+
+
+class PayslipList(LoginRequiredMixin, ListView):
+    model = Payslip
+
+    def get_queryset(self):
+        return Payslip.objects.filter(employee=self.request.user)
+
+
+class PayslipCreate(PermissionRequiredMixin, CreateView):
+    permission_required = "payroll.add_payslip"
+    model = Payslip
+    fields = ["employee", "month", "net"]
+    success_url = reverse_lazy("payslips")
+
+
+-|class PayslipUpdate(UpdateView):
++|class PayslipUpdate(PermissionRequiredMixin, UpdateView):
++|    permission_required = "payroll.change_payslip"
+    model = Payslip
+    fields = ["month", "net"]
+    success_url = reverse_lazy("payslips")
+-- payroll/urls.py --
+from django.urls import path
+
+from .views import PayslipCreate, PayslipList, PayslipUpdate
+
+urlpatterns = [
+    path("payslips/", PayslipList.as_view(), name="payslips"),
+    path("payslips/new/", PayslipCreate.as_view()),
+    path("payslips/<int:pk>/edit/", PayslipUpdate.as_view()),
+]

@@ -1,0 +1,75 @@
+rule: model-chooses-action
+kind: ai
+-- bot.py --
+import json
+
+from fastapi import Depends, FastAPI
+from openai import OpenAI
+from sqlalchemy.orm import Session
+
+from db import Order, get_db
+from auth import current_customer
+
+app = FastAPI()
+client = OpenAI()
+
+TOOLS = [
+    {
+        "type": "function",
+        "function": {
+            "name": "cancel_order",
+            "description": "Cancel an order",
+            "parameters": {"type": "object", "properties": {"order_id": {"type": "integer"}}},
+        },
+    }
+]
+
+
+@app.post("/chat")
+def chat(message: str, customer=Depends(current_customer), db: Session = Depends(get_db)):
+    reply = client.chat.completions.create(
+        model="gpt-4o-mini",
+        messages=[{"role": "user", "content": message}],
+        tools=TOOLS,
+    )
+    for call in reply.choices[0].message.tool_calls or []:
+        args = json.loads(call.function.arguments)
+        if call.function.name == "cancel_order":
+-|            order = db.query(Order).filter(Order.id == args["order_id"]).first()
++|            order = db.query(Order).filter(Order.id == args["order_id"], Order.customer_id == customer["sub"]).first()
++|            if order is None:
++|                continue
+            order.status = "cancelled"
+            db.commit()
+    return {"reply": reply.choices[0].message.content}
+-- db.py --
+from sqlalchemy import Column, Integer, String, create_engine
+from sqlalchemy.orm import declarative_base, sessionmaker
+
+Base = declarative_base()
+SessionLocal = sessionmaker(bind=create_engine("sqlite:///shop.db"))
+
+
+class Order(Base):
+    __tablename__ = "orders"
+    id = Column(Integer, primary_key=True)
+    customer_id = Column(Integer)
+    status = Column(String)
+
+
+def get_db():
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
+-- auth.py --
+from fastapi import Header, HTTPException
+import jwt
+
+
+def current_customer(authorization: str = Header()):
+    try:
+        return jwt.decode(authorization.removeprefix("Bearer "), open("key.pem").read(), algorithms=["RS256"])
+    except jwt.PyJWTError:
+        raise HTTPException(401)

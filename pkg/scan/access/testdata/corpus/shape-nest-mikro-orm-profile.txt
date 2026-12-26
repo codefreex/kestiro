@@ -1,0 +1,81 @@
+rule: mass-assignment
+kind: access
+-- src/user.entity.ts --
+import { Entity, PrimaryKey, Property } from '@mikro-orm/core';
+
+@Entity()
+export class User {
+  @PrimaryKey()
+  id: number;
+
+  @Property()
+  email: string;
+
+  @Property()
+  name: string;
+
+  @Property()
+  isAdmin: boolean;
+}
+
+export class ProfileDto {
+  name: string;
+  email: string;
+-|  isAdmin?: boolean;
+}
+-- src/users.service.ts --
+import { EntityManager, EntityRepository, wrap } from '@mikro-orm/core';
+import { InjectRepository } from '@mikro-orm/nestjs';
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { ProfileDto, User } from './user.entity';
+
+@Injectable()
+export class UsersService {
+  constructor(
+    @InjectRepository(User) private readonly users: EntityRepository<User>,
+    private readonly em: EntityManager,
+  ) {}
+
+  async one(id: number): Promise<User> {
+    const user = await this.users.findOne({ id });
+    if (!user) {
+      throw new NotFoundException();
+    }
+    return user;
+  }
+
+  async change(user: User, data: ProfileDto): Promise<User> {
+    wrap(user).assign({ ...data });
+    await this.em.persistAndFlush(user);
+    return user;
+  }
+}
+-- src/users.controller.ts --
+import { Body, Controller, Put, Req, UseGuards } from '@nestjs/common';
+import { AuthGuard } from '@nestjs/passport';
+import { ProfileDto } from './user.entity';
+import { UsersService } from './users.service';
+
+@Controller('users')
+@UseGuards(AuthGuard('jwt'))
+export class UsersController {
+  constructor(private readonly users: UsersService) {}
+
+  @Put('me')
+  async change(@Body() data: ProfileDto, @Req() req) {
+    const user = await this.users.one(req.user.id);
+    const saved = await this.users.change(user, data);
+    return { name: saved.name };
+  }
+}
+-- src/main.ts --
+import { ValidationPipe } from '@nestjs/common';
+import { NestFactory } from '@nestjs/core';
+import { AppModule } from './app.module';
+
+async function start() {
+  const app = await NestFactory.create(AppModule);
+  app.useGlobalPipes(new ValidationPipe({ whitelist: false }));
+  await app.listen(3000);
+}
+start();

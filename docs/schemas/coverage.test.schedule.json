@@ -1,0 +1,101 @@
+{
+  "$defs": {
+    "validate.Options": {
+      "properties": {
+        "controls": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "destination": {
+          "type": "string"
+        },
+        "production": {
+          "type": "boolean"
+        },
+        "tests": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "web": {
+          "type": "string"
+        },
+        "web_area": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "validate.Schedule": {
+      "properties": {
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "created_by": {
+          "type": "string"
+        },
+        "every_seconds": {
+          "type": "integer"
+        },
+        "id": {
+          "type": "string"
+        },
+        "last_note": {
+          "type": "string"
+        },
+        "last_run": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "next_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "options": {
+          "$ref": "#/$defs/validate.Options"
+        }
+      },
+      "required": [
+        "created_at",
+        "every_seconds",
+        "id",
+        "name",
+        "next_at",
+        "options"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/coverage.test.schedule.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Run protection tests again and again",
+  "properties": {
+    "schedules": {
+      "items": {
+        "$ref": "#/$defs/validate.Schedule"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "schedules"
+  ],
+  "title": "kestiro coverage test schedule --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

@@ -1,0 +1,115 @@
+{
+  "$defs": {
+    "resilience.Item": {
+      "properties": {
+        "config": {},
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "every_minutes": {
+          "type": "integer"
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "last_restore": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/resilience.Run"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "last_run": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/resilience.Run"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "config",
+        "created_at",
+        "every_minutes",
+        "id",
+        "kind",
+        "last_run",
+        "name",
+        "updated_at"
+      ],
+      "type": "object"
+    },
+    "resilience.Run": {
+      "properties": {
+        "by": {
+          "type": "string"
+        },
+        "finished_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "item_id": {
+          "type": "string"
+        },
+        "result": {},
+        "started_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "what": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "by",
+        "finished_at",
+        "id",
+        "item_id",
+        "result",
+        "started_at",
+        "status",
+        "summary",
+        "what"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/reconcile.list.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "List them, with the last result",
+  "items": {
+    "$ref": "#/$defs/resilience.Item"
+  },
+  "title": "kestiro reconcile list --json",
+  "type": [
+    "array",
+    "null"
+  ],
+  "x-kestiro-output": "document"
+}

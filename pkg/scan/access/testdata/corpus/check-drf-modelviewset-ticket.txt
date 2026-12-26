@@ -1,0 +1,43 @@
+rule: other-users-record
+kind: logic
+-- support/models.py --
+from django.db import models
+from django.contrib.auth.models import User
+
+class Ticket(models.Model):
+    customer = models.ForeignKey(User, on_delete=models.CASCADE)
+    subject = models.CharField(max_length=200)
+    message = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+-- support/serializers.py --
+from rest_framework import serializers
+from .models import Ticket
+
+class TicketSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Ticket
+        fields = ["id", "subject", "message", "created_at"]
+-- support/views.py --
+from rest_framework import permissions, viewsets
+from .models import Ticket
+from .serializers import TicketSerializer
+
+class TicketViewSet(viewsets.ModelViewSet):
+-|    queryset = Ticket.objects.all()
+    serializer_class = TicketSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
++|    def get_queryset(self):
++|        return Ticket.objects.filter(customer=self.request.user)
++|
+    def perform_create(self, serializer):
+        serializer.save(customer=self.request.user)
+-- project/urls.py --
+from django.urls import include, path
+from rest_framework.routers import DefaultRouter
+from support.views import TicketViewSet
+router = DefaultRouter()
+router.register("tickets", TicketViewSet, basename="ticket")
+urlpatterns = [path("api/", include(router.urls))]
+-- project/settings.py --
+REST_FRAMEWORK = {"DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.TokenAuthentication"]}

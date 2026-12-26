@@ -1,0 +1,363 @@
+openapi: 3.1.0
+info:
+  title: Kestiro local API, protection layers (fragment)
+  version: "0.1.0"
+  summary: Endpoints for the mode of each protection layer and for the apps with a library inside.
+  description: |
+    A fragment of `docs/api/local-api.openapi.yaml`, following all of its conventions (see the
+    description of `missions.openapi.yaml` in this folder for the list). Handlers are registered in
+    `mountProtection` (`cli/internal/api/routes_protection.go`).
+
+    One place sets what each layer does (IRD-005): in front of the app, inside the app, on the
+    server, around AI agents, and for package installs. A change reaches running programs without a
+    restart. Inside an app the mode can be set per route, per kind of dangerous call, and per kind of
+    call on a route (MON-003, IRD-003).
+
+    All changes are person-only. A change that protects less than before needs a reason and the
+    person's own device, answered with `device_confirmation` like the other confirmed actions, so an
+    agent that reached the console cannot switch off what holds it.
+
+    The key of a connected app or log source is in the answer of the call that makes it and nowhere
+    else. Only a hash of it is kept.
+  license:
+    name: Apache-2.0
+    identifier: Apache-2.0
+x-kestiro-fragment:
+  work_package: w2-runtime
+  mount: mountProtection
+  path_prefixes: [/protection]
+servers:
+  - url: http://127.0.0.1:7420/api/v1
+security:
+  - session: []
+    sessionSecret: []
+tags:
+  - name: protection
+
+paths:
+  /protection/layers:
+    get:
+      tags: [protection]
+      operationId: listProtectionLayers
+      x-kestiro-status: implemented
+      summary: Every protection layer with its mode, what it does when Kestiro is away, and what is running.
+      responses:
+        "200":
+          description: The layers in the order an attack meets them.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProtectionLayerList" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /protection/layers/{layer}:
+    put:
+      tags: [protection]
+      operationId: setProtectionLayer
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: Change the mode of one layer, or what it does when Kestiro is away. Takes effect without a restart.
+      parameters:
+        - $ref: "#/components/parameters/ProtectionLayerId"
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SetProtectionLayerRequest" }
+      responses:
+        "200":
+          description: The layer after the change.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProtectionLayer" }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        "422": { $ref: "../local-api.openapi.yaml#/components/responses/Invalid" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /protection/modes:
+    get:
+      tags: [protection]
+      operationId: getProtectionModes
+      x-kestiro-status: implemented
+      summary: The modes inside apps, per kind of dangerous call and per route.
+      responses:
+        "200":
+          description: The modes in force. An empty mode follows the layer.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProtectionModes" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+    put:
+      tags: [protection]
+      operationId: setProtectionMode
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: Set or take away the mode of a route, of a kind of call, or of a kind of call on a route.
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SetProtectionModeRequest" }
+      responses:
+        "200":
+          description: All modes after the change.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProtectionModes" }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        "422": { $ref: "../local-api.openapi.yaml#/components/responses/Invalid" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /protection/apps:
+    get:
+      tags: [protection]
+      operationId: listProtectedApps
+      x-kestiro-status: implemented
+      summary: Connected apps and log sources with what they reported last, and how to add the library.
+      responses:
+        "200":
+          description: The apps, and the languages with a library.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProtectedAppList" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+    post:
+      tags: [protection]
+      operationId: addProtectedApp
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: Connect an app or a log source. The key is in this answer only.
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AddProtectedAppRequest" }
+      responses:
+        "201":
+          description: The app, its key and the steps for its language.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AddedProtectedApp" }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        "422": { $ref: "../local-api.openapi.yaml#/components/responses/Invalid" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /protection/apps/{app_id}:
+    patch:
+      tags: [protection]
+      operationId: setProtectedAppMode
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: Give one app a mode of its own, or let it follow the layer again.
+      parameters:
+        - $ref: "#/components/parameters/ProtectedAppId"
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SetProtectedAppRequest" }
+      responses:
+        "200":
+          description: The app after the change.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProtectedApp" }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        "409": { $ref: "../local-api.openapi.yaml#/components/responses/Conflict" }
+        "422": { $ref: "../local-api.openapi.yaml#/components/responses/Invalid" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /protection/apps/{app_id}/remove:
+    post:
+      tags: [protection]
+      operationId: removeProtectedApp
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: Disconnect an app or a log source. Its key stops working at once; the app goes on with its last settings.
+      parameters:
+        - $ref: "#/components/parameters/ProtectedAppId"
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      responses:
+        "200":
+          description: The app that was disconnected.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProtectedApp" }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+
+components:
+  parameters:
+    ProtectionLayerId:
+      name: layer
+      in: path
+      required: true
+      description: A layer.
+      schema: { type: string, enum: [edge, app, host, agents, packages] }
+    ProtectedAppId:
+      name: app_id
+      in: path
+      required: true
+      description: The id of a connected app.
+      schema: { type: string }
+  schemas:
+    ProtectionMode:
+      type: string
+      enum: [monitor, block, "off"]
+    ProtectionModeOrNone:
+      type: string
+      description: Empty when nothing is set here.
+      enum: [monitor, block, "off", ""]
+    ProtectionChoice:
+      type: object
+      required: [id, label]
+      properties:
+        id: { type: string }
+        label: { type: string }
+    ProtectionRunning:
+      type: object
+      required: [layer, instance, about, started_at, seen_at]
+      properties:
+        layer: { type: string }
+        instance: { type: string }
+        about: { type: string }
+        started_at: { type: string, format: date-time }
+        seen_at: { type: string, format: date-time }
+        stats: { type: object, additionalProperties: true }
+    ProtectionLayer:
+      type: object
+      required: [id, name, about, mode, mode_label, modes, when_away, when_away_label, when_away_choices, start, running]
+      properties:
+        id: { type: string, enum: [edge, app, host, agents, packages] }
+        name: { type: string }
+        about: { type: string }
+        mode: { $ref: "#/components/schemas/ProtectionMode" }
+        mode_label: { type: string }
+        modes:
+          type: array
+          items: { $ref: "#/components/schemas/ProtectionChoice" }
+        when_away: { type: string, enum: [keep, monitor, block, block_changes] }
+        when_away_label: { type: string }
+        when_away_choices:
+          type: array
+          items: { $ref: "#/components/schemas/ProtectionChoice" }
+        start: { type: string, description: The command that starts this layer. }
+        note: { type: string, description: Something a person must know before they change this layer. }
+        running:
+          type: array
+          items: { $ref: "#/components/schemas/ProtectionRunning" }
+    ProtectionLayerList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/ProtectionLayer" }
+    SetProtectionLayerRequest:
+      type: object
+      properties:
+        mode: { $ref: "#/components/schemas/ProtectionMode" }
+        when_away: { type: string, enum: [keep, monitor, block, block_changes] }
+        reason: { type: string, description: Needed when the layer protects less than before. }
+        approval_id: { type: string }
+    CallMode:
+      type: object
+      required: [call, label, mode]
+      properties:
+        call: { type: string, enum: [sql, shell, file, web, deserialize, template] }
+        label: { type: string }
+        mode: { $ref: "#/components/schemas/ProtectionModeOrNone" }
+    RouteProtection:
+      type: object
+      required: [path, mode, calls]
+      properties:
+        path: { type: string }
+        method: { type: string }
+        mode: { $ref: "#/components/schemas/ProtectionModeOrNone" }
+        calls:
+          type: array
+          items: { $ref: "#/components/schemas/CallMode" }
+    ProtectionModes:
+      type: object
+      required: [mode, calls, routes]
+      properties:
+        mode: { $ref: "#/components/schemas/ProtectionMode" }
+        calls:
+          type: array
+          items: { $ref: "#/components/schemas/CallMode" }
+        routes:
+          type: array
+          items: { $ref: "#/components/schemas/RouteProtection" }
+    SetProtectionModeRequest:
+      type: object
+      required: [mode]
+      properties:
+        path: { type: string, description: "A route, starting with /. Routes below it follow it." }
+        method: { type: string }
+        call: { type: string, enum: [sql, shell, file, web, deserialize, template] }
+        mode: { $ref: "#/components/schemas/ProtectionModeOrNone" }
+        reason: { type: string, description: Needed when this protects less than before. }
+        approval_id: { type: string }
+    ProtectedApp:
+      type: object
+      required: [id, name, kind, created_at, running, requests, calls, blocked, micros_per_request]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        kind: { type: string, enum: [app, logs] }
+        mode: { $ref: "#/components/schemas/ProtectionMode" }
+        created_at: { type: string, format: date-time }
+        created_by: { type: string }
+        running: { type: boolean }
+        seen_at: { type: string, format: date-time }
+        library: { type: string }
+        program: { type: string }
+        requests: { type: integer }
+        calls: { type: integer }
+        blocked: { type: integer }
+        micros_per_request: { type: number, description: What the checks cost per request, measured in the app. }
+    ProtectionSetup:
+      type: object
+      required: [id, name, works_with, install, code, watches]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        works_with: { type: array, items: { type: string } }
+        install: { type: string }
+        code: { type: string }
+        watches: { type: array, items: { type: string } }
+    ProtectedAppList:
+      type: object
+      required: [items, setups]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/ProtectedApp" }
+        setups:
+          type: array
+          items: { $ref: "#/components/schemas/ProtectionSetup" }
+    AddProtectedAppRequest:
+      type: object
+      required: [name, kind]
+      properties:
+        name: { type: string }
+        kind: { type: string, enum: [app, logs] }
+        language: { type: string }
+    AddedProtectedApp:
+      type: object
+      required: [app, url, key]
+      properties:
+        app: { $ref: "#/components/schemas/ProtectedApp" }
+        url: { type: string }
+        key: { type: string }
+        setup: { $ref: "#/components/schemas/ProtectionSetup" }
+    SetProtectedAppRequest:
+      type: object
+      required: [mode]
+      properties:
+        mode: { $ref: "#/components/schemas/ProtectionModeOrNone" }
+        reason: { type: string, description: Needed when the app is protected less than before. }
+        approval_id: { type: string }

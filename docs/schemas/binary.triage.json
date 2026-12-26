@@ -1,0 +1,210 @@
+{
+  "$defs": {
+    "triage.DangerousCall": {
+      "properties": {
+        "class": {
+          "type": "string"
+        },
+        "cwe": {
+          "type": "string"
+        },
+        "library": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "severity": {
+          "type": "string"
+        },
+        "why": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "class",
+        "cwe",
+        "name",
+        "severity",
+        "why"
+      ],
+      "type": "object"
+    },
+    "triage.Import": {
+      "properties": {
+        "library": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "triage.Mitigations": {
+      "properties": {
+        "aslr": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "cfg": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "code_signed": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "fortify": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "nx": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "pie": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "relro": {
+          "type": "string"
+        },
+        "stack_canary": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "triage.Report": {
+      "properties": {
+        "arch": {
+          "type": "string"
+        },
+        "bits": {
+          "type": "integer"
+        },
+        "dangerous_calls": {
+          "items": {
+            "$ref": "#/$defs/triage.DangerousCall"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "format": {
+          "type": "string"
+        },
+        "imports": {
+          "items": {
+            "$ref": "#/$defs/triage.Import"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "mitigations": {
+          "$ref": "#/$defs/triage.Mitigations"
+        },
+        "notes": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "path": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "size": {
+          "type": "integer"
+        },
+        "statically_linked": {
+          "type": "boolean"
+        },
+        "stripped": {
+          "type": "boolean"
+        },
+        "type": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "dangerous_calls",
+        "format",
+        "imports",
+        "mitigations",
+        "path",
+        "sha256",
+        "size"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/binary.triage.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/triage.Report"
+    },
+    {
+      "type": "null"
+    }
+  ],
+  "description": "Report a program's format, protections and risky imports (no other tool needed)",
+  "title": "kestiro binary triage --json",
+  "x-kestiro-output": "document"
+}

@@ -1,0 +1,60 @@
+rule: other-users-record
+kind: logic
+-- resolvers.js --
+import { GraphQLError } from 'graphql';
+import { Post } from './models.js';
+
+const mustSignIn = (user) => {
+  if (!user) throw new GraphQLError('Sign in first', { extensions: { code: 'UNAUTHENTICATED' } });
+};
+
+export const resolvers = {
+  Query: {
+    myPosts: (_, __, { user }) => {
+      mustSignIn(user);
+      return Post.find({ author: user.id });
+    },
+  },
+  Mutation: {
+    createPost: (_, { title, body }, { user }) => {
+      mustSignIn(user);
+      return Post.create({ title, body, author: user.id });
+    },
+    deletePost: async (_, { id }, { user }) => {
+      mustSignIn(user);
+-|      await Post.findByIdAndDelete(id);
++|      const post = await Post.findById(id);
++|      if (post.author !== user.id) throw new GraphQLError('Not your post', { extensions: { code: 'FORBIDDEN' } });
++|      await post.deleteOne();
+      return true;
+    },
+  },
+};
+-- models.js --
+import mongoose from 'mongoose';
+export const Post = mongoose.model('Post', new mongoose.Schema({ title: String, body: String, author: String }));
+-- server.js --
+import { ApolloServer } from '@apollo/server';
+import { startStandaloneServer } from '@apollo/server/standalone';
+import jwt from 'jsonwebtoken';
+import { resolvers } from './resolvers.js';
+
+const typeDefs = `#graphql
+  type Post { id: ID!, title: String, body: String }
+  type Query { myPosts: [Post] }
+  type Mutation {
+    createPost(title: String!, body: String!): Post
+    deletePost(id: ID!): Boolean
+  }
+`;
+
+const server = new ApolloServer({ typeDefs, resolvers });
+await startStandaloneServer(server, {
+  context: async ({ req }) => {
+    try {
+      return { user: jwt.verify(req.headers.authorization ?? '', process.env.JWT_SECRET) };
+    } catch {
+      return { user: null };
+    }
+  },
+});

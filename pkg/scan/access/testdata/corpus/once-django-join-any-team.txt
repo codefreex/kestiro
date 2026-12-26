@@ -1,0 +1,61 @@
+rule: missing-role-check
+kind: access
+-- teams/models.py --
+from django.conf import settings
+from django.db import models
+
+
+class Team(models.Model):
+    name = models.CharField(max_length=100)
+
+
+class Membership(models.Model):
+    team = models.ForeignKey(Team, on_delete=models.CASCADE, related_name="memberships")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    role = models.CharField(max_length=20, default="member")
+
+
+class Invitation(models.Model):
+    team = models.ForeignKey(Team, on_delete=models.CASCADE)
+    email = models.EmailField()
+    token = models.CharField(max_length=64, unique=True)
+
+
+class Report(models.Model):
+    team = models.ForeignKey(Team, on_delete=models.CASCADE)
+    body = models.TextField()
+-- teams/views.py --
+from django.shortcuts import get_object_or_404
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from .models import Invitation, Membership, Report, Team
+
+
+class JoinTeam(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, team_id):
+        team = get_object_or_404(Team, pk=team_id)
++|        invitation = get_object_or_404(Invitation, team=team, token=request.data.get("token", ""), email=request.user.email)
+        membership, _ = Membership.objects.get_or_create(team=team, user=request.user)
++|        invitation.delete()
+        return Response({"team": team.name, "role": membership.role}, status=201)
+
+
+class TeamReports(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, team_id):
+        get_object_or_404(Membership, team_id=team_id, user=request.user)
+        return Response([{"id": r.id, "body": r.body} for r in Report.objects.filter(team_id=team_id)])
+-- teams/urls.py --
+from django.urls import path
+
+from .views import JoinTeam, TeamReports
+
+urlpatterns = [
+    path("teams/<int:team_id>/join/", JoinTeam.as_view()),
+    path("teams/<int:team_id>/reports/", TeamReports.as_view()),
+]

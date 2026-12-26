@@ -1,0 +1,49 @@
+rule: other-users-record
+kind: logic
+-- Program.cs --
+using System.Security.Claims;
+using Microsoft.EntityFrameworkCore;
+
+var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddDbContext<CookbookDb>(o => o.UseNpgsql(builder.Configuration.GetConnectionString("Default")));
+builder.Services.AddAuthentication("Bearer").AddJwtBearer();
+builder.Services.AddAuthorization();
+var app = builder.Build();
+
+var recipes = app.MapGroup("/recipes").RequireAuthorization();
+
+recipes.MapGet("/", async (ClaimsPrincipal user, CookbookDb db) =>
+{
+    var uid = user.FindFirstValue(ClaimTypes.NameIdentifier);
+    return await db.Recipes.Where(r => r.OwnerId == uid).ToListAsync();
+});
+
+-|recipes.MapPut("/{id:int}", async (int id, RecipeDto dto, CookbookDb db) =>
++|recipes.MapPut("/{id:int}", async (int id, RecipeDto dto, ClaimsPrincipal user, CookbookDb db) =>
+{
+-|    var recipe = await db.Recipes.FirstOrDefaultAsync(r => r.Id == id);
++|    var uid = user.FindFirstValue(ClaimTypes.NameIdentifier);
++|    var recipe = await db.Recipes.FirstOrDefaultAsync(r => r.Id == id && r.OwnerId == uid);
+    if (recipe is null) return Results.NotFound();
+    recipe.Title = dto.Title;
+    recipe.Steps = dto.Steps;
+    await db.SaveChangesAsync();
+    return Results.Ok(recipe);
+});
+
+app.Run();
+
+record RecipeDto(string Title, string Steps);
+
+class Recipe
+{
+    public int Id { get; set; }
+    public string OwnerId { get; set; } = "";
+    public string Title { get; set; } = "";
+    public string Steps { get; set; } = "";
+}
+
+class CookbookDb(DbContextOptions<CookbookDb> options) : DbContext(options)
+{
+    public DbSet<Recipe> Recipes => Set<Recipe>();
+}

@@ -1,0 +1,52 @@
+rule: missing-sign-in
+kind: access
+-- schema.py --
+import strawberry
+import strawberry_django
+from strawberry.permission import BasePermission
+from strawberry.types import Info
+
+from .models import Salary
+
+
+class IsSignedIn(BasePermission):
+    message = "Sign in first"
+
+    def has_permission(self, source, info: Info, **kwargs) -> bool:
+        return info.context.request.user.is_authenticated
+
+
+@strawberry.type
+class SalaryType:
+    id: int
+    employee: str
+    amount: int
+
+
+@strawberry.type
+class Query:
+    @strawberry.field(permission_classes=[IsSignedIn])
+    def my_salary(self, info: Info) -> list[SalaryType]:
+        return Salary.objects.filter(user=info.context.request.user)
+
+-|    @strawberry.field
+-|    def salaries(self, info: Info) -> list[SalaryType]:
+-|        return Salary.objects.all()
+-|
+
+schema = strawberry.Schema(query=Query)
+-- models.py --
+from django.db import models
+
+
+class Salary(models.Model):
+    user = models.ForeignKey("auth.User", on_delete=models.CASCADE)
+    employee = models.CharField(max_length=100)
+    amount = models.IntegerField()
+-- urls.py --
+from django.urls import path
+from strawberry.django.views import GraphQLView
+
+from .schema import schema
+
+urlpatterns = [path("graphql/", GraphQLView.as_view(schema=schema))]

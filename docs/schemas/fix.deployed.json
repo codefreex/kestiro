@@ -1,0 +1,113 @@
+{
+  "$defs": {
+    "deliver.DeployCheck": {
+      "properties": {
+        "at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "by": {
+          "type": "string"
+        },
+        "commit": {
+          "type": "string"
+        },
+        "detail": {
+          "type": "string"
+        },
+        "environment": {
+          "type": "string"
+        },
+        "finding_id": {
+          "type": "string"
+        },
+        "finding_status": {
+          "type": "string"
+        },
+        "finding_title": {
+          "type": "string"
+        },
+        "finding_uid": {
+          "type": "string"
+        },
+        "fix_id": {
+          "type": "string"
+        },
+        "has_fix": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "method": {
+          "type": "string"
+        },
+        "project_id": {
+          "type": "string"
+        },
+        "proof": {
+          "type": "string"
+        },
+        "proof_key": {
+          "type": "string"
+        },
+        "reopened": {
+          "type": "boolean"
+        },
+        "requests": {
+          "type": "integer"
+        },
+        "state": {
+          "type": "string"
+        },
+        "target": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "at",
+        "by",
+        "detail",
+        "finding_id",
+        "finding_status",
+        "finding_title",
+        "finding_uid",
+        "id",
+        "label",
+        "method",
+        "project_id",
+        "state"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/fix.deployed.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "After a deploy: run the proofs again on the deployed system",
+  "items": {
+    "anyOf": [
+      {
+        "$ref": "#/$defs/deliver.DeployCheck"
+      },
+      {
+        "type": "null"
+      }
+    ]
+  },
+  "title": "kestiro fix deployed --json",
+  "type": [
+    "array",
+    "null"
+  ],
+  "x-kestiro-output": "document"
+}

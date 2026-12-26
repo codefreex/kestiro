@@ -1,0 +1,106 @@
+{
+  "$defs": {
+    "rollout.Event": {
+      "properties": {
+        "text": {
+          "type": "string"
+        },
+        "time": {
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "text",
+        "time"
+      ],
+      "type": "object"
+    },
+    "rollout.Record": {
+      "properties": {
+        "ended": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "events": {
+          "items": {
+            "$ref": "#/$defs/rollout.Event"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "new_version": {
+          "type": "string"
+        },
+        "old_version": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "share": {
+          "type": "integer"
+        },
+        "spec": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "started": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "state": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "status": {
+          "type": "string"
+        },
+        "target": {
+          "type": "string"
+        },
+        "took_back_in": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "events",
+        "id",
+        "kind",
+        "new_version",
+        "old_version",
+        "share",
+        "spec",
+        "started",
+        "state",
+        "status",
+        "target"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/rollout.kubernetes.json",
+  "$ref": "#/$defs/rollout.Record",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Put a new image of a Kubernetes deployment live",
+  "title": "kestiro rollout kubernetes --json",
+  "x-kestiro-output": "document"
+}

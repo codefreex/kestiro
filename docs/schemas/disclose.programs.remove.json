@@ -1,0 +1,16 @@
+{
+  "$id": "https://kestiro.io/schemas/cli/disclose.programs.remove.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Remove a programme",
+  "properties": {
+    "removed": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "removed"
+  ],
+  "title": "kestiro disclose programs remove --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

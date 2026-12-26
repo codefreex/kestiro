@@ -1,0 +1,82 @@
+{
+  "$defs": {
+    "rewind.FolderState": {
+      "properties": {
+        "bytes": {
+          "type": "integer"
+        },
+        "files": {
+          "type": "integer"
+        },
+        "folder": {
+          "type": "string"
+        },
+        "keep_days": {
+          "type": "integer"
+        },
+        "left_out": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "looked_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "waiting": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "bytes",
+        "files",
+        "folder",
+        "keep_days",
+        "left_out",
+        "looked_at",
+        "name",
+        "waiting"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/recover.files.list.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "List the recorded folders",
+  "properties": {
+    "automatic": {
+      "type": "boolean"
+    },
+    "copies": {
+      "type": "integer"
+    },
+    "copies_bytes": {
+      "type": "integer"
+    },
+    "folders": {
+      "items": {
+        "$ref": "#/$defs/rewind.FolderState"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "automatic",
+    "copies",
+    "copies_bytes",
+    "folders"
+  ],
+  "title": "kestiro recover files list --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

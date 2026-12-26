@@ -1,0 +1,46 @@
+rule: negative-amount
+kind: logic
+-- app.py --
+import hashlib
+from functools import wraps
+
+from flask import Flask, jsonify, request
+
+from db import conn
+
+app = Flask(__name__)
+
+
+def merchant_only(view):
+    @wraps(view)
+    def inner(*args, **kwargs):
+        key = request.headers.get("X-Api-Key")
+        if not key:
+            return jsonify(error="Key missing"), 401
+        cur = conn.cursor()
+        cur.execute("SELECT id, name FROM merchants WHERE api_key_hash = %s", (hashlib.sha256(key.encode()).hexdigest(),))
+        row = cur.fetchone()
+        if row is None:
+            return jsonify(error="Unknown key"), 401
+        return view({"id": row[0], "name": row[1]}, *args, **kwargs)
+    return inner
+
+
+@app.post("/payments")
+@merchant_only
+def charge(merchant):
+    data = request.get_json()
+    amount = float(data["amount"])
++|    if amount <= 0:
++|        return jsonify(error="The amount must be above zero"), 400
+    cur = conn.cursor()
+    cur.execute("SELECT id FROM cards WHERE number = %s AND cvv = %s", (data["number"], data["cvv"]))
+    card = cur.fetchone()
+    if card is None:
+        return jsonify(error="Card refused"), 402
+    cur.execute("UPDATE cards SET balance = balance - %s WHERE id = %s AND balance >= %s", (amount, card[0], amount))
+    if cur.rowcount == 0:
+        return jsonify(error="Card refused"), 402
+    cur.execute("INSERT INTO payments (merchant_id, card_id, amount) VALUES (%s, %s, %s)", (merchant["id"], card[0], amount))
+    conn.commit()
+    return jsonify(ok=True)

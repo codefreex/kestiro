@@ -1,0 +1,32 @@
+rule: missing-role-check
+kind: access
+-- wp-content/plugins/ribbon/ribbon.php --
+<?php
+/* Plugin Name: Ribbon */
+
+class Ribbon_Settings {
+    public function __construct() {
+        add_action('admin_menu', array($this, 'menu'));
+        add_action('wp_ajax_ribbon_save', array($this, 'save'));
+    }
+
+    public function menu() {
+        add_options_page('Ribbon', 'Ribbon', 'manage_options', 'ribbon', array($this, 'page'));
+    }
+
+    public function page() {
+        echo '<div class="wrap"><h1>Ribbon</h1></div>';
+    }
+
+    public function save() {
+        check_ajax_referer('ribbon');
++|        if (!current_user_can('manage_options')) {
++|            wp_send_json_error('Not allowed', 403);
++|        }
+        foreach ($_POST['options'] as $key => $value) {
+            update_option(sanitize_key($key), sanitize_text_field($value));
+        }
+        wp_send_json_success();
+    }
+}
+new Ribbon_Settings();

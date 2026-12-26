@@ -1,0 +1,22 @@
+class Order < 
+  field ID:int @$tag("json:\"id\"")
+  field Owner:string
+class Server < 
+  fn one(s:$recv, w:http.ResponseWriter, r:*http.Request)error
+     ([id, ok] = mux.Vars(r)["id"])
+    if (!(ok) || (id == ""))
+       http.Error(w, "no", http.StatusBadRequest)
+      return null
+     (o = (Order)?)
+     (err = s.db.QueryRow("select * from orders where id = $1", id).Scan(&(o.ID), &(o.Owner)))
+    if (err != null)
+      return err
+    loop x of o.items
+       (total += (x * i))
+    switch o.Owner
+      | block ("a" || "b")
+      |    done()
+      | block
+      |    <fn ();    work(o)>()
+     json.NewEncoder(w).Encode({id: o.ID, all: [1, 2]})
+    return

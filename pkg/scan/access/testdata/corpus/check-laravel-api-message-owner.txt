@@ -1,0 +1,54 @@
+rule: other-users-record
+kind: access
+-- routes/api.php --
+<?php
+
+use App\Http\Controllers\Api\MessageController;
+use Illuminate\Support\Facades\Route;
+
+Route::middleware('auth:sanctum')->group(function () {
+    Route::get('/messages', [MessageController::class, 'index']);
+    Route::post('/messages/read', [MessageController::class, 'read']);
+});
+-- app/Models/Message.php --
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class Message extends Model
+{
+    protected $fillable = ['sender_id', 'receiver_id', 'body', 'read_at'];
+
+    public function receiver()
+    {
+        return $this->belongsTo(User::class, 'receiver_id');
+    }
+}
+-- app/Http/Controllers/Api/MessageController.php --
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Models\Message;
+use Illuminate\Http\Request;
+
+class MessageController extends Controller
+{
+    public function index(Request $request)
+    {
+        return Message::where('receiver_id', $request->user()->id)->latest()->paginate(20);
+    }
+
+    public function read(Request $request)
+    {
+        $request->validate(['message_id' => 'required|integer']);
+-|        $message = Message::findOrFail($request->message_id);
++|        $message = Message::where('receiver_id', $request->user()->id)->findOrFail($request->message_id);
+        $message->update(['read_at' => now()]);
+
+        return response()->json($message);
+    }
+}

@@ -1,0 +1,14 @@
+{
+  "$id": "https://kestiro.io/schemas/cli/skills.registry.sign.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": {
+    "type": "string"
+  },
+  "description": "Add a maintainer's signature to the index",
+  "title": "kestiro skills registry sign --json",
+  "type": [
+    "object",
+    "null"
+  ],
+  "x-kestiro-output": "document"
+}

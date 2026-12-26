@@ -1,0 +1,36 @@
+want: GET /rooms open
+want: POST /rooms/{room_id}/book signed in
+-- api/openapi.yaml --
+openapi: 3.0.0
+info: {title: Rooms, version: "1"}
+paths:
+  /rooms:
+    get:
+      operationId: rooms.handlers.list_rooms
+      responses: {"200": {description: ok}}
+  /rooms/{room_id}/book:
+    post:
+      operationId: rooms.handlers.book
+      security:
+        - bearer: []
+      responses: {"204": {description: ok}}
+components:
+  securitySchemes:
+    bearer: {type: http, scheme: bearer, x-bearerInfoFunc: rooms.auth.check}
+-- rooms/handlers.py --
+from .db import session
+from .models import Room
+
+
+def list_rooms():
+    return [r.name for r in session.query(Room).all()]
+
+
+def book(room_id, user):
+    room = session.query(Room).filter_by(id=room_id).first()
+    room.booked_by = user
+    session.commit()
+    return None, 204
+-- rooms/auth.py --
+def check(token):
+    return decode(token)

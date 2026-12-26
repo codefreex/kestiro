@@ -1,0 +1,46 @@
+rule: race-on-balance
+kind: logic
+-- routes/voucher.js --
+const router = require('express').Router();
+const { Voucher, User } = require('../models');
+const { requireAuth } = require('../middleware/auth');
+
+router.post('/redeem', requireAuth, async (req, res) => {
+-|  const voucher = await Voucher.findOne({ where: { code: req.body.code } });
+-|  if (!voucher || voucher.used) return res.status(400).json({ error: 'Not valid' });
+-|  await User.increment({ balance: voucher.value }, { where: { id: req.user.id } });
+-|  voucher.used = true;
+-|  await voucher.save();
++|  const [taken] = await Voucher.update({ used: true }, { where: { code: req.body.code, used: false } });
++|  if (taken !== 1) return res.status(400).json({ error: 'Not valid' });
++|  const voucher = await Voucher.findOne({ where: { code: req.body.code } });
++|  await User.increment({ balance: voucher.value }, { where: { id: req.user.id } });
+  res.json({ added: voucher.value });
+});
+
+module.exports = router;
+-- models/index.js --
+const { Sequelize, DataTypes } = require('sequelize');
+const sequelize = new Sequelize(process.env.DATABASE_URL);
+
+const User = sequelize.define('User', { email: DataTypes.STRING, balance: DataTypes.INTEGER });
+const Voucher = sequelize.define('Voucher', { code: DataTypes.STRING, value: DataTypes.INTEGER, used: { type: DataTypes.BOOLEAN, defaultValue: false } });
+
+module.exports = { sequelize, User, Voucher };
+-- middleware/auth.js --
+const jwt = require('jsonwebtoken');
+
+exports.requireAuth = (req, res, next) => {
+  try {
+    req.user = jwt.verify((req.headers.authorization || '').replace('Bearer ', ''), process.env.JWT_SECRET);
+  } catch {
+    return res.status(401).json({ error: 'Sign in first' });
+  }
+  next();
+};
+-- app.js --
+const express = require('express');
+const app = express();
+app.use(express.json());
+app.use('/api/voucher', require('./routes/voucher'));
+app.listen(3000);

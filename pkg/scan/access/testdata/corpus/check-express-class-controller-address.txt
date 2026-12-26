@@ -1,0 +1,78 @@
+rule: other-users-record
+kind: access
+-- src/server.ts --
+import express from 'express';
+import { addressRouter } from './routes/address.routes';
+
+const app = express();
+app.use(express.json());
+app.use('/api/addresses', addressRouter);
+app.listen(4000);
+-- src/routes/address.routes.ts --
+import { Router } from 'express';
+import { AddressController } from '../controllers/AddressController';
+import { AddressService } from '../services/AddressService';
+import { requireAuth } from '../middleware/requireAuth';
+import { prisma } from '../lib/prisma';
+
+const controller = new AddressController(new AddressService(prisma));
+
+export const addressRouter = Router();
+addressRouter.use(requireAuth);
+addressRouter.get('/', controller.list.bind(controller));
+addressRouter.put('/:addressId', controller.update.bind(controller));
+-- src/lib/prisma.ts --
+import { PrismaClient } from '@prisma/client';
+export const prisma = new PrismaClient();
+-- src/middleware/requireAuth.ts --
+import { NextFunction, Request, Response } from 'express';
+import jwt from 'jsonwebtoken';
+
+export function requireAuth(req: Request, res: Response, next: NextFunction) {
+  const header = req.headers.authorization;
+  if (!header || !header.startsWith('Bearer ')) {
+    res.status(401).json({ message: 'Unauthorized' });
+    return;
+  }
+  try {
+    const payload = jwt.verify(header.slice(7), process.env.JWT_SECRET!) as { sub: string };
+    res.locals.userId = payload.sub;
+    next();
+  } catch {
+    res.status(401).json({ message: 'Unauthorized' });
+  }
+}
+-- src/services/AddressService.ts --
+import { PrismaClient } from '@prisma/client';
+
+export class AddressService {
+  constructor(private readonly db: PrismaClient) {}
+
+  listFor(userId: string) {
+    return this.db.address.findMany({ where: { userId } });
+  }
+
+-|  update(id: string, data: { street: string; city: string }) {
+-|    return this.db.address.update({ where: { id }, data });
++|  update(id: string, userId: string, data: { street: string; city: string }) {
++|    return this.db.address.updateMany({ where: { id, userId }, data });
+  }
+}
+-- src/controllers/AddressController.ts --
+import { Request, Response } from 'express';
+import { AddressService } from '../services/AddressService';
+
+export class AddressController {
+  constructor(private readonly addresses: AddressService) {}
+
+  async list(_req: Request, res: Response) {
+    res.json(await this.addresses.listFor(res.locals.userId));
+  }
+
+  async update(req: Request, res: Response) {
+    const { street, city } = req.body;
+-|    const saved = await this.addresses.update(req.params.addressId, { street, city });
++|    const saved = await this.addresses.update(req.params.addressId, res.locals.userId, { street, city });
+    res.json(saved);
+  }
+}

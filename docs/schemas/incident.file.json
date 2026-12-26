@@ -1,0 +1,50 @@
+{
+  "$defs": {
+    "incident.Filing": {
+      "properties": {
+        "filed_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "filed_by": {
+          "type": "string"
+        },
+        "recorded_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "reference": {
+          "type": "string"
+        },
+        "regime": {
+          "type": "string"
+        },
+        "report": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "filed_at",
+        "filed_by",
+        "recorded_at",
+        "reference",
+        "regime",
+        "report"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/incident.file.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/incident.Filing"
+    },
+    {
+      "type": "null"
+    }
+  ],
+  "description": "Record that a person filed a report (Kestiro never files it)",
+  "title": "kestiro incident file --json",
+  "x-kestiro-output": "document"
+}

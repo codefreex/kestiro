@@ -1,0 +1,42 @@
+rule: other-users-record
+kind: logic
+-- db.js --
+const { Pool } = require('pg')
+const pool = new Pool({ connectionString: process.env.DATABASE_URL })
+module.exports = { query: (text, params) => pool.query(text, params) }
+-- auth.js --
+const jwt = require('jsonwebtoken')
+module.exports.requireUser = function requireUser (req, res, next) {
+  const token = (req.get('authorization') || '').replace('Bearer ', '')
+  jwt.verify(token, process.env.JWT_KEY, (err, claims) => {
+    if (err) return res.sendStatus(401)
+    req.user = { id: claims.id }
+    next()
+  })
+}
+-- server.js --
+const express = require('express')
+const db = require('./db')
+const { requireUser } = require('./auth')
+const app = express()
+app.use(express.json())
+app.use('/api', requireUser)
+
+app.get('/api/addresses', async (req, res) => {
+  const { rows } = await db.query('SELECT * FROM addresses WHERE user_id = $1', [req.user.id])
+  res.json(rows)
+})
+
+app.post('/api/addresses', async (req, res) => {
+  const { line1, city, postcode } = req.body
+  const { rows } = await db.query('INSERT INTO addresses (user_id, line1, city, postcode) VALUES ($1, $2, $3, $4) RETURNING *', [req.user.id, line1, city, postcode])
+  res.status(201).json(rows[0])
+})
+
+app.delete('/api/addresses/:id', async (req, res) => {
+-|  await db.query('DELETE FROM addresses WHERE id = $1', [req.params.id])
++|  await db.query('DELETE FROM addresses WHERE id = $1 AND user_id = $2', [req.params.id, req.user.id])
+  res.sendStatus(204)
+})
+
+app.listen(3000)

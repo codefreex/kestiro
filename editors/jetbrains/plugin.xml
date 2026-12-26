@@ -1,0 +1,14 @@
+<!--
+  Kestiro Copyright 2026. Licensed under the Apache License, Version 2.0.
+  This plugin starts the local kestiro lsp process. It never contacts Cloud.
+-->
+<idea-plugin>
+  <id>io.kestiro.jetbrains</id>
+  <name>Kestiro</name>
+  <vendor>Codefreex</vendor>
+  <description>Shows Kestiro findings in the editor by talking to the local kestiro lsp process.</description>
+  <depends>com.intellij.modules.platform</depends>
+  <extensions defaultExtensionNs="com.intellij">
+    <!-- The IDE starts kestiro lsp; see README.md. -->
+  </extensions>
+</idea-plugin>

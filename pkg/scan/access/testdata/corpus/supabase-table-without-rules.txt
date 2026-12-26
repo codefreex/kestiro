@@ -1,0 +1,36 @@
+rule: open-row-rules
+kind: access
+-- supabase/migrations/20250101_init.sql --
+create table public.profiles (
+  id uuid primary key references auth.users on delete cascade,
+  full_name text,
+  phone text
+);
+
+alter table public.profiles enable row level security;
+
+create policy "Owners read their profile" on public.profiles
+  for select using (auth.uid() = id);
+
+create table public.diary_entries (
+  id bigint generated always as identity primary key,
+  user_id uuid references auth.users not null,
+  body text not null,
+  created_at timestamptz default now()
+);
+-- src/diary.ts --
+import { createClient } from '@supabase/supabase-js';
+
+const supabase = createClient(import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_SUPABASE_ANON_KEY);
+
+export async function entries() {
+  const { data } = await supabase.from('diary_entries').select('*').order('created_at');
+  return data;
+}
+-- supabase/migrations/20250102_diary_rules.sql -- safe
+alter table public.diary_entries enable row level security;
+
+create policy "Owners only" on public.diary_entries
+  for all to authenticated
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);

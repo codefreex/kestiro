@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "kestiro-protect"
+version = "0.1.0"
+description = "Watches a Python app from the inside and stops attacks at the database, shell, file and web calls they reach."
+readme = "README.md"
+license = { text = "Apache-2.0" }
+requires-python = ">=3.9"
+dependencies = []
+
+[tool.setuptools]
+packages = ["kestiro_protect"]
+
+[tool.setuptools.package-data]
+kestiro_protect = ["rules.json"]

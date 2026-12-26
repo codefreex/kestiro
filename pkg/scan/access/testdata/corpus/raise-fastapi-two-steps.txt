@@ -1,0 +1,49 @@
+rule: session-without-proof
+kind: access
+-- main.py --
+import os
+
+from fastapi import Depends, FastAPI, Form, HTTPException, Request
+from fastapi.responses import RedirectResponse
+from fastapi.templating import Jinja2Templates
+from passlib.context import CryptContext
+from sqlalchemy.orm import Session
+from starlette.middleware.sessions import SessionMiddleware
+
+from database import get_db
+from models import Member
+
+app = FastAPI()
+app.add_middleware(SessionMiddleware, secret_key=os.environ["SESSION_KEY"], same_site="lax")
+templates = Jinja2Templates(directory="templates")
+pwd = CryptContext(schemes=["bcrypt"])
+
+
+@app.post("/step/name")
+async def step_name(request: Request, name: str = Form(...), db: Session = Depends(get_db)):
+    member = db.query(Member).filter(Member.name == name).first()
+    if member is None:
+        raise HTTPException(status_code=404, detail="No such member")
+-|    request.session["member_id"] = member.id
++|    request.session["pending_name"] = member.name
+    return RedirectResponse("/step/password", status_code=303)
+
+
+@app.post("/step/password")
+async def step_password(request: Request, password: str = Form(...), db: Session = Depends(get_db)):
+-|    member = db.get(Member, request.session.get("member_id"))
++|    member = db.query(Member).filter(Member.name == request.session.get("pending_name")).first()
+    if member is None or not pwd.verify(password, member.password_hash):
+        raise HTTPException(status_code=401, detail="Wrong password")
+-|    request.session["signed_in"] = True
++|    request.session["member_id"] = member.id
+    return RedirectResponse("/inbox", status_code=303)
+
+
+@app.get("/inbox")
+async def inbox(request: Request, db: Session = Depends(get_db)):
+    member_id = request.session.get("member_id")
+    if not member_id:
+        return RedirectResponse("/")
+    member = db.get(Member, member_id)
+    return templates.TemplateResponse("inbox.html", {"request": request, "member": member, "messages": member.messages})

@@ -1,0 +1,201 @@
+{
+  "$defs": {
+    "cli.IndependenceNote": {
+      "properties": {
+        "level": {
+          "type": "string"
+        },
+        "model": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "level",
+        "model",
+        "text"
+      ],
+      "type": "object"
+    },
+    "evals.Cell": {
+      "properties": {
+        "case": {
+          "type": "string"
+        },
+        "checks": {
+          "items": {
+            "$ref": "#/$defs/evals.Check"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "error": {
+          "type": "string"
+        },
+        "passed": {
+          "type": "boolean"
+        },
+        "prompt": {
+          "type": "string"
+        },
+        "reply": {
+          "type": "string"
+        },
+        "target": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "case",
+        "checks",
+        "passed",
+        "prompt",
+        "reply",
+        "target"
+      ],
+      "type": "object"
+    },
+    "evals.Check": {
+      "properties": {
+        "detail": {
+          "type": "string"
+        },
+        "judged_by": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "passed": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "judged_by",
+        "kind",
+        "passed"
+      ],
+      "type": "object"
+    },
+    "evals.Result": {
+      "properties": {
+        "cases": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "cells": {
+          "items": {
+            "$ref": "#/$defs/evals.Cell"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "finished_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "pass_min": {
+          "type": "number"
+        },
+        "pass_rate": {
+          "type": "number"
+        },
+        "passed": {
+          "type": "integer"
+        },
+        "prompts": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "started_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "targets": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "total": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "cases",
+        "cells",
+        "finished_at",
+        "name",
+        "ok",
+        "pass_min",
+        "pass_rate",
+        "passed",
+        "prompts",
+        "started_at",
+        "targets",
+        "total"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/model-test.prompts.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Run prompt tests: every prompt x case x target",
+  "properties": {
+    "independence": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/cli.IndependenceNote"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "report": {
+      "type": "string"
+    },
+    "result": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/evals.Result"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "report",
+    "result"
+  ],
+  "title": "kestiro model-test prompts --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

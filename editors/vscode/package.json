@@ -1,0 +1,27 @@
+{
+  "name": "kestiro",
+  "displayName": "Kestiro",
+  "description": "Shows Kestiro findings in the editor. Talks only to the local kestiro lsp process.",
+  "version": "0.1.0",
+  "publisher": "codefreex",
+  "license": "Apache-2.0",
+  "engines": { "vscode": "^1.85.0" },
+  "categories": ["Other"],
+  "activationEvents": ["onStartupFinished"],
+  "main": "./extension.js",
+  "dependencies": {
+    "vscode-languageclient": "^9.0.1"
+  },
+  "contributes": {
+    "configuration": {
+      "title": "Kestiro",
+      "properties": {
+        "kestiro.path": {
+          "type": "string",
+          "default": "kestiro",
+          "description": "Path to the kestiro program on this computer."
+        }
+      }
+    }
+  }
+}

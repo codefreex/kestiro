@@ -1,0 +1,34 @@
+rule: missing-csrf-check
+kind: frontend
+-- app.js --
+const express = require('express');
+const session = require('express-session');
++|const csrf = require('csurf');
+const { Pool } = require('pg');
+
+const db = new Pool();
+const app = express();
+app.set('view engine', 'ejs');
+app.use(express.urlencoded({ extended: false }));
+app.use(session({ secret: process.env.SESSION_SECRET, resave: false, saveUninitialized: false, cookie: { sameSite: 'none', secure: true } }));
++|app.use(csrf());
+
+const signedIn = (req, res, next) => (req.session.userId ? next() : res.redirect('/login'));
+
+app.get('/settings', signedIn, async (req, res) => {
+  const { rows } = await db.query('SELECT email FROM accounts WHERE id = $1', [req.session.userId]);
+-|  res.render('settings', { account: rows[0] });
++|  res.render('settings', { account: rows[0], csrfToken: req.csrfToken() });
+});
+
+app.post('/settings/email', signedIn, async (req, res) => {
+  await db.query('UPDATE accounts SET email = $1 WHERE id = $2', [req.body.email, req.session.userId]);
+  res.redirect('/settings');
+});
+
+app.post('/settings/close', signedIn, async (req, res) => {
+  await db.query('DELETE FROM accounts WHERE id = $1', [req.session.userId]);
+  req.session.destroy(() => res.redirect('/'));
+});
+
+app.listen(3000);

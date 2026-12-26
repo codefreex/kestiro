@@ -1,0 +1,32 @@
+{
+  "$id": "https://kestiro.io/schemas/cli/guard.db-proxy.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Guard an agent's PostgreSQL, MySQL or MariaDB access",
+  "properties": {
+    "agent": {
+      "type": "string"
+    },
+    "change_history": {
+      "type": "boolean"
+    },
+    "enforcing": {
+      "type": "boolean"
+    },
+    "listen": {
+      "type": "string"
+    },
+    "upstream": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "agent",
+    "change_history",
+    "enforcing",
+    "listen",
+    "upstream"
+  ],
+  "title": "kestiro guard db-proxy --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

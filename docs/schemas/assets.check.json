@@ -1,0 +1,213 @@
+{
+  "$defs": {
+    "assets.Asset": {
+      "properties": {
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "env": {
+          "type": "string"
+        },
+        "host": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "last_checked_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "last_error": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "port": {
+          "type": "integer"
+        },
+        "proof_method": {
+          "type": "string"
+        },
+        "scheme": {
+          "type": "string"
+        },
+        "token": {
+          "type": "string"
+        },
+        "value": {
+          "type": "string"
+        },
+        "verified_at": {
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "created_at",
+        "env",
+        "id",
+        "kind",
+        "token",
+        "value"
+      ],
+      "type": "object"
+    },
+    "assets.Decision": {
+      "properties": {
+        "addresses": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "asset": {
+          "$ref": "#/$defs/assets.Asset"
+        },
+        "checked_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "destructive_allowed": {
+          "type": "boolean"
+        },
+        "env": {
+          "type": "string"
+        },
+        "local_lab": {
+          "type": "boolean"
+        },
+        "non_destructive_only": {
+          "type": "boolean"
+        },
+        "pinned_address": {
+          "type": "string"
+        },
+        "proof_expires_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "target": {
+          "$ref": "#/$defs/assets.Target"
+        }
+      },
+      "required": [
+        "asset",
+        "checked_at",
+        "destructive_allowed",
+        "env",
+        "local_lab",
+        "non_destructive_only",
+        "target"
+      ],
+      "type": "object"
+    },
+    "assets.Refusal": {
+      "properties": {
+        "message": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "target": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "message",
+        "reason",
+        "target"
+      ],
+      "type": "object"
+    },
+    "assets.Target": {
+      "properties": {
+        "host": {
+          "type": "string"
+        },
+        "ident": {
+          "type": "string"
+        },
+        "ip": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "port": {
+          "type": "integer"
+        },
+        "raw": {
+          "type": "string"
+        },
+        "scheme": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "raw"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/assets.check.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "properties": {
+        "allowed": {
+          "type": "boolean"
+        },
+        "refusal": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/assets.Refusal"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "allowed",
+        "refusal"
+      ],
+      "type": "object"
+    },
+    {
+      "properties": {
+        "allowed": {
+          "type": "boolean"
+        },
+        "decision": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/assets.Decision"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "allowed",
+        "decision"
+      ],
+      "type": "object"
+    }
+  ],
+  "description": "Show whether a target may be tested, and where traffic would go",
+  "title": "kestiro assets check --json",
+  "x-kestiro-output": "document"
+}

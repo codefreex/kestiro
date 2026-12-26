@@ -1,0 +1,25 @@
+{
+  "commit_id": "abc123",
+  "event": "COMMENT",
+  "body": "\u003c!-- kestiro-review --\u003e\n### Kestiro security review\n\nKestiro found 5 new findings on the lines this pull request changes.\n\n| Severity | Findings |\n| --- | --- |\n| ▲ Critical | 1 |\n| ▲ High | 2 |\n| ■ Medium | 1 |\n| ▼ Low | 1 |\n\nThe 3 most severe findings are shown as inline comments. 2 more findings are not shown, because one review shows at most 3 comments. Run `kestiro scan` to see every finding.\n\n2 findings are outside the changed lines, so they have no comment here.\n\nLikely means two signals agree. Unconfirmed means one signal, so check it before acting. Confirmed (proof attached) means Kestiro reproduced it and attached a signed proof.\n",
+  "comments": [
+    {
+      "path": "app/db.py",
+      "line": 4,
+      "side": "RIGHT",
+      "body": "**▲ Critical · Likely** · Finding KST-2\n\n**AWS access key in code**\n\nRule: aws-key"
+    },
+    {
+      "path": "web/view.js",
+      "line": 2,
+      "side": "RIGHT",
+      "body": "**▲ High · Confirmed (proof attached)** · Finding KST-4\n\n**eval of user input**\n\nRule: js-eval"
+    },
+    {
+      "path": "app/db.py",
+      "line": 2,
+      "side": "RIGHT",
+      "body": "**▲ High · Likely** · Finding KST-1\n\n**SQL query built from user input**\n\nThe query joins text from the request; see docs and ping @‍octocat #‍42.\n\n**How to fix:** Use parameters: cursor.execute(q, (uid,)). x\n\nRule: py-sqli"
+    }
+  ]
+}

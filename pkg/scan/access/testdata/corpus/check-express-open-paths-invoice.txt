@@ -1,0 +1,25 @@
+rule: other-users-record
+kind: logic
+-- app.js --
+const express = require('express')
+const session = require('express-session')
+const db = require('./db')
+const app = express()
+app.use(express.json())
+app.use(session({ secret: process.env.SESSION_SECRET, cookie: { sameSite: 'lax', httpOnly: true } }))
+const open = new Set(['/login', '/health'])
+app.use((req, res, next) => {
+  if (open.has(req.path) || req.path.startsWith('/public/')) return next()
+  if (!req.session.userId) return res.status(401).json({ error: 'sign in' })
+  next()
+})
+app.get('/public/notes/:id', async (req, res) => {
+  const { rows } = await db.query('SELECT title, body FROM notes WHERE id = $1 AND published = true', [req.params.id])
+  res.json(rows[0])
+})
+app.get('/invoices/:id', async (req, res) => {
+-|  const { rows } = await db.query('SELECT * FROM invoices WHERE id = $1', [req.params.id])
++|  const { rows } = await db.query('SELECT * FROM invoices WHERE id = $1 AND user_id = $2', [req.params.id, req.session.userId])
+  res.json(rows[0])
+})
+app.listen(3000)

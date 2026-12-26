@@ -1,0 +1,49 @@
+rule: other-users-record
+kind: access
+-- schema.js --
+const { buildSchema } = require('graphql');
+
+module.exports = buildSchema(`
+  type User { id: ID!, email: String, address: String }
+  type Order { id: ID!, total: Float, address: String, customerId: ID }
+  type Query { me: User, orders: [Order], order(id: ID!): Order }
+`);
+-- resolvers.js --
+const db = require('./db');
+
+module.exports = {
+  me: (args, context) => {
+    if (!context.user) throw new Error('Not signed in');
+    return db('users').where({ id: context.user.id }).first();
+  },
+  orders: (args, context) => {
+    if (!context.user) throw new Error('Not signed in');
+    return db('orders').where({ customer_id: context.user.id });
+  },
+  order: async ({ id }, context) => {
+    if (!context.user) throw new Error('Not signed in');
+-|    return db('orders').where({ id }).first();
++|    return db('orders').where({ id, customer_id: context.user.id }).first();
+  },
+};
+-- index.js --
+const express = require('express');
+const { graphqlHTTP } = require('express-graphql');
+const jwt = require('jsonwebtoken');
+const schema = require('./schema');
+const rootValue = require('./resolvers');
+
+const app = express();
+app.use((req, res, next) => {
+  const token = (req.headers.authorization || '').split(' ')[1];
+  if (token) {
+    try {
+      req.user = jwt.verify(token, process.env.JWT_SECRET);
+    } catch (err) {
+      return res.status(401).json({ error: 'Bad token' });
+    }
+  }
+  next();
+});
+app.use('/graphql', graphqlHTTP((req) => ({ schema, rootValue, context: { user: req.user } })));
+app.listen(4000);

@@ -1,0 +1,75 @@
+{
+  "$id": "https://kestiro.io/schemas/cli/update.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "properties": {
+        "archive": {
+          "type": "string"
+        },
+        "current_version": {
+          "type": "string"
+        },
+        "latest_version": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "signature": {
+          "type": "string"
+        },
+        "update_available": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "archive",
+        "current_version",
+        "latest_version",
+        "sha256",
+        "signature",
+        "update_available"
+      ],
+      "type": "object"
+    },
+    {
+      "properties": {
+        "archive": {
+          "type": "string"
+        },
+        "current_version": {
+          "type": "string"
+        },
+        "latest_version": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "signature": {
+          "type": "string"
+        },
+        "updated": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "archive",
+        "current_version",
+        "latest_version",
+        "path",
+        "sha256",
+        "signature",
+        "updated"
+      ],
+      "type": "object"
+    }
+  ],
+  "description": "Update Kestiro after checking its signature",
+  "title": "kestiro update --json",
+  "x-kestiro-output": "document"
+}

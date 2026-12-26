@@ -1,0 +1,52 @@
+want: /about/ open
+want: /letters/ signed in, owner
+want: GET /letters/{pk}/ signed in, owner
+want: /staff/letters/ signed in, role
+-- mail/models.py --
+from django.conf import settings
+from django.db import models
+
+
+class Letter(models.Model):
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    body = models.TextField()
+-- mail/views.py --
+from django.contrib.admin.views.decorators import staff_member_required
+from django.contrib.auth.decorators import login_required
+from django.contrib.auth.mixins import LoginRequiredMixin
+from django.shortcuts import render
+from django.views.generic import DetailView
+
+from .models import Letter
+
+
+def about(request):
+    return render(request, "about.html")
+
+
+@login_required
+def letters(request):
+    return render(request, "letters.html", {"letters": Letter.objects.filter(owner=request.user)})
+
+
+class LetterView(LoginRequiredMixin, DetailView):
+    model = Letter
+
+    def get_queryset(self):
+        return Letter.objects.filter(owner=self.request.user)
+
+
+@staff_member_required
+def all_letters(request):
+    return render(request, "all.html", {"letters": Letter.objects.all()})
+-- mail/urls.py --
+from django.urls import path
+
+from . import views
+
+urlpatterns = [
+    path("about/", views.about),
+    path("letters/", views.letters),
+    path("letters/<int:pk>/", views.LetterView.as_view()),
+    path("staff/letters/", views.all_letters),
+]

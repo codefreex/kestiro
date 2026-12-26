@@ -1,0 +1,7 @@
+{
+  "$id": "https://kestiro.io/schemas/cli/recover.store.listen.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Receive the store's webhooks and take snapshots on a schedule. Runs until it is stopped.",
+  "title": "kestiro recover store listen --json",
+  "x-kestiro-output": "text"
+}

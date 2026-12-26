@@ -1,0 +1,431 @@
+{
+  "$defs": {
+    "analyze.Lead": {
+      "properties": {
+        "call_chain": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "caller": {
+          "type": "string"
+        },
+        "class": {
+          "type": "string"
+        },
+        "cwe": {
+          "type": "string"
+        },
+        "reads_input": {
+          "type": "boolean"
+        },
+        "severity": {
+          "type": "string"
+        },
+        "sink": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "why": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "call_chain",
+        "caller",
+        "class",
+        "cwe",
+        "reads_input",
+        "severity",
+        "sink",
+        "title",
+        "why"
+      ],
+      "type": "object"
+    },
+    "analyze.Result": {
+      "properties": {
+        "call_edges": {
+          "type": "integer"
+        },
+        "functions": {
+          "type": "integer"
+        },
+        "leads": {
+          "items": {
+            "$ref": "#/$defs/analyze.Lead"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "risky_calls": {
+          "items": {
+            "$ref": "#/$defs/analyze.SinkUse"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "tool": {
+          "type": "string"
+        },
+        "tool_version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "call_edges",
+        "functions",
+        "leads",
+        "risky_calls",
+        "tool"
+      ],
+      "type": "object"
+    },
+    "analyze.SinkUse": {
+      "properties": {
+        "caller": {
+          "type": "string"
+        },
+        "class": {
+          "type": "string"
+        },
+        "cwe": {
+          "type": "string"
+        },
+        "sink": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "caller",
+        "class",
+        "cwe",
+        "sink"
+      ],
+      "type": "object"
+    },
+    "binary.Analysis": {
+      "properties": {
+        "analysis": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/analyze.Result"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "depth": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "findings": {
+          "items": {
+            "$ref": "#/$defs/binary.FindingRef"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "finished_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "notes": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "path": {
+          "type": "string"
+        },
+        "project_id": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "tool": {
+          "type": "string"
+        },
+        "triage": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/triage.Report"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "created_at",
+        "depth",
+        "findings",
+        "id",
+        "path",
+        "project_id",
+        "status"
+      ],
+      "type": "object"
+    },
+    "binary.FindingRef": {
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "uid": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "uid"
+      ],
+      "type": "object"
+    },
+    "triage.DangerousCall": {
+      "properties": {
+        "class": {
+          "type": "string"
+        },
+        "cwe": {
+          "type": "string"
+        },
+        "library": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "severity": {
+          "type": "string"
+        },
+        "why": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "class",
+        "cwe",
+        "name",
+        "severity",
+        "why"
+      ],
+      "type": "object"
+    },
+    "triage.Import": {
+      "properties": {
+        "library": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "triage.Mitigations": {
+      "properties": {
+        "aslr": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "cfg": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "code_signed": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "fortify": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "nx": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "pie": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "relro": {
+          "type": "string"
+        },
+        "stack_canary": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "triage.Report": {
+      "properties": {
+        "arch": {
+          "type": "string"
+        },
+        "bits": {
+          "type": "integer"
+        },
+        "dangerous_calls": {
+          "items": {
+            "$ref": "#/$defs/triage.DangerousCall"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "format": {
+          "type": "string"
+        },
+        "imports": {
+          "items": {
+            "$ref": "#/$defs/triage.Import"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "mitigations": {
+          "$ref": "#/$defs/triage.Mitigations"
+        },
+        "notes": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "path": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "size": {
+          "type": "integer"
+        },
+        "statically_linked": {
+          "type": "boolean"
+        },
+        "stripped": {
+          "type": "boolean"
+        },
+        "type": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "dangerous_calls",
+        "format",
+        "imports",
+        "mitigations",
+        "path",
+        "sha256",
+        "size"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/binary.analyze.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/binary.Analysis"
+    },
+    {
+      "type": "null"
+    }
+  ],
+  "description": "Find paths from input to risky calls with Ghidra, angr or rizin",
+  "title": "kestiro binary analyze --json",
+  "x-kestiro-output": "document"
+}

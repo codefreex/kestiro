@@ -1,0 +1,19 @@
+rule: model-output-used
+kind: ai
+-- app/api/summary/route.ts --
+import { NextResponse } from 'next/server';
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+
+export async function POST(req: Request) {
+-|  const { url } = await req.json();
+-|  const page = await (await fetch(url)).text();
++|  const { topic } = await req.json();
+  const { text } = await generateText({
+    model: openai('gpt-4o-mini'),
+-|    prompt: `Summarise this page as an HTML fragment:\n${page}`,
++|    prompt: `Write three short sentences about ${topic}`,
+  });
+-|  return new NextResponse(`<article>${text}</article>`, { headers: { 'Content-Type': 'text/html' } });
++|  return NextResponse.json({ text });
+}

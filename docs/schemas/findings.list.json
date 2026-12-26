@@ -1,0 +1,304 @@
+{
+  "$defs": {
+    "core.Location": {
+      "properties": {
+        "end_line": {
+          "type": "integer"
+        },
+        "file": {
+          "type": "string"
+        },
+        "snippet": {
+          "type": "string"
+        },
+        "start_line": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "file",
+        "start_line"
+      ],
+      "type": "object"
+    },
+    "findings.Acceptance": {
+      "properties": {
+        "accepted_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "accepted_by": {
+          "type": "string"
+        },
+        "approver": {
+          "type": "string"
+        },
+        "expires_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "accepted_at",
+        "approver",
+        "expires_at",
+        "reason"
+      ],
+      "type": "object"
+    },
+    "findings.ContextFactors": {
+      "properties": {
+        "currency": {
+          "type": "string"
+        },
+        "data": {
+          "type": "string"
+        },
+        "exploited_since": {
+          "type": "string"
+        },
+        "handles_money_or_personal_data": {
+          "type": "boolean"
+        },
+        "internet_exposed": {
+          "type": "boolean"
+        },
+        "likelihood": {
+          "type": "number"
+        },
+        "likelihood_date": {
+          "type": "string"
+        },
+        "money": {
+          "type": "number"
+        },
+        "money_how": {
+          "type": "string"
+        },
+        "money_serious": {
+          "type": "boolean"
+        },
+        "ransomware": {
+          "type": "boolean"
+        },
+        "reachable": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "handles_money_or_personal_data",
+        "internet_exposed",
+        "reachable"
+      ],
+      "type": "object"
+    },
+    "findings.Finding": {
+      "properties": {
+        "acceptance": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/findings.Acceptance"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "assignee": {
+          "type": "string"
+        },
+        "business_impact": {
+          "type": "string"
+        },
+        "business_impact_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "business_impact_by": {
+          "type": "string"
+        },
+        "confidence": {
+          "type": "number"
+        },
+        "context": {
+          "$ref": "#/$defs/findings.ContextFactors"
+        },
+        "context_score": {
+          "type": "number"
+        },
+        "cvss_vector": {
+          "type": "string"
+        },
+        "cwe": {
+          "type": "string"
+        },
+        "data_flow": {
+          "items": {
+            "$ref": "#/$defs/findings.FlowStep"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "data_flow_hash": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "evidence_key_id": {
+          "type": "string"
+        },
+        "evidence_ref": {
+          "type": "string"
+        },
+        "evidence_verified_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "fingerprint": {
+          "type": "string"
+        },
+        "first_seen": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "first_seen_scan": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "last_seen": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "last_seen_scan": {
+          "type": "string"
+        },
+        "location": {
+          "$ref": "#/$defs/core.Location"
+        },
+        "owner_source": {
+          "type": "string"
+        },
+        "owner_why": {
+          "type": "string"
+        },
+        "project_id": {
+          "type": "string"
+        },
+        "references": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "remediation": {
+          "type": "string"
+        },
+        "rule_id": {
+          "type": "string"
+        },
+        "seq": {
+          "type": "integer"
+        },
+        "severity": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "uid": {
+          "type": "string"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "confidence",
+        "context",
+        "context_score",
+        "description",
+        "fingerprint",
+        "first_seen",
+        "id",
+        "kind",
+        "label",
+        "last_seen",
+        "location",
+        "project_id",
+        "rule_id",
+        "seq",
+        "severity",
+        "source",
+        "status",
+        "title",
+        "uid",
+        "updated_at"
+      ],
+      "type": "object"
+    },
+    "findings.FlowStep": {
+      "properties": {
+        "file": {
+          "type": "string"
+        },
+        "line": {
+          "type": "integer"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/findings.list.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "List findings for this project, most severe first",
+  "items": {
+    "$ref": "#/$defs/findings.Finding"
+  },
+  "title": "kestiro findings list --json",
+  "type": [
+    "array",
+    "null"
+  ],
+  "x-kestiro-output": "document"
+}

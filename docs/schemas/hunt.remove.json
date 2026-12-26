@@ -1,0 +1,16 @@
+{
+  "$id": "https://kestiro.io/schemas/cli/hunt.remove.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Stop running a kept search",
+  "properties": {
+    "removed": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "removed"
+  ],
+  "title": "kestiro hunt remove --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

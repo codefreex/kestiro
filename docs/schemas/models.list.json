@@ -1,0 +1,98 @@
+{
+  "$defs": {
+    "cli.modelsListOutput": {
+      "properties": {
+        "default": {
+          "type": "string"
+        },
+        "fallbacks": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "key_store": {
+          "type": "string"
+        },
+        "local": {
+          "type": "string"
+        },
+        "providers": {
+          "items": {
+            "$ref": "#/$defs/cli.providerRow"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "tasks": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "verifier": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "key_store",
+        "providers"
+      ],
+      "type": "object"
+    },
+    "cli.providerRow": {
+      "properties": {
+        "connected": {
+          "type": "boolean"
+        },
+        "endpoint": {
+          "type": "string"
+        },
+        "key": {
+          "type": "string"
+        },
+        "local": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        },
+        "used_for": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "connected",
+        "endpoint",
+        "key",
+        "local",
+        "name",
+        "type"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/models.list.json",
+  "$ref": "#/$defs/cli.modelsListOutput",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Show providers, which have keys, and which models each task uses",
+  "title": "kestiro models list --json",
+  "x-kestiro-output": "document"
+}

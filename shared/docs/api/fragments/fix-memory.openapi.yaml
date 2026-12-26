@@ -1,0 +1,162 @@
+openapi: 3.1.0
+info:
+  title: Kestiro local API, fix memory (fragment)
+  version: "0.1.0"
+  summary: What Kestiro learned from earlier fixes on this computer.
+  description: |
+    A fragment of `docs/api/local-api.openapi.yaml`. Handlers are registered in
+    `mountFixMemory` (`cli/internal/api/routes_fixmemory.go`). Entries stay on
+    this computer; secrets were removed when they were stored.
+  license:
+    name: Apache-2.0
+    identifier: Apache-2.0
+x-kestiro-fragment:
+  work_package: fix-memory
+  mount: mountFixMemory
+  path_prefixes: ["/fix-memory"]
+servers:
+  - url: http://127.0.0.1:7420/api/v1
+security:
+  - session: []
+    sessionSecret: []
+tags:
+  - name: fix-memory
+
+paths:
+  /fix-memory:
+    get:
+      tags: [fix-memory]
+      operationId: listFixMemory
+      x-kestiro-status: implemented
+      summary: Fix-memory entries, newest first.
+      parameters:
+        - name: project_id
+          in: query
+          schema: { type: string }
+        - name: outcome
+          in: query
+          schema: { type: string, enum: [success, failure] }
+        - name: include_retired
+          in: query
+          schema: { type: string, enum: ["true", "false"] }
+      responses:
+        "200":
+          description: A page of entries.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "../local-api.openapi.yaml#/components/schemas/PageMeta"
+                  - type: object
+                    required: [items]
+                    properties:
+                      items:
+                        type: array
+                        items: { $ref: "#/components/schemas/FixMemoryEntry" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /fix-memory/stats:
+    get:
+      tags: [fix-memory]
+      operationId: getFixMemoryStats
+      x-kestiro-status: implemented
+      summary: Counts of stored fixes and how often they were reused.
+      parameters:
+        - name: project_id
+          in: query
+          schema: { type: string }
+      responses:
+        "200":
+          description: The counts.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FixMemoryStats" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /fix-memory/{entry_id}:
+    parameters:
+      - name: entry_id
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      tags: [fix-memory]
+      operationId: getFixMemory
+      x-kestiro-status: implemented
+      summary: One stored fix.
+      responses:
+        "200":
+          description: The entry.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FixMemoryEntry" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+    delete:
+      tags: [fix-memory]
+      operationId: forgetFixMemory
+      x-kestiro-status: implemented
+      summary: Forget one stored fix. Only a person at this computer can do this.
+      x-kestiro-person-only: true
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      responses:
+        "204":
+          description: The entry is gone.
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+
+components:
+  schemas:
+    FixMemoryEntry:
+      type: object
+      required: [id, project_id, repository, finding, files_changed, lines_added, lines_deleted, failing_test_now_passes, outcome, reuse_success, reuse_failure, created_at, updated_at]
+      properties:
+        id: { type: string }
+        org_id: { type: string }
+        project_id: { type: string }
+        repository: { type: string }
+        finding: { type: string }
+        cwe: { type: string }
+        language: { type: string }
+        framework: { type: string }
+        source_kind: { type: string }
+        sink_kind: { type: string }
+        rule_id: { type: string }
+        kind: { type: string }
+        summary: { type: string }
+        root_cause: { type: string }
+        approach: { type: string }
+        patch_summary: { type: string }
+        patch_pattern: { type: string }
+        files_changed: { type: integer }
+        lines_added: { type: integer }
+        lines_deleted: { type: integer }
+        failing_test_now_passes: { type: boolean }
+        outcome: { type: string, enum: [success, failure] }
+        failed_check: { type: string }
+        fix_model: { type: string }
+        run_id: { type: string }
+        prompt_sha256: { type: string }
+        reuse_success: { type: integer }
+        reuse_failure: { type: integer }
+        retired_at: { type: ["string", "null"], format: date-time }
+        retired_reason: { type: string }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        last_used_at: { type: ["string", "null"], format: date-time }
+    FixMemoryStats:
+      type: object
+      required: [entries, successes, failures, retired, times_reused, reuses_that_passed, reuses_that_failed, by_weakness, projects, excluded_repositories]
+      properties:
+        entries: { type: integer }
+        successes: { type: integer }
+        failures: { type: integer }
+        retired: { type: integer }
+        times_reused: { type: integer }
+        reuses_that_passed: { type: integer }
+        reuses_that_failed: { type: integer }
+        by_weakness:
+          type: object
+          additionalProperties: { type: integer }
+        projects: { type: integer }
+        excluded_repositories: { type: integer }

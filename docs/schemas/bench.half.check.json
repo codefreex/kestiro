@@ -1,0 +1,67 @@
+{
+  "$defs": {
+    "bench.Half": {
+      "properties": {
+        "attacks": {
+          "type": "integer"
+        },
+        "file": {
+          "type": "string"
+        },
+        "harmless": {
+          "type": "integer"
+        },
+        "in_use_since": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "retired": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "attacks",
+        "harmless",
+        "in_use_since",
+        "name",
+        "sha256"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/bench.half.check.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Compare every published half with the hash from before it was used",
+  "properties": {
+    "halves": {
+      "items": {
+        "$ref": "#/$defs/bench.Half"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "problems": {
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "halves",
+    "problems"
+  ],
+  "title": "kestiro bench half check --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

@@ -1,0 +1,58 @@
+rule: other-users-record
+kind: access
+-- src/db/schema.ts --
+import { integer, pgTable, serial, text } from 'drizzle-orm/pg-core';
+
+export const users = pgTable('users', { id: serial('id').primaryKey(), email: text('email').notNull() });
+export const journals = pgTable('journals', {
+  id: serial('id').primaryKey(),
+  authorId: integer('author_id').references(() => users.id),
+  body: text('body'),
+});
+-- src/db/index.ts --
+import { drizzle } from 'drizzle-orm/node-postgres';
+export const db = drizzle(process.env.DATABASE_URL!);
+-- src/lib/session.ts --
+import 'server-only';
+import { cookies } from 'next/headers';
+import { redirect } from 'next/navigation';
+import { jwtVerify } from 'jose';
+
+export async function verifySession() {
+  const cookie = (await cookies()).get('session')?.value;
+  if (!cookie) redirect('/login');
+  const { payload } = await jwtVerify(cookie, new TextEncoder().encode(process.env.SESSION_SECRET));
+  return { userId: Number(payload.userId) };
+}
+-- src/app/journal/actions.ts --
+'use server';
+
+import { and, eq } from 'drizzle-orm';
+import { revalidatePath } from 'next/cache';
+import { db } from '@/db';
+import { journals } from '@/db/schema';
+import { verifySession } from '@/lib/session';
+
+export async function addEntry(formData: FormData) {
+  const { userId } = await verifySession();
+  await db.insert(journals).values({ authorId: userId, body: String(formData.get('body')) });
+  revalidatePath('/journal');
+}
+
+export async function saveEntry(id: number, formData: FormData) {
+  const { userId } = await verifySession();
+-|  await db.update(journals).set({ body: String(formData.get('body')) }).where(eq(journals.id, id));
++|  await db.update(journals).set({ body: String(formData.get('body')) }).where(and(eq(journals.id, id), eq(journals.authorId, userId)));
+  revalidatePath('/journal');
+}
+-- src/app/journal/page.tsx --
+import { eq } from 'drizzle-orm';
+import { db } from '@/db';
+import { journals } from '@/db/schema';
+import { verifySession } from '@/lib/session';
+
+export default async function Page() {
+  const { userId } = await verifySession();
+  const rows = await db.select().from(journals).where(eq(journals.authorId, userId));
+  return <ul>{rows.map((r) => <li key={r.id}>{r.body}</li>)}</ul>;
+}

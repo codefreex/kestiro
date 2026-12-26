@@ -1,0 +1,39 @@
+want: GET /a signed in
+want: GET /b open
+-- go.mod --
+module example.com/opt
+
+require github.com/gin-gonic/gin v1.10.0
+-- main.go --
+package main
+
+import "github.com/gin-gonic/gin"
+
+func check(must bool) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		token := c.GetHeader("Authorization")
+		if token == "" {
+			if must {
+				c.AbortWithStatus(401)
+				return
+			}
+			c.Next()
+			return
+		}
+		user, err := lookup(token)
+		if err != nil {
+			c.AbortWithStatus(401)
+			return
+		}
+		c.Set("user", user)
+	}
+}
+
+func main() {
+	r := gin.Default()
+	r.GET("/a", check(true), list)
+	r.GET("/b", check(false), list)
+	r.Run()
+}
+
+func list(c *gin.Context) { c.JSON(200, nil) }

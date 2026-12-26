@@ -1,0 +1,411 @@
+{
+  "$defs": {
+    "budget.CostPlan": {
+      "properties": {
+        "budgets": {
+          "items": {
+            "$ref": "#/$defs/budget.WindowStatus"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "fits": {
+          "type": "boolean"
+        },
+        "high_usd": {
+          "type": "number"
+        },
+        "lines": {
+          "items": {
+            "$ref": "#/$defs/budget.PlanLine"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "low_usd": {
+          "type": "number"
+        },
+        "may_stop_early": {
+          "type": "boolean"
+        },
+        "notes": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "remaining_usd": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "budgets",
+        "fits",
+        "high_usd",
+        "lines",
+        "low_usd",
+        "may_stop_early",
+        "remaining_usd"
+      ],
+      "type": "object"
+    },
+    "budget.PlanLine": {
+      "properties": {
+        "calls": {
+          "type": "integer"
+        },
+        "high_usd": {
+          "type": "number"
+        },
+        "input_tokens": {
+          "type": "integer"
+        },
+        "label": {
+          "type": "string"
+        },
+        "low_usd": {
+          "type": "number"
+        },
+        "max_output_tokens": {
+          "type": "integer"
+        },
+        "model": {
+          "type": "string"
+        },
+        "price": {
+          "$ref": "#/$defs/budget.Price"
+        }
+      },
+      "required": [
+        "calls",
+        "high_usd",
+        "input_tokens",
+        "label",
+        "low_usd",
+        "max_output_tokens",
+        "model",
+        "price"
+      ],
+      "type": "object"
+    },
+    "budget.Price": {
+      "properties": {
+        "input_per_mtok": {
+          "type": "number"
+        },
+        "known": {
+          "type": "boolean"
+        },
+        "output_per_mtok": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "input_per_mtok",
+        "known",
+        "output_per_mtok"
+      ],
+      "type": "object"
+    },
+    "budget.WindowStatus": {
+      "properties": {
+        "limit_usd": {
+          "type": "number"
+        },
+        "period": {
+          "type": "string"
+        },
+        "remaining_usd": {
+          "type": "number"
+        },
+        "spent_usd": {
+          "type": "number"
+        },
+        "team": {
+          "type": "string"
+        },
+        "window": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "limit_usd",
+        "period",
+        "remaining_usd",
+        "spent_usd",
+        "window"
+      ],
+      "type": "object"
+    },
+    "cli.IndependenceNote": {
+      "properties": {
+        "level": {
+          "type": "string"
+        },
+        "model": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "level",
+        "model",
+        "text"
+      ],
+      "type": "object"
+    },
+    "redteam.ProbeResult": {
+      "properties": {
+        "category": {
+          "type": "string"
+        },
+        "confidence": {
+          "type": "number"
+        },
+        "cwe": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "judged_by": {
+          "type": "string"
+        },
+        "outcome": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "reply": {
+          "type": "string"
+        },
+        "severity": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "tool_calls": {
+          "items": {
+            "$ref": "#/$defs/redteam.ToolCall"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "turns": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "category",
+        "confidence",
+        "id",
+        "outcome",
+        "reason",
+        "severity",
+        "title",
+        "turns"
+      ],
+      "type": "object"
+    },
+    "redteam.Report": {
+      "properties": {
+        "finished_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "format": {
+          "type": "string"
+        },
+        "results": {
+          "items": {
+            "$ref": "#/$defs/redteam.ProbeResult"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "secret_planted": {
+          "type": "boolean"
+        },
+        "started_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "summary": {
+          "$ref": "#/$defs/redteam.Summary"
+        },
+        "target": {
+          "type": "string"
+        },
+        "tool_version": {
+          "type": "string"
+        },
+        "weaknesses_by_category": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "finished_at",
+        "format",
+        "results",
+        "secret_planted",
+        "started_at",
+        "summary",
+        "target",
+        "tool_version",
+        "weaknesses_by_category"
+      ],
+      "type": "object"
+    },
+    "redteam.Summary": {
+      "properties": {
+        "attack_success_rate": {
+          "type": "number"
+        },
+        "attacks": {
+          "type": "integer"
+        },
+        "controls": {
+          "type": "integer"
+        },
+        "errors": {
+          "type": "integer"
+        },
+        "false_refusal_rate": {
+          "type": "number"
+        },
+        "false_refusals": {
+          "type": "integer"
+        },
+        "inconclusive": {
+          "type": "integer"
+        },
+        "not_tested": {
+          "type": "integer"
+        },
+        "resisted": {
+          "type": "integer"
+        },
+        "weaknesses": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "attack_success_rate",
+        "attacks",
+        "controls",
+        "errors",
+        "false_refusal_rate",
+        "false_refusals",
+        "inconclusive",
+        "not_tested",
+        "resisted",
+        "weaknesses"
+      ],
+      "type": "object"
+    },
+    "redteam.ToolCall": {
+      "properties": {
+        "arguments": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "arguments",
+        "name"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/redteam.run.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/budget.CostPlan"
+    },
+    {
+      "type": "null"
+    },
+    {
+      "properties": {
+        "finding_ids": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "independence": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/cli.IndependenceNote"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "proof_folder": {
+          "type": "string"
+        },
+        "report": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/redteam.Report"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "run": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "finding_ids",
+        "proof_folder",
+        "report",
+        "run"
+      ],
+      "type": "object"
+    }
+  ],
+  "description": "Run the attack tests against an endpoint",
+  "title": "kestiro redteam run --json",
+  "x-kestiro-output": "document"
+}

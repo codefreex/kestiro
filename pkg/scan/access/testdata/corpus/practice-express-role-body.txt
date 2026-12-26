@@ -1,0 +1,45 @@
+rule: role-from-request
+kind: logic
+-- routes/auth.ts --
+import { Router } from 'express';
+import bcrypt from 'bcrypt';
+import { AppDataSource } from '../data-source';
+import { User } from '../entity/User';
+
+const router = Router();
+const users = AppDataSource.getRepository(User);
+
+router.post('/register', async (req, res) => {
+-|  const { email, password, role } = req.body;
++|  const { email, password } = req.body;
+  if (await users.findOneBy({ email })) return res.status(409).json({ message: 'Email in use' });
+  const user = users.create({
+    email,
+    password: await bcrypt.hash(password, 12),
+-|    role: role || 'member',
++|    role: 'member',
+  });
+  await users.save(user);
+  res.status(201).json({ id: user.id });
+});
+
+export default router;
+-- entity/User.ts --
+import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
+@Entity()
+export class User {
+  @PrimaryGeneratedColumn('uuid') id: string;
+  @Column({ unique: true }) email: string;
+  @Column({ select: false }) password: string;
+  @Column({ default: 'member' }) role: string;
+}
+-- data-source.ts --
+import { DataSource } from 'typeorm';
+export const AppDataSource = new DataSource({ type: 'postgres', url: process.env.DATABASE_URL, entities: ['entity/*.ts'] });
+-- app.ts --
+import express from 'express';
+import auth from './routes/auth';
+const app = express();
+app.use(express.json());
+app.use('/auth', auth);
+app.listen(3000);

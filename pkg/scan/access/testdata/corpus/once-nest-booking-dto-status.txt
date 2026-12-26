@@ -1,0 +1,67 @@
+rule: mass-assignment
+kind: logic
+-- src/bookings/bookings.controller.ts --
+import { Body, Controller, NotFoundException, Param, Patch, Post, Req, UseGuards } from '@nestjs/common';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { PrismaService } from '../prisma.service';
+import { UpdateBookingDto } from './update-booking.dto';
+
+@Controller('bookings')
+@UseGuards(JwtAuthGuard)
+export class BookingsController {
+  constructor(private readonly prisma: PrismaService) {}
+
+  @Patch(':id')
+  async update(@Param('id') id: string, @Body() dto: UpdateBookingDto, @Req() req: any) {
+    const booking = await this.prisma.booking.findFirst({ where: { id, guestId: req.user.sub } });
+    if (!booking) throw new NotFoundException();
+    return this.prisma.booking.update({ where: { id: booking.id }, data: dto });
+  }
+
+  @Post(':id/cancel')
+  async cancel(@Param('id') id: string, @Req() req: any) {
+    const booking = await this.prisma.booking.findFirst({ where: { id, guestId: req.user.sub, status: 'CONFIRMED' } });
+    if (!booking) throw new NotFoundException();
+    return this.prisma.booking.update({ where: { id: booking.id }, data: { status: 'CANCELLED' } });
+  }
+}
+-- src/bookings/update-booking.dto.ts --
+import { IsDateString, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
+
+export class UpdateBookingDto {
+  @IsOptional() @IsInt() @Min(1) @Max(8)
+  guests?: number;
+
+  @IsOptional() @IsDateString()
+  arrival?: string;
+-|
+-|  @IsOptional() @IsString()
+-|  status?: string;
+}
+-- src/auth/jwt-auth.guard.ts --
+import { Injectable } from '@nestjs/common';
+import { AuthGuard } from '@nestjs/passport';
+
+@Injectable()
+export class JwtAuthGuard extends AuthGuard('jwt') {}
+-- src/main.ts --
+import { ValidationPipe } from '@nestjs/common';
+import { NestFactory } from '@nestjs/core';
+import { AppModule } from './app.module';
+
+async function bootstrap() {
+  const app = await NestFactory.create(AppModule);
+  app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
+  await app.listen(3000);
+}
+bootstrap();
+-- prisma/schema.prisma --
+model Booking {
+  id       String   @id @default(uuid())
+  guestId  String
+  roomId   String
+  guests   Int
+  arrival  DateTime
+  status   String   @default("PENDING")
+  total    Decimal
+}

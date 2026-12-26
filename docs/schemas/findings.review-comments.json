@@ -1,0 +1,210 @@
+{
+  "$defs": {
+    "cli.reviewCommentsResult": {
+      "properties": {
+        "automation_level": {
+          "type": "string"
+        },
+        "commit_id": {
+          "type": "string"
+        },
+        "not_posted": {
+          "type": "string"
+        },
+        "payload": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/review.Payload"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "payload_file": {
+          "type": "string"
+        },
+        "posted": {
+          "type": "boolean"
+        },
+        "pull_request": {
+          "type": "integer"
+        },
+        "repository": {
+          "type": "string"
+        },
+        "review": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/githubapi.PostResult"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "summary": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/review.Summary"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "automation_level",
+        "posted",
+        "summary"
+      ],
+      "type": "object"
+    },
+    "githubapi.PostResult": {
+      "properties": {
+        "author": {
+          "type": "string"
+        },
+        "comments": {
+          "type": "integer"
+        },
+        "deleted_comments": {
+          "type": "integer"
+        },
+        "html_url": {
+          "type": "string"
+        },
+        "notes": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "replaced": {
+          "items": {
+            "type": "integer"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "review_id": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "comments",
+        "deleted_comments",
+        "review_id"
+      ],
+      "type": "object"
+    },
+    "review.Comment": {
+      "properties": {
+        "body": {
+          "type": "string"
+        },
+        "line": {
+          "type": "integer"
+        },
+        "path": {
+          "type": "string"
+        },
+        "side": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "body",
+        "line",
+        "path",
+        "side"
+      ],
+      "type": "object"
+    },
+    "review.Payload": {
+      "properties": {
+        "body": {
+          "type": "string"
+        },
+        "comments": {
+          "items": {
+            "$ref": "#/$defs/review.Comment"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "commit_id": {
+          "type": "string"
+        },
+        "event": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "body",
+        "comments",
+        "event"
+      ],
+      "type": "object"
+    },
+    "review.Summary": {
+      "properties": {
+        "by_severity": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "commented": {
+          "type": "integer"
+        },
+        "in_baseline": {
+          "type": "integer"
+        },
+        "on_changed_lines": {
+          "type": "integer"
+        },
+        "outside_changed_lines": {
+          "type": "integer"
+        },
+        "over_limit": {
+          "type": "integer"
+        },
+        "results": {
+          "type": "integer"
+        },
+        "suppressed": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "by_severity",
+        "commented",
+        "in_baseline",
+        "on_changed_lines",
+        "outside_changed_lines",
+        "over_limit",
+        "results",
+        "suppressed"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/findings.review-comments.json",
+  "$ref": "#/$defs/cli.reviewCommentsResult",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Turn a SARIF report into one pull request review with inline comments",
+  "title": "kestiro findings review-comments --json",
+  "x-kestiro-output": "document"
+}

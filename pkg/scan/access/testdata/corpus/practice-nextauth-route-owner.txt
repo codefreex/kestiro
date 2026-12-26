@@ -1,0 +1,39 @@
+rule: other-users-record
+kind: logic
+-- app/api/documents/[id]/route.ts --
+import { NextResponse } from 'next/server';
+import { getServerSession } from 'next-auth';
+import { authOptions } from '@/lib/auth';
+import { prisma } from '@/lib/prisma';
+
+export async function GET(_req: Request, { params }: { params: { id: string } }) {
+  const session = await getServerSession(authOptions);
+  if (!session?.user) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+  const doc = await prisma.document.findUnique({ where: { id: params.id } });
+-|  if (!doc) {
++|  if (!doc || doc.userId !== session.user.id) {
+    return NextResponse.json({ error: 'Not found' }, { status: 404 });
+  }
+  return NextResponse.json(doc);
+}
+-- lib/prisma.ts --
+import { PrismaClient } from '@prisma/client';
+export const prisma = new PrismaClient();
+-- lib/auth.ts --
+import type { NextAuthOptions } from 'next-auth';
+export const authOptions: NextAuthOptions = { providers: [] };
+-- prisma/schema.prisma --
+model Document {
+  id     String @id @default(cuid())
+  title  String
+  body   String
+  userId String
+  user   User   @relation(fields: [userId], references: [id])
+}
+model User {
+  id        String     @id @default(cuid())
+  email     String     @unique
+  documents Document[]
+}

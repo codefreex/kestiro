@@ -1,0 +1,54 @@
+rule: other-users-record
+kind: logic
+-- letters/models.py --
+from django.conf import settings
+from django.db import models
+
+
+class Letter(models.Model):
+    sender = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="letters")
+    subject = models.CharField(max_length=200)
+    text = models.TextField()
+-- letters/views.py --
+from django.contrib.auth.decorators import login_required
+from django.shortcuts import get_object_or_404, redirect, render
+
+from .models import Letter
+
+
+@login_required
+def letter_list(request):
+    return render(request, "letters/list.html", {"letters": Letter.objects.filter(sender=request.user)})
+
+
+@login_required
+def letter_detail(request, pk):
+-|    letter = get_object_or_404(Letter, pk=pk)
++|    letter = get_object_or_404(Letter, pk=pk, sender=request.user)
+    return render(request, "letters/detail.html", {"letter": letter})
+
+
+@login_required
+def letter_delete(request, pk):
+    if request.method == "POST":
+-|        Letter.objects.filter(pk=pk).delete()
++|        request.user.letters.filter(pk=pk).delete()
+    return redirect("letter-list")
+-- letters/urls.py --
+from django.urls import path
+
+from . import views
+
+urlpatterns = [
+    path("", views.letter_list, name="letter-list"),
+    path("<int:pk>/", views.letter_detail, name="letter-detail"),
+    path("<int:pk>/delete/", views.letter_delete, name="letter-delete"),
+]
+-- site/urls.py --
+from django.contrib import admin
+from django.urls import include, path
+
+urlpatterns = [
+    path("admin/", admin.site.urls),
+    path("letters/", include("letters.urls")),
+]

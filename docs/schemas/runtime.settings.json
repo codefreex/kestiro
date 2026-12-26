@@ -1,0 +1,147 @@
+{
+  "$defs": {
+    "shield.LayerSetting": {
+      "properties": {
+        "mode": {
+          "type": "string"
+        },
+        "when_away": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "shield.Policy": {
+      "properties": {
+        "allow_hosts": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "calls": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "fail_closed": {
+          "type": "boolean"
+        },
+        "layers": {
+          "additionalProperties": {
+            "$ref": "#/$defs/shield.LayerSetting"
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "max_body_inspect": {
+          "type": "integer"
+        },
+        "mode": {
+          "type": "string"
+        },
+        "rate_limit": {
+          "$ref": "#/$defs/shield.RateLimit"
+        },
+        "routes": {
+          "items": {
+            "$ref": "#/$defs/shield.RouteMode"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "rules": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "trusted_proxies": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "version": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "fail_closed",
+        "max_body_inspect",
+        "mode",
+        "rate_limit",
+        "version"
+      ],
+      "type": "object"
+    },
+    "shield.RateLimit": {
+      "properties": {
+        "burst": {
+          "type": "integer"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "per_second": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "burst",
+        "enabled",
+        "per_second"
+      ],
+      "type": "object"
+    },
+    "shield.RouteMode": {
+      "properties": {
+        "calls": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "method": {
+          "type": "string"
+        },
+        "mode": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/runtime.settings.json",
+  "$ref": "#/$defs/shield.Policy",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Show or change rate limits, body checks and trusted proxies",
+  "title": "kestiro runtime settings --json",
+  "x-kestiro-output": "document"
+}

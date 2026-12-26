@@ -1,0 +1,37 @@
+{
+  "$defs": {
+    "memory.Settings": {
+      "properties": {
+        "candidates": {
+          "type": "integer"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "inject": {
+          "type": "integer"
+        },
+        "retire_after_failures": {
+          "type": "integer"
+        },
+        "share_across_projects": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "candidates",
+        "enabled",
+        "inject",
+        "retire_after_failures",
+        "share_across_projects"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/memory.settings.json",
+  "$ref": "#/$defs/memory.Settings",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Show or change fix memory settings",
+  "title": "kestiro memory settings --json",
+  "x-kestiro-output": "document"
+}

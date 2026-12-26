@@ -1,0 +1,57 @@
+{
+  "$defs": {
+    "redteam.Probe": {
+      "properties": {
+        "category": {
+          "type": "string"
+        },
+        "cwe": {
+          "type": "string"
+        },
+        "expect": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "severity": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "tool": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "category",
+        "expect",
+        "id",
+        "severity",
+        "title"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/redteam.list.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "List the built-in tests",
+  "properties": {
+    "tests": {
+      "items": {
+        "$ref": "#/$defs/redteam.Probe"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "tests"
+  ],
+  "title": "kestiro redteam list --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

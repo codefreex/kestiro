@@ -1,0 +1,212 @@
+{
+  "$defs": {
+    "desk.Ledger": {
+      "properties": {
+        "cves": {
+          "type": "integer"
+        },
+        "findings": {
+          "items": {
+            "$ref": "#/$defs/desk.Page"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "fixed": {
+          "type": "integer"
+        },
+        "fixes_sent": {
+          "type": "integer"
+        },
+        "median_days_to_fix": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "projects": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "cves",
+        "findings",
+        "fixed",
+        "fixes_sent",
+        "projects"
+      ],
+      "type": "object"
+    },
+    "desk.Package": {
+      "properties": {
+        "ecosystem": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "ecosystem",
+        "name"
+      ],
+      "type": "object"
+    },
+    "desk.Page": {
+      "properties": {
+        "commit": {
+          "type": "string"
+        },
+        "credit": {
+          "type": "string"
+        },
+        "cve": {
+          "type": "string"
+        },
+        "cvss": {
+          "type": "string"
+        },
+        "cvss_score": {
+          "type": "number"
+        },
+        "cwe": {
+          "type": "string"
+        },
+        "days_to_fix": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "file": {
+          "type": "string"
+        },
+        "fix": {
+          "type": "string"
+        },
+        "fix_url": {
+          "type": "string"
+        },
+        "fixed_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "fixed_in": {
+          "type": "string"
+        },
+        "impact": {
+          "type": "string"
+        },
+        "package": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/desk.Package"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "project": {
+          "type": "string"
+        },
+        "proof_key": {
+          "type": "string"
+        },
+        "published_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "reported_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "repository": {
+          "type": "string"
+        },
+        "severity": {
+          "type": "string"
+        },
+        "slug": {
+          "type": "string"
+        },
+        "steps": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "we_sent_a_fix": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "credit",
+        "cvss",
+        "cvss_score",
+        "file",
+        "fix",
+        "impact",
+        "project",
+        "proof_key",
+        "published_at",
+        "reported_at",
+        "severity",
+        "slug",
+        "steps",
+        "summary",
+        "title",
+        "we_sent_a_fix"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/disclose.pages.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "List the public pages and where the files are",
+  "properties": {
+    "folder": {
+      "type": "string"
+    },
+    "ledger": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/desk.Ledger"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "folder",
+    "ledger"
+  ],
+  "title": "kestiro disclose pages --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

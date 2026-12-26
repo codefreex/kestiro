@@ -1,0 +1,54 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: {name: postgres}
+spec:
+  template:
+    spec:
+      securityContext: {fsGroup: 999}
+      initContainers: [{name: rights, image: "busybox:1.37", command: [chown, -R, "999:999", /data], securityContext: {runAsUser: 0, capabilities: {add: [CHOWN, FOWNER, DAC_OVERRIDE]}}}]
+      containers: [{name: postgres, image: "postgres:17", securityContext: {runAsUser: 999}}]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: {name: redis}
+spec: {template: {spec: {containers: [{name: redis, image: "redis:7.4-alpine"}]}}}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: {name: kafka}
+spec: {template: {spec: {securityContext: {runAsNonRoot: true, runAsUser: 1001}, containers: [{name: kafka, image: "apache/kafka:3.9.0"}, {name: metrics, image: "bitnami/jmx-exporter:1.0.1"}]}}}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: {name: elasticsearch}
+spec: {template: {spec: {containers: [{name: es, image: "docker.elastic.co/elasticsearch/elasticsearch:8.17.0", securityContext: {runAsUser: 1000}}]}}}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: {name: rabbitmq}
+spec: {template: {spec: {containers: [{name: r, image: "rabbitmq:4-management"}]}}}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: {name: prometheus}
+spec: {template: {spec: {securityContext: {runAsUser: 65534, runAsNonRoot: true}, containers: [{name: p, image: "quay.io/prometheus/prometheus:v3.0.1"}, {name: reload, image: "quay.io/prometheus-operator/prometheus-config-reloader:v0.79.2"}]}}}
+---
+apiVersion: batch/v1
+kind: Job
+metadata: {name: migrate}
+spec: {template: {spec: {restartPolicy: Never, containers: [{name: m, image: "registry.example.com/shop/api:2.4.1"}]}}}
+---
+apiVersion: batch/v1
+kind: Job
+metadata: {generateName: import-}
+spec: {template: {spec: {restartPolicy: OnFailure, containers: [{name: m, image: "python:3.13-slim", command: [python, -c, "print(1)"]}]}}}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata: {name: backup}
+spec: {schedule: "0 3 * * *", jobTemplate: {spec: {template: {spec: {restartPolicy: Never, containers: [{name: b, image: "postgres:17", command: [pg_dump]}]}}}}}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata: {name: report}
+spec: {schedule: "@daily", jobTemplate: {spec: {template: {spec: {securityContext: {runAsNonRoot: true}, containers: [{name: b, image: "node:22-slim"}]}}}}}

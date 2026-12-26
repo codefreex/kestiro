@@ -1,0 +1,42 @@
+rule: unsigned-webhook
+kind: frontend
+-- routes/api.php --
+<?php
+
+use App\Http\Controllers\PaymentNoticeController;
+use Illuminate\Support\Facades\Route;
+
+Route::post('/webhooks/payments', PaymentNoticeController::class);
+-- app/Http/Controllers/PaymentNoticeController.php --
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Invoice;
+use Illuminate\Http\Request;
+
+class PaymentNoticeController extends Controller
+{
+    public function __invoke(Request $request)
+    {
++|        $expected = hash_hmac('sha256', $request->getContent(), config('services.payments.secret'));
++|        abort_unless(hash_equals($expected, (string) $request->header('X-Signature')), 401);
++|
+        if ($request->input('event') === 'payment.succeeded') {
+            Invoice::where('reference', $request->input('data.reference'))->update(['paid_at' => now()]);
+        }
+
+        return response()->noContent();
+    }
+}
+-- app/Models/Invoice.php --
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class Invoice extends Model
+{
+    protected $fillable = ['reference', 'paid_at'];
+}

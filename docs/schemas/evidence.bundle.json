@@ -1,0 +1,38 @@
+{
+  "$defs": {
+    "cli.fndBundleOut": {
+      "properties": {
+        "files": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "folder": {
+          "type": "string"
+        },
+        "key_id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "files",
+        "folder",
+        "key_id"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/evidence.bundle.json",
+  "$ref": "#/$defs/cli.fndBundleOut",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Sign every file in a folder",
+  "title": "kestiro evidence bundle --json",
+  "x-kestiro-output": "document"
+}

@@ -1,0 +1,50 @@
+rule: claimed-identity
+kind: access
+-- app.py --
+-|from flask import Flask, make_response, redirect, render_template, request
++|from flask import Flask, redirect, render_template, request, session
+from werkzeug.security import check_password_hash
+
+from store import find_user, orders_of
+
+app = Flask(__name__)
++|app.config.from_envvar("SHOP_SETTINGS")
+
+
+@app.post("/login")
+def login():
+    user = find_user(request.form["email"])
+    if user is None or not check_password_hash(user["password"], request.form["password"]):
+        return render_template("login.html", error="Wrong email or password"), 401
+-|    response = make_response(redirect("/orders"))
+-|    response.set_cookie("user_id", str(user["id"]))
+-|    return response
++|    session.clear()
++|    session["user_id"] = user["id"]
++|    return redirect("/orders")
+
+
+@app.get("/orders")
+def orders():
+-|    user_id = request.cookies.get("user_id")
++|    user_id = session.get("user_id")
+    if not user_id:
+        return redirect("/login")
+    return render_template("orders.html", orders=orders_of(user_id))
+-- store.py --
+import psycopg2
+import psycopg2.extras
+
+conn = psycopg2.connect("dbname=shop", cursor_factory=psycopg2.extras.DictCursor)
+
+
+def find_user(email):
+    with conn.cursor() as cur:
+        cur.execute("SELECT * FROM users WHERE email = %s", (email,))
+        return cur.fetchone()
+
+
+def orders_of(user_id):
+    with conn.cursor() as cur:
+        cur.execute("SELECT * FROM orders WHERE user_id = %s", (user_id,))
+        return cur.fetchall()

@@ -1,0 +1,42 @@
+rule: unsafe-upload
+kind: logic
+-- app/Http/Controllers/DocumentController.php --
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Document;
+use Illuminate\Http\Request;
+
+class DocumentController extends Controller
+{
+    public function store(Request $request)
+    {
+-|        $request->validate(['document' => 'required|file|max:10240']);
++|        $request->validate(['document' => 'required|file|max:10240|mimes:pdf,docx']);
+        $file = $request->file('document');
+-|        $name = time() . '_' . $file->getClientOriginalName();
++|        $name = $file->hashName();
+        $file->move(public_path('documents'), $name);
+        Document::create(['user_id' => $request->user()->id, 'path' => $name]);
+        return back();
+    }
+}
+-- app/Models/Document.php --
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class Document extends Model
+{
+    protected $fillable = ['user_id', 'path'];
+}
+-- routes/web.php --
+<?php
+
+use App\Http\Controllers\DocumentController;
+use Illuminate\Support\Facades\Route;
+
+Route::post('/documents', [DocumentController::class, 'store'])->middleware('auth');

@@ -1,0 +1,44 @@
+rule: mass-assignment
+kind: logic
+-- users.py --
+-|from fastapi import APIRouter, Depends, Request
++|from fastapi import APIRouter, Depends
++|from pydantic import BaseModel
+from sqlalchemy import Boolean, Column, Integer, String
+from sqlalchemy.orm import Session, declarative_base
+
+from auth import current_active_user, get_db
+
+Base = declarative_base()
+router = APIRouter()
+
+
+class User(Base):
+    __tablename__ = "users"
+    id = Column(Integer, primary_key=True)
+    full_name = Column(String)
+    email = Column(String)
+    is_superuser = Column(Boolean, default=False)
+
+
++|class ProfileIn(BaseModel):
++|    full_name: str | None = None
++|
++|
+@router.patch("/users/me")
+-|async def update_me(request: Request, user: User = Depends(current_active_user), db: Session = Depends(get_db)):
+-|    data = await request.json()
+-|    for key, value in data.items():
++|async def update_me(profile: ProfileIn, user: User = Depends(current_active_user), db: Session = Depends(get_db)):
++|    for key, value in profile.model_dump(exclude_unset=True).items():
+        setattr(user, key, value)
+    db.add(user)
+    db.commit()
+    return {"ok": True}
+-- main.py --
+from fastapi import FastAPI
+
+from users import router
+
+app = FastAPI()
+app.include_router(router)

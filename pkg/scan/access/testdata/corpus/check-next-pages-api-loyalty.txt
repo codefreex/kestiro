@@ -1,0 +1,25 @@
+rule: race-on-balance
+kind: logic
+-- lib/db.ts --
+import { Pool } from 'pg';
+export const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+-- pages/api/rewards/claim.ts --
+import type { NextApiRequest, NextApiResponse } from 'next';
+import { getServerSession } from 'next-auth';
+import { authOptions } from '../auth/[...nextauth]';
+import { pool } from '../../../lib/db';
+
+export default async function handler(req: NextApiRequest, res: NextApiResponse) {
+  if (req.method !== 'POST') return res.status(405).end();
+  const session = await getServerSession(req, res, authOptions);
+  if (!session) return res.status(401).end();
+  const { rows: [reward] } = await pool.query('SELECT id, points FROM rewards WHERE id = $1', [req.body.rewardId]);
+  if (!reward) return res.status(404).end();
+-|  const { rows: [member] } = await pool.query('SELECT points FROM members WHERE user_id = $1', [session.user.id]);
+-|  if (member.points < reward.points) return res.status(409).json({ error: 'Not enough points' });
+-|  await pool.query('UPDATE members SET points = $1 WHERE user_id = $2', [member.points - reward.points, session.user.id]);
++|  const taken = await pool.query('UPDATE members SET points = points - $1 WHERE user_id = $2 AND points >= $1', [reward.points, session.user.id]);
++|  if (taken.rowCount === 0) return res.status(409).json({ error: 'Not enough points' });
+  await pool.query('INSERT INTO claims (user_id, reward_id) VALUES ($1, $2)', [session.user.id, reward.id]);
+  res.status(201).json({ ok: true });
+}

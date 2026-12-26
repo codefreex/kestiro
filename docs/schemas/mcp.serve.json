@@ -1,0 +1,7 @@
+{
+  "$id": "https://kestiro.io/schemas/cli/mcp.serve.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Let coding agents use Kestiro as an MCP server (stdio). Speaks MCP on standard input and output.",
+  "title": "kestiro mcp serve --json",
+  "x-kestiro-output": "text"
+}

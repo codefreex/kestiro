@@ -1,0 +1,68 @@
+rule: mass-assignment
+kind: logic
+-- src/orders.controller.ts --
+import { Body, Controller, Param, ParseIntPipe, Patch, Req, UseGuards } from '@nestjs/common'
+import { AuthGuard } from '@nestjs/passport'
+import { OrdersService } from './orders.service'
+import { UpdateOrderDto } from './update-order.dto'
+
+@UseGuards(AuthGuard('jwt'))
+@Controller('orders')
+export class OrdersController {
+  constructor(private readonly orders: OrdersService) {}
+
+  @Patch(':id')
+  update(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateOrderDto, @Req() req) {
+    return this.orders.update(id, req.user.id, dto)
+  }
+}
+-- src/update-order.dto.ts --
+import { IsIn, IsOptional, IsString, MaxLength } from 'class-validator'
+
+export class UpdateOrderDto {
+  @IsOptional() @IsString() @MaxLength(200)
+  note?: string
+
+-|  @IsOptional() @IsIn(['pending', 'paid', 'shipped'])
+-|  status?: string
+}
+-- src/orders.service.ts --
+import { Injectable, NotFoundException } from '@nestjs/common'
+import { InjectRepository } from '@nestjs/typeorm'
+import { Repository } from 'typeorm'
+import { Order } from './order.entity'
+import { UpdateOrderDto } from './update-order.dto'
+
+@Injectable()
+export class OrdersService {
+  constructor(@InjectRepository(Order) private readonly repo: Repository<Order>) {}
+
+  async update(id: number, userId: number, dto: UpdateOrderDto) {
+    const order = await this.repo.findOneBy({ id, userId })
+    if (!order) throw new NotFoundException()
+    Object.assign(order, dto)
+    return this.repo.save(order)
+  }
+}
+-- src/order.entity.ts --
+import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm'
+
+@Entity()
+export class Order {
+  @PrimaryGeneratedColumn() id: number
+  @Column() userId: number
+  @Column({ default: 'pending' }) status: string
+  @Column() totalCents: number
+  @Column({ nullable: true }) note: string
+}
+-- src/main.ts --
+import { ValidationPipe } from '@nestjs/common'
+import { NestFactory } from '@nestjs/core'
+import { AppModule } from './app.module'
+
+async function bootstrap() {
+  const app = await NestFactory.create(AppModule)
+  app.useGlobalPipes(new ValidationPipe({ whitelist: true }))
+  await app.listen(3000)
+}
+bootstrap()

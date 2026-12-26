@@ -1,0 +1,120 @@
+{
+  "$defs": {
+    "cli.pbView": {
+      "properties": {
+        "environment": {
+          "type": "string"
+        },
+        "file": {
+          "type": "string"
+        },
+        "level": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "production_raise_problem": {
+          "type": "string"
+        },
+        "production_raise_valid": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "steps": {
+          "items": {
+            "$ref": "#/$defs/cli.stepView"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "triggers": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "environment",
+        "file",
+        "level",
+        "name",
+        "steps",
+        "triggers"
+      ],
+      "type": "object"
+    },
+    "cli.stepView": {
+      "properties": {
+        "action": {
+          "type": "string"
+        },
+        "connector": {
+          "type": "string"
+        },
+        "most_it_can_do": {
+          "type": "string"
+        },
+        "requested": {
+          "type": "string"
+        },
+        "target": {
+          "type": "string"
+        },
+        "why": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "action",
+        "connector",
+        "most_it_can_do",
+        "requested",
+        "target"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/coverage.playbooks.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "List and check response playbooks",
+  "properties": {
+    "folder": {
+      "type": "string"
+    },
+    "playbooks": {
+      "items": {
+        "$ref": "#/$defs/cli.pbView"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "folder",
+    "playbooks"
+  ],
+  "title": "kestiro coverage playbooks --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

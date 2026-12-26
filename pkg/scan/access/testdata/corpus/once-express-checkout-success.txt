@@ -1,0 +1,53 @@
+rule: unproven-payment
+kind: logic
+-- server.js --
+const express = require('express')
+const session = require('express-session')
+const Stripe = require('stripe')
+const { Order } = require('./models')
+
+const stripe = Stripe(process.env.STRIPE_KEY)
+const app = express()
+app.use(session({ secret: process.env.SESSION_SECRET, resave: false, saveUninitialized: false, cookie: { sameSite: 'lax' } }))
+
+function auth(req, res, next) {
+  if (!req.session.userId) return res.redirect('/login')
+  next()
+}
+
+app.post('/orders/:id/pay', auth, async (req, res) => {
+  const order = await Order.findOne({ _id: req.params.id, userId: req.session.userId })
+  if (!order) return res.sendStatus(404)
+  const checkout = await stripe.checkout.sessions.create({
+    mode: 'payment',
+    line_items: [{ quantity: 1, price_data: { currency: 'eur', unit_amount: order.totalCents, product_data: { name: 'Order ' + order.id } } }],
+    success_url: `${process.env.BASE_URL}/orders/${order.id}/success`,
+    cancel_url: `${process.env.BASE_URL}/orders/${order.id}`,
+  })
+  order.checkoutId = checkout.id
+  await order.save()
+  res.redirect(303, checkout.url)
+})
+
+app.get('/orders/:id/success', auth, async (req, res) => {
+  const order = await Order.findOne({ _id: req.params.id, userId: req.session.userId })
+  if (!order) return res.sendStatus(404)
++|  const checkout = await stripe.checkout.sessions.retrieve(order.checkoutId)
++|  if (checkout.payment_status !== 'paid') return res.redirect(`/orders/${order.id}`)
+  order.status = 'paid'
+  order.paidAt = new Date()
+  await order.save()
+  res.render('thanks', { order })
+})
+
+app.listen(3000)
+-- models.js --
+const mongoose = require('mongoose')
+
+exports.Order = mongoose.model('Order', new mongoose.Schema({
+  userId: { type: mongoose.Types.ObjectId, ref: 'User' },
+  totalCents: Number,
+  status: { type: String, default: 'pending' },
+  checkoutId: String,
+  paidAt: Date,
+}))

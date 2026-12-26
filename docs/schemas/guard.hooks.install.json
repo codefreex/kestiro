@@ -1,0 +1,61 @@
+{
+  "$defs": {
+    "hooks.Result": {
+      "properties": {
+        "agent": {
+          "type": "string"
+        },
+        "backup": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "agent",
+        "message",
+        "name",
+        "status"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/guard.hooks.install.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Add the Guard hook to each coding agent found on this machine",
+  "properties": {
+    "dry_run": {
+      "type": "boolean"
+    },
+    "mode": {
+      "type": "string"
+    },
+    "results": {
+      "items": {
+        "$ref": "#/$defs/hooks.Result"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "dry_run",
+    "mode",
+    "results"
+  ],
+  "title": "kestiro guard hooks install --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

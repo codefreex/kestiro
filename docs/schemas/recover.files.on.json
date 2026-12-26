@@ -1,0 +1,16 @@
+{
+  "$id": "https://kestiro.io/schemas/cli/recover.files.on.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Record every project a hooked agent works in",
+  "properties": {
+    "automatic": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "automatic"
+  ],
+  "title": "kestiro recover files on --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

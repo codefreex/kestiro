@@ -1,0 +1,49 @@
+rule: other-users-record
+kind: access
+-- src/orders/orders.controller.ts --
+import { Controller, Get, Param, ParseIntPipe, Req, UseGuards } from '@nestjs/common';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { OrdersService } from './orders.service';
+
+@Controller('orders')
+@UseGuards(JwtAuthGuard)
+export class OrdersController {
+  constructor(private readonly orders: OrdersService) {}
+
+  @Get()
+  mine(@Req() req) {
+    return this.orders.forCustomer(req.user.userId);
+  }
+
+  @Get(':id/invoice')
+  invoice(@Param('id', ParseIntPipe) id: number, @Req() req) {
+-|    return this.orders.invoice(id);
++|    return this.orders.invoice(id, req.user.userId);
+  }
+}
+-- src/orders/orders.service.ts --
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { PrismaService } from '../prisma.service';
+
+@Injectable()
+export class OrdersService {
+  constructor(private prisma: PrismaService) {}
+
+  forCustomer(customerId: number) {
+    return this.prisma.order.findMany({ where: { customerId } });
+  }
+
+-|  async invoice(id: number) {
+-|    const order = await this.prisma.order.findUnique({ where: { id }, include: { lines: true, customer: true } });
++|  async invoice(id: number, customerId: number) {
++|    const order = await this.prisma.order.findFirst({ where: { id, customerId }, include: { lines: true, customer: true } });
+    if (!order) throw new NotFoundException();
+    return { number: order.number, name: order.customer.name, address: order.customer.address, lines: order.lines };
+  }
+}
+-- src/auth/jwt-auth.guard.ts --
+import { Injectable } from '@nestjs/common';
+import { AuthGuard } from '@nestjs/passport';
+
+@Injectable()
+export class JwtAuthGuard extends AuthGuard('jwt') {}

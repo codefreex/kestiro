@@ -1,0 +1,7 @@
+{
+  "$id": "https://kestiro.io/schemas/cli/schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Print the JSON Schema of a command's --json output",
+  "title": "kestiro schema --json",
+  "x-kestiro-output": "document"
+}

@@ -1,0 +1,8 @@
+{
+  "$id": "https://kestiro.io/schemas/cli/memory.export.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Write fix memory as JSON (secrets were removed when it was saved). An export of fix memory, for kestiro memory import. With --output, the usual answer of a command that only does something.",
+  "title": "kestiro memory export --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

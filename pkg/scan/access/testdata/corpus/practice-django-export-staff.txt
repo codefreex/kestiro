@@ -1,0 +1,50 @@
+rule: missing-role-check
+kind: access
+-- backoffice/views.py --
+import csv
+
+from django.contrib.admin.views.decorators import staff_member_required
+from django.contrib.auth.decorators import login_required
+from django.http import HttpResponse
+from django.shortcuts import get_object_or_404, redirect, render
+
+from shop.models import Refund
+
+
+@staff_member_required
+def refund_list(request):
+    return render(request, "backoffice/refunds.html", {"refunds": Refund.objects.filter(approved=False)})
+
+
+-|@login_required
++|@staff_member_required
+def approve_refund(request, pk):
+    refund = get_object_or_404(Refund, pk=pk)
+    refund.approved = True
+    refund.save()
+    return redirect("refund-list")
+
+
+@staff_member_required
+def reject_refund(request, pk):
+    refund = get_object_or_404(Refund, pk=pk)
+    refund.delete()
+    return redirect("refund-list")
+-- backoffice/urls.py --
+from django.urls import path
+
+from . import views
+
+urlpatterns = [
+    path("backoffice/refunds/", views.refund_list, name="refund-list"),
+    path("backoffice/refunds/<int:pk>/approve/", views.approve_refund, name="refund-approve"),
+    path("backoffice/refunds/<int:pk>/reject/", views.reject_refund, name="refund-reject"),
+]
+-- shop/models.py --
+from django.db import models
+
+
+class Refund(models.Model):
+    order = models.ForeignKey("Order", on_delete=models.CASCADE)
+    amount = models.DecimalField(max_digits=8, decimal_places=2)
+    approved = models.BooleanField(default=False)

@@ -1,0 +1,36 @@
+{
+  "$id": "https://kestiro.io/schemas/cli/bench.verify.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Check a result's signature and recompute its numbers from the item results",
+  "properties": {
+    "config_hash": {
+      "type": "string"
+    },
+    "numbers_match": {
+      "type": "boolean"
+    },
+    "problems": {
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "signature": {
+      "type": "string"
+    },
+    "suite": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "numbers_match",
+    "problems",
+    "signature"
+  ],
+  "title": "kestiro bench verify --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

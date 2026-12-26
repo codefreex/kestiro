@@ -1,0 +1,64 @@
+rule: role-from-request
+kind: access
+-- src/main/java/com/shop/User.java --
+package com.shop;
+
+import jakarta.persistence.*;
+
+@Entity
+@Table(name = "users")
+public class User {
+  @Id @GeneratedValue private Long id;
+  private String email;
+  private String passwordHash;
+  private String role;
+
+  public Long getId() { return id; }
+  public void setEmail(String email) { this.email = email; }
+  public void setPasswordHash(String passwordHash) { this.passwordHash = passwordHash; }
+  public void setRole(String value) { role = value; }
+}
+-- src/main/java/com/shop/UserRepository.java --
+package com.shop;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+
+public interface UserRepository extends JpaRepository<User, Long> {
+  boolean existsByEmail(String email);
+}
+-- src/main/java/com/shop/SignupController.java --
+package com.shop;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
+
+@RestController
+@RequestMapping("/api/signup")
+public class SignupController {
+  private final UserRepository users;
+  private final PasswordEncoder encoder;
+
+  public SignupController(UserRepository users, PasswordEncoder encoder) {
+    this.users = users;
+    this.encoder = encoder;
+  }
+
+  public static class SignupForm {
+    public String email;
+    public String password;
+-|    public String role;
+  }
+
+  @PostMapping
+  public Long signup(@RequestBody SignupForm form) {
+    if (users.existsByEmail(form.email)) throw new ResponseStatusException(HttpStatus.CONFLICT);
+    User user = new User();
+    user.setEmail(form.email);
+    user.setPasswordHash(encoder.encode(form.password));
+-|    user.setRole(form.role == null ? "CUSTOMER" : form.role);
++|    user.setRole("CUSTOMER");
+    return users.save(user).getId();
+  }
+}

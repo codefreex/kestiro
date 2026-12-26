@@ -1,0 +1,74 @@
+{
+  "$defs": {
+    "connectors.Status": {
+      "properties": {
+        "account": {
+          "type": "string"
+        },
+        "base_url": {
+          "type": "string"
+        },
+        "category": {
+          "type": "string"
+        },
+        "checked_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "connected": {
+          "type": "boolean"
+        },
+        "default_url": {
+          "type": "string"
+        },
+        "icon": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "needs_url": {
+          "type": "boolean"
+        },
+        "shares_model_key": {
+          "type": "boolean"
+        },
+        "token_help": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "category",
+        "connected",
+        "default_url",
+        "id",
+        "name",
+        "needs_url",
+        "token_help"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/connect.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "items": {
+        "$ref": "#/$defs/connectors.Status"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    {
+      "$ref": "#/$defs/connectors.Status"
+    }
+  ],
+  "description": "Connect code hosts, issue trackers, chat, cloud and other services (the key stays on this computer)",
+  "title": "kestiro connect --json",
+  "x-kestiro-output": "document"
+}

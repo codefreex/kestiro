@@ -1,0 +1,59 @@
+rule: missing-sign-in
+kind: access
+-- src/main/java/fleet/VehicleResource.java --
+package fleet;
+
+import jakarta.annotation.security.RolesAllowed;
+import jakarta.inject.Inject;
+import jakarta.transaction.Transactional;
+import jakarta.ws.rs.*;
+import java.util.List;
+
+@Path("/vehicles")
++|@RolesAllowed("dispatcher")
+public class VehicleResource {
+    @Inject
+    VehicleRepository vehicles;
+
+    @GET
+-|    @RolesAllowed("dispatcher")
+    public List<Vehicle> list() {
+        return vehicles.listAll();
+    }
+
+    @POST
+    @Transactional
+-|    @RolesAllowed("dispatcher")
+    public void add(Vehicle vehicle) {
+        vehicles.persist(vehicle);
+    }
+
+    @DELETE
+    @Path("/{id}")
+    @Transactional
+    public void remove(@PathParam("id") Long id) {
+        vehicles.deleteById(id);
+    }
+}
+-- src/main/java/fleet/VehicleRepository.java --
+package fleet;
+
+import io.quarkus.hibernate.orm.panache.PanacheRepository;
+import jakarta.enterprise.context.ApplicationScoped;
+
+@ApplicationScoped
+public class VehicleRepository implements PanacheRepository<Vehicle> {
+}
+-- src/main/java/fleet/Vehicle.java --
+package fleet;
+
+import jakarta.persistence.*;
+
+@Entity
+public class Vehicle {
+    @Id
+    @GeneratedValue
+    public Long id;
+    public String plate;
+    public String driver;
+}

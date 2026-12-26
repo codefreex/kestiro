@@ -1,0 +1,74 @@
+rule: price-from-request
+kind: logic
+-- src/bookings/booking.entity.ts --
+import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
+
+@Entity()
+export class Booking {
+  @PrimaryGeneratedColumn('uuid') id: string;
+  @Column() guestId: string;
+  @Column() roomId: string;
+  @Column('int') nights: number;
+  @Column('int') totalCents: number;
+}
+-- src/rooms/room.entity.ts --
+import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
+
+@Entity()
+export class Room {
+  @PrimaryGeneratedColumn('uuid') id: string;
+  @Column() name: string;
+  @Column('int') pricePerNight: number;
+}
+-- src/bookings/create-booking.dto.ts --
+import { IsInt, IsUUID, Max, Min } from 'class-validator';
+
+export class CreateBookingDto {
+  @IsUUID() roomId: string;
+  @IsInt() @Min(1) @Max(30) nights: number;
+-|  @IsInt() totalCents: number;
+}
+-- src/bookings/bookings.service.ts --
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { Room } from '../rooms/room.entity';
+import { Booking } from './booking.entity';
+import { CreateBookingDto } from './create-booking.dto';
+
+@Injectable()
+export class BookingsService {
+  constructor(
+    @InjectRepository(Booking) private readonly bookings: Repository<Booking>,
+    @InjectRepository(Room) private readonly rooms: Repository<Room>,
+  ) {}
+
+  async create(guestId: string, dto: CreateBookingDto) {
+    const room = await this.rooms.findOneBy({ id: dto.roomId });
+    if (!room) throw new NotFoundException();
+-|    return this.bookings.save(this.bookings.create({ ...dto, guestId }));
++|    return this.bookings.save(this.bookings.create({ ...dto, guestId, totalCents: room.pricePerNight * dto.nights }));
+  }
+}
+-- src/bookings/bookings.controller.ts --
+import { Body, Controller, Post, Req, UseGuards } from '@nestjs/common';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { BookingsService } from './bookings.service';
+import { CreateBookingDto } from './create-booking.dto';
+
+@Controller('bookings')
+@UseGuards(JwtAuthGuard)
+export class BookingsController {
+  constructor(private readonly service: BookingsService) {}
+
+  @Post()
+  create(@Req() req, @Body() dto: CreateBookingDto) {
+    return this.service.create(req.user.id, dto);
+  }
+}
+-- src/auth/jwt-auth.guard.ts --
+import { Injectable } from '@nestjs/common';
+import { AuthGuard } from '@nestjs/passport';
+
+@Injectable()
+export class JwtAuthGuard extends AuthGuard('jwt') {}

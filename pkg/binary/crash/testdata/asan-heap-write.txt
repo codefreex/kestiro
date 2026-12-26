@@ -1,0 +1,21 @@
+INFO: Seed: 1608565063
+INFO: Loaded 1 modules   (37 inline 8-bit counters)
+#2	INITED cov: 5 ft: 6 corp: 1/1b exec/s: 0 rss: 30Mb
+=================================================================
+==4211==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x602000000018 at pc 0x55c9e0a1b2c4 bp 0x7ffd5a6b1e30 sp 0x7ffd5a6b1e28
+WRITE of size 1 at 0x602000000018 thread T0
+    #0 0x55c9e0a1b2c3 in parse_record /work/src/record.c:41:19
+    #1 0x55c9e0a1b5f0 in parse_file /work/src/record.c:77:9
+    #2 0x55c9e0a1b801 in LLVMFuzzerTestOneInput /work/fuzz/fuzz_record.c:9:3
+    #3 0x55c9e09f0a33 in fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/work/fuzz_record+0x45a33)
+    #4 0x55c9e09da1c2 in fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/work/fuzz_record+0x2f1c2)
+    #5 0x7f2a1c429d8f in __libc_start_call_main csu/../sysdeps/nptl/libc_start_call_main.h:58:16
+
+0x602000000018 is located 0 bytes after 8-byte region [0x602000000010,0x602000000018)
+allocated by thread T0 here:
+    #0 0x55c9e0a1a0be in malloc (/work/fuzz_record+0x6f0be)
+    #1 0x55c9e0a1b210 in parse_record /work/src/record.c:33:22
+
+SUMMARY: AddressSanitizer: heap-buffer-overflow /work/src/record.c:41:19 in parse_record
+==4211==ABORTING
+MS: 1 ChangeByte-; base unit: adc83b19e793491b1c6ea0fd8b46cd9f32e592fc

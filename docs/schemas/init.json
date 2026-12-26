@@ -1,0 +1,113 @@
+{
+  "$defs": {
+    "cli.initOutput": {
+      "properties": {
+        "created": {
+          "type": "boolean"
+        },
+        "model": {
+          "type": "string"
+        },
+        "next": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "path": {
+          "type": "string"
+        },
+        "project": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/config.Project"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "repo_path": {
+          "type": "string"
+        },
+        "repo_settings_ignored": {
+          "type": "boolean"
+        },
+        "updated": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "created",
+        "path",
+        "project"
+      ],
+      "type": "object"
+    },
+    "config.Project": {
+      "properties": {
+        "build_command": {
+          "type": "string"
+        },
+        "entry_points": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "languages": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "package_managers": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "protected_branches": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "root": {
+          "type": "string"
+        },
+        "test_command": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/init.json",
+  "$ref": "#/$defs/cli.initOutput",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Detect the stack and set up Kestiro for this project",
+  "title": "kestiro init --json",
+  "x-kestiro-output": "document"
+}

@@ -1,0 +1,228 @@
+{
+  "$defs": {
+    "validate.Result": {
+      "properties": {
+        "asset_id": {
+          "type": "string"
+        },
+        "cleaned_up": {
+          "type": "boolean"
+        },
+        "counts": {
+          "type": "boolean"
+        },
+        "events": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "expected": {
+          "type": "string"
+        },
+        "expected_layer": {
+          "type": "string"
+        },
+        "expected_layer_name": {
+          "type": "string"
+        },
+        "finding": {
+          "type": "string"
+        },
+        "fix": {
+          "type": "string"
+        },
+        "good": {
+          "type": "boolean"
+        },
+        "id": {
+          "type": "string"
+        },
+        "left_behind": {
+          "type": "string"
+        },
+        "marker": {
+          "type": "string"
+        },
+        "normal": {
+          "type": "boolean"
+        },
+        "noticed_ms": {
+          "type": "integer"
+        },
+        "observed_layer": {
+          "type": "string"
+        },
+        "observed_layer_name": {
+          "type": "string"
+        },
+        "result": {
+          "type": "string"
+        },
+        "result_label": {
+          "type": "string"
+        },
+        "started_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "target": {
+          "type": "string"
+        },
+        "techniques": {
+          "items": {
+            "$ref": "#/$defs/validate.Technique"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "test": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "took_ms": {
+          "type": "integer"
+        },
+        "why": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "cleaned_up",
+        "counts",
+        "expected",
+        "expected_layer",
+        "expected_layer_name",
+        "good",
+        "id",
+        "normal",
+        "result",
+        "result_label",
+        "started_at",
+        "target",
+        "techniques",
+        "test",
+        "title",
+        "took_ms",
+        "why"
+      ],
+      "type": "object"
+    },
+    "validate.Run": {
+      "properties": {
+        "bad": {
+          "type": "integer"
+        },
+        "computer": {
+          "type": "string"
+        },
+        "finished_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "good": {
+          "type": "integer"
+        },
+        "id": {
+          "type": "string"
+        },
+        "not_run": {
+          "type": "integer"
+        },
+        "note": {
+          "type": "string"
+        },
+        "plan_id": {
+          "type": "string"
+        },
+        "results": {
+          "items": {
+            "$ref": "#/$defs/validate.Result"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "schedule_id": {
+          "type": "string"
+        },
+        "signed_by": {
+          "type": "string"
+        },
+        "signed_ref": {
+          "type": "string"
+        },
+        "started_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "started_by": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "bad",
+        "computer",
+        "good",
+        "id",
+        "not_run",
+        "plan_id",
+        "results",
+        "started_at",
+        "started_by",
+        "state"
+      ],
+      "type": "object"
+    },
+    "validate.Technique": {
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "list": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "list",
+        "name"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/coverage.test.show.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/validate.Run"
+    },
+    {
+      "type": "null"
+    }
+  ],
+  "description": "Show one run",
+  "title": "kestiro coverage test show --json",
+  "x-kestiro-output": "document"
+}

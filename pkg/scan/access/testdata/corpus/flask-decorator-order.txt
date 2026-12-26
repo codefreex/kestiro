@@ -1,0 +1,58 @@
+rule: check-without-effect
+kind: access
+-- views.py --
+from functools import wraps
+
+from flask import Blueprint, abort, jsonify, session
+
+from .models import Report, db
+
+bp = Blueprint("reports", __name__, url_prefix="/reports")
+
+
+def signed_in(view):
+    @wraps(view)
+    def wrapper(*args, **kwargs):
+        if "user_id" not in session:
+            abort(401)
+        return view(*args, **kwargs)
+
+    return wrapper
+
+
+@bp.route("/")
+@signed_in
+def index():
+    return jsonify([r.title for r in Report.query.filter_by(user_id=session["user_id"])])
+
+
++|@bp.route("/drafts")
+@signed_in
+-|@bp.route("/all")
+-|def everything():
+-|    return jsonify([{"title": r.title, "user": r.user_id} for r in Report.query.all()])
++|def drafts():
++|    return jsonify([r.title for r in Report.query.filter_by(user_id=session["user_id"], draft=True)])
+-- models.py --
+from flask_sqlalchemy import SQLAlchemy
+
+db = SQLAlchemy()
+
+
+class Report(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    title = db.Column(db.String(200))
++|    draft = db.Column(db.Boolean)
+    user_id = db.Column(db.Integer)
+-- __init__.py --
+from flask import Flask
+
+from .models import db
+from .views import bp
+
+
+def create_app():
+    app = Flask(__name__)
+    db.init_app(app)
+    app.register_blueprint(bp)
+    return app

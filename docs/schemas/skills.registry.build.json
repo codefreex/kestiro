@@ -1,0 +1,168 @@
+{
+  "$defs": {
+    "registry.File": {
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "size": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "path",
+        "sha256",
+        "size"
+      ],
+      "type": "object"
+    },
+    "registry.Index": {
+      "properties": {
+        "expires_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "format": {
+          "type": "string"
+        },
+        "issued_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/registry.Item"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "revoked": {
+          "items": {
+            "$ref": "#/$defs/registry.Revocation"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "serial": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "expires_at",
+        "format",
+        "issued_at",
+        "items",
+        "name",
+        "revoked",
+        "serial"
+      ],
+      "type": "object"
+    },
+    "registry.Item": {
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "digest": {
+          "type": "string"
+        },
+        "files": {
+          "items": {
+            "$ref": "#/$defs/registry.File"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "licence": {
+          "type": "string"
+        },
+        "min_level": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "tools": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "description",
+        "digest",
+        "files",
+        "id",
+        "kind",
+        "name",
+        "path",
+        "version"
+      ],
+      "type": "object"
+    },
+    "registry.Revocation": {
+      "properties": {
+        "digest": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "digest",
+        "id",
+        "kind",
+        "reason"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/skills.registry.build.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/registry.Index"
+    },
+    {
+      "type": "null"
+    }
+  ],
+  "description": "Write the index of a registry folder (then sign it)",
+  "title": "kestiro skills registry build --json",
+  "x-kestiro-output": "document"
+}

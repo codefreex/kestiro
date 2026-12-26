@@ -1,0 +1,121 @@
+{
+  "$defs": {
+    "cli.usageStatus": {
+      "properties": {
+        "example": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/usage.Report"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "last_sent": {
+          "type": "string"
+        },
+        "never_sent": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "on": {
+          "type": "boolean"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "sent_to": {
+          "type": "string"
+        },
+        "would_send": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/usage.Report"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "never_sent",
+        "on",
+        "sent_to"
+      ],
+      "type": "object"
+    },
+    "usage.Event": {
+      "properties": {
+        "command": {
+          "type": "string"
+        },
+        "day": {
+          "type": "string"
+        },
+        "duration": {
+          "type": "string"
+        },
+        "exit_code": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "command",
+        "day",
+        "duration",
+        "exit_code"
+      ],
+      "type": "object"
+    },
+    "usage.Report": {
+      "properties": {
+        "arch": {
+          "type": "string"
+        },
+        "events": {
+          "items": {
+            "$ref": "#/$defs/usage.Event"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "format": {
+          "type": "integer"
+        },
+        "install_id": {
+          "type": "string"
+        },
+        "os": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "arch",
+        "events",
+        "format",
+        "install_id",
+        "os",
+        "version"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/usage-data.show.json",
+  "$ref": "#/$defs/cli.usageStatus",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Show the setting and exactly what is sent",
+  "title": "kestiro usage-data show --json",
+  "x-kestiro-output": "document"
+}

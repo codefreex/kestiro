@@ -1,0 +1,359 @@
+openapi: 3.1.0
+info:
+  title: Kestiro local API, alerts (fragment)
+  version: "0.1.0"
+  summary: Who is told, where, about what and when.
+  description: |
+    A fragment of `docs/api/local-api.openapi.yaml`, following all of its conventions (see the
+    description of `missions.openapi.yaml` in this folder for the list). Handlers are registered in
+    `mountAlerts` (`cli/internal/api/h_alerts.go`).
+
+    When an agent waits for an answer, everyone who may answer is told at once on every channel that
+    gets approvals, again before the time runs out, and once more when nobody answered and the action
+    was denied. The text says what the agent wants to do, the risk and the time left, and never holds
+    a secret. Other alerts are grouped, and held back in quiet hours unless they are urgent.
+
+    Only a person can choose where alerts go. Channel secrets are written to the key store and never
+    returned. Alerts are kept in a queue on this computer, so one that could not be delivered is sent
+    again later, also by another Kestiro program.
+  license:
+    name: Apache-2.0
+    identifier: Apache-2.0
+x-kestiro-fragment:
+  work_package: w1-alerts-jobs
+  mount: mountAlerts
+  path_prefixes: [/alerts]
+servers:
+  - url: http://127.0.0.1:7420/api/v1
+security:
+  - session: []
+    sessionSecret: []
+tags:
+  - name: alerts
+
+paths:
+  /alerts:
+    get:
+      tags: [alerts]
+      operationId: getAlerts
+      x-kestiro-status: implemented
+      summary: Where alerts go, which ones, when, and who may answer them. Secrets are never part of it.
+      responses:
+        "200":
+          description: The alert settings.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AlertsView" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /alerts/rules:
+    put:
+      tags: [alerts]
+      operationId: setAlertRules
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: Quiet hours, grouping, reminders and due dates. They apply to every channel.
+      parameters:
+        - { $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AlertRules" }
+      responses:
+        "200":
+          description: Saved.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AlertRules" }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        "422": { $ref: "../local-api.openapi.yaml#/components/responses/Invalid" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /alerts/channels:
+    post:
+      tags: [alerts]
+      operationId: addAlertChannel
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: Add a channel. Secrets go to the key store; a new webhook answers with its signing secret once.
+      parameters:
+        - { $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AlertChannelInput" }
+      responses:
+        "201":
+          description: Added.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AlertChannelSaved" }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        "422": { $ref: "../local-api.openapi.yaml#/components/responses/Invalid" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /alerts/channels/{alert_channel_id}:
+    parameters:
+      - $ref: "#/components/parameters/AlertChannelId"
+    patch:
+      tags: [alerts]
+      operationId: changeAlertChannel
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: Change a channel. Fields and secrets left out keep their value.
+      parameters:
+        - { $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AlertChannelInput" }
+      responses:
+        "200":
+          description: Changed.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AlertChannelSaved" }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        "422": { $ref: "../local-api.openapi.yaml#/components/responses/Invalid" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+    delete:
+      tags: [alerts]
+      operationId: removeAlertChannel
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: Remove a channel and its secrets.
+      parameters:
+        - { $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader" }
+      responses:
+        "204": { description: Removed. }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        "409": { $ref: "../local-api.openapi.yaml#/components/responses/Conflict" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /alerts/channels/{alert_channel_id}/test:
+    parameters:
+      - $ref: "#/components/parameters/AlertChannelId"
+    post:
+      tags: [alerts]
+      operationId: testAlertChannel
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: Send a test alert to one channel now.
+      parameters:
+        - { $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader" }
+      responses:
+        "200":
+          description: Whether the service took it.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AlertTestResult" }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        "422": { $ref: "../local-api.openapi.yaml#/components/responses/Invalid" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /alerts/sent:
+    get:
+      tags: [alerts]
+      operationId: listSentAlerts
+      x-kestiro-status: implemented
+      summary: The last messages, sent or failed, newest first. With approval_id, every alert about that approval, oldest first.
+      parameters:
+        - { name: approval_id, in: query, required: false, schema: { type: string } }
+      responses:
+        "200":
+          description: The messages.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/AlertSent" } }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /alerts/people/{approver_name}:
+    parameters:
+      - $ref: "#/components/parameters/ApproverName"
+    put:
+      tags: [alerts]
+      operationId: saveApprover
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: Add or change a person who may answer held actions.
+      parameters:
+        - { $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApproverInput" }
+      responses:
+        "200":
+          description: Saved.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Approver" }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        "422": { $ref: "../local-api.openapi.yaml#/components/responses/Invalid" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+    delete:
+      tags: [alerts]
+      operationId: removeApprover
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: Remove a person. They are not told any more and cannot answer from Slack.
+      parameters:
+        - { $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader" }
+      responses:
+        "204": { description: Removed. }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+
+components:
+  parameters:
+    AlertChannelId:
+      { name: alert_channel_id, in: path, required: true, schema: { type: string } }
+    ApproverName:
+      { name: approver_name, in: path, required: true, schema: { type: string } }
+
+  schemas:
+    AlertChannelSettings:
+      type: object
+      description: What a channel needs that is not secret. Which fields matter depends on its kind.
+      properties:
+        label: { type: string, description: "The name people see." }
+        host: { type: string, description: "email: the mail server." }
+        port: { type: integer }
+        security: { type: string, enum: ["", starttls, tls], description: "email: how the connection is encrypted." }
+        username: { type: string }
+        from: { type: string }
+        to: { type: array, items: { type: string } }
+        url: { type: string, description: "webhook: the address that takes the signed alerts." }
+        slack_channel: { type: string, description: "slack-app: the Slack channel the app posts in." }
+        env:
+          type: object
+          description: "Secret name to the environment variable it is read from each time, instead of the key store."
+          additionalProperties: { type: string }
+    AlertDelivery:
+      type: object
+      required: [event_type, ok, at]
+      properties:
+        event_type: { type: string }
+        ok: { type: boolean }
+        error: { type: string }
+        at: { type: string, format: date-time }
+    AlertChannel:
+      type: object
+      required: [id, kind, kind_label, name, enabled, categories, ignore_quiet, settings, from_file]
+      properties:
+        id: { type: string }
+        kind: { type: string, enum: [slack, slack-app, teams, discord, email, webhook, pagerduty, desktop] }
+        kind_label: { type: string }
+        name: { type: string }
+        enabled: { type: boolean }
+        categories: { type: array, items: { type: string }, description: "The alert groups it gets (see `categories`)." }
+        ignore_quiet: { type: boolean, description: "Send in quiet hours too." }
+        settings: { $ref: "#/components/schemas/AlertChannelSettings" }
+        from_file: { type: boolean, description: "Named in the Kestiro settings file, so it cannot be removed here." }
+        problem: { type: string, description: "Why it cannot send yet." }
+        last_delivery: { $ref: "#/components/schemas/AlertDelivery" }
+    AlertChannelInput:
+      type: object
+      properties:
+        kind: { type: string, description: "Needed for a new channel; cannot be changed later." }
+        enabled: { type: boolean }
+        categories: { type: array, items: { type: string } }
+        ignore_quiet: { type: boolean }
+        settings: { $ref: "#/components/schemas/AlertChannelSettings" }
+        secrets:
+          type: object
+          writeOnly: true
+          description: "For example `url` for Slack, `password` for email. Never returned."
+          additionalProperties: { type: string }
+    AlertChannelSaved:
+      type: object
+      required: [channel]
+      properties:
+        channel: { $ref: "#/components/schemas/AlertChannel" }
+        signing_secret: { type: string, description: "The new secret of a webhook, shown once so its receiver can check the signature." }
+    AlertCategory:
+      type: object
+      required: [id, label, about, default]
+      properties:
+        id: { type: string }
+        label: { type: string }
+        about: { type: string }
+        default: { type: boolean, description: "A new channel gets it." }
+    AlertQuietHours:
+      type: object
+      required: [enabled, from, to, hold_urgent]
+      properties:
+        enabled: { type: boolean }
+        from: { type: string, description: "24-hour time, for example 22:00." }
+        to: { type: string }
+        zone: { type: string, description: "Time zone name; empty is this computer's." }
+        hold_urgent: { type: boolean, description: "Hold back urgent alerts too. Held actions always go out." }
+    AlertDueDays:
+      type: object
+      required: [critical, high, medium, low]
+      description: Days to fix a finding, by severity. 0 means no due date.
+      properties:
+        critical: { type: integer, minimum: 0 }
+        high: { type: integer, minimum: 0 }
+        medium: { type: integer, minimum: 0 }
+        low: { type: integer, minimum: 0 }
+    AlertRules:
+      type: object
+      required: [quiet, group_seconds, max_per_minute, reminder_minutes, due_days]
+      properties:
+        quiet: { $ref: "#/components/schemas/AlertQuietHours" }
+        group_seconds: { type: integer, minimum: 0, description: "How long alerts that are not urgent wait for others, to go out as one message." }
+        max_per_minute: { type: integer, minimum: 1, description: "Most messages a minute to one channel. The rest is sent as one summary." }
+        reminder_minutes: { type: integer, minimum: 0, description: "How long before a held action is denied the reminder goes out." }
+        console_url: { type: string, description: "Address links in alerts lead to, when people reach the console at another one." }
+        due_days: { $ref: "#/components/schemas/AlertDueDays" }
+    Approver:
+      type: object
+      required: [name, roles]
+      properties:
+        name: { type: string, description: "The name Guard policies use and the audit trail shows." }
+        email: { type: string }
+        slack_team: { type: string }
+        slack_user: { type: string, description: "Slack member id. Only this member can answer as this person." }
+        roles: { type: array, items: { type: string } }
+    ApproverInput:
+      type: object
+      properties:
+        email: { type: string }
+        slack_team: { type: string }
+        slack_user: { type: string }
+        roles: { type: array, items: { type: string } }
+    AlertsView:
+      type: object
+      required: [channels, rules, categories, people, waiting]
+      properties:
+        channels: { type: array, items: { $ref: "#/components/schemas/AlertChannel" } }
+        rules: { $ref: "#/components/schemas/AlertRules" }
+        categories: { type: array, items: { $ref: "#/components/schemas/AlertCategory" } }
+        people: { type: array, items: { $ref: "#/components/schemas/Approver" } }
+        waiting: { type: integer, minimum: 0, description: "Alerts that are not sent yet." }
+    AlertTestResult:
+      type: object
+      required: [ok, message]
+      properties:
+        ok: { type: boolean }
+        message: { type: string }
+    AlertSent:
+      type: object
+      required: [channel, channel_name, event_type, ok, waiting, attempts, at]
+      properties:
+        channel: { type: string }
+        channel_name: { type: string }
+        event_type: { type: string }
+        title: { type: string }
+        ok: { type: boolean }
+        waiting: { type: boolean, description: Still to be sent, or to be tried again. }
+        attempts: { type: integer }
+        error: { type: string }
+        at: { type: string, format: date-time }

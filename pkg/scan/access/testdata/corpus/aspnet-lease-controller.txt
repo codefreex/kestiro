@@ -1,0 +1,82 @@
+rule: missing-sign-in
+kind: access
+-- Controllers/LeasesController.cs --
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Rentals.Data;
+
+namespace Rentals.Controllers;
+
+[ApiController]
++|[Authorize]
+[Route("api/[controller]")]
+public class LeasesController : ControllerBase
+{
+    private readonly RentalsContext _db;
+
+    public LeasesController(RentalsContext db) => _db = db;
+
+    [HttpGet]
+-|    [Authorize]
+    public async Task<ActionResult<IEnumerable<Lease>>> GetLeases()
+    {
+        var landlord = User.Identity!.Name;
+        return await _db.Leases.Where(l => l.Landlord == landlord).ToListAsync();
+    }
+
+    [HttpPost]
+-|    [Authorize]
+    public async Task<IActionResult> Create(LeaseInput input)
+    {
+        _db.Leases.Add(new Lease { Landlord = User.Identity!.Name!, Tenant = input.Tenant, Rent = input.Rent });
+        await _db.SaveChangesAsync();
+        return Created();
+    }
+
+    [HttpDelete("{id}")]
+    public async Task<IActionResult> Delete(int id)
+    {
+        var lease = await _db.Leases.FindAsync(id);
+-|        if (lease == null) return NotFound();
++|        if (lease == null || lease.Landlord != User.Identity!.Name) return NotFound();
+        _db.Leases.Remove(lease);
+        await _db.SaveChangesAsync();
+        return NoContent();
+    }
+}
+
+public record LeaseInput(string Tenant, decimal Rent);
+-- Data/RentalsContext.cs --
+using Microsoft.EntityFrameworkCore;
+
+namespace Rentals.Data;
+
+public class Lease
+{
+    public int Id { get; set; }
+    public string Landlord { get; set; } = "";
+    public string Tenant { get; set; } = "";
+    public decimal Rent { get; set; }
+}
+
+public class RentalsContext : DbContext
+{
+    public RentalsContext(DbContextOptions<RentalsContext> options) : base(options) { }
+    public DbSet<Lease> Leases => Set<Lease>();
+}
+-- Program.cs --
+using Microsoft.EntityFrameworkCore;
+using Rentals.Data;
+
+var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddDbContext<RentalsContext>(o => o.UseSqlite("Data Source=rentals.db"));
+builder.Services.AddAuthentication().AddJwtBearer();
+builder.Services.AddAuthorization();
+builder.Services.AddControllers();
+
+var app = builder.Build();
+app.UseAuthentication();
+app.UseAuthorization();
+app.MapControllers();
+app.Run();

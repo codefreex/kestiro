@@ -1,0 +1,26 @@
+rule: price-from-request
+kind: logic
+-- app/rooms/[id]/actions.ts --
+'use server'
+import { auth } from '@clerk/nextjs/server'
+import { redirect } from 'next/navigation'
+import { prisma } from '@/lib/prisma'
+import { stripe } from '@/lib/stripe'
+
+export async function bookRoom(formData: FormData) {
+  const { userId } = await auth()
+  if (!userId) redirect('/sign-in')
+  const roomId = String(formData.get('roomId'))
+  const nights = Math.max(1, Math.trunc(Number(formData.get('nights'))))
+-|  const pricePerNight = Number(formData.get('pricePerNight'))
++|  const room = await prisma.room.findUniqueOrThrow({ where: { id: roomId } })
++|  const pricePerNight = room.pricePerNight
+  const total = nights * pricePerNight
+  const booking = await prisma.booking.create({ data: { roomId, userId, nights, total } })
+  const session = await stripe.checkout.sessions.create({
+    mode: 'payment',
+    line_items: [{ quantity: 1, price_data: { currency: 'usd', unit_amount: total * 100, product_data: { name: 'Room' } } }],
+    success_url: `${process.env.APP_URL}/bookings/${booking.id}`,
+  })
+  redirect(session.url!)
+}

@@ -1,0 +1,26 @@
+rule: other-users-record
+kind: access
+-- main.py --
+import jwt, os
+from fastapi import FastAPI, Depends, Header, HTTPException
+from sqlalchemy.orm import Session
+from db import get_db
+from models import Note
+app = FastAPI()
+def get_user_id(authorization: str = Header(...)):
+    scheme, _, token = authorization.partition(" ")
+    if scheme.lower() != "bearer":
+        raise HTTPException(401)
+    try:
+        return jwt.decode(token, os.environ["K"], algorithms=["HS256"])["sub"]
+    except jwt.PyJWTError:
+        raise HTTPException(401)
+
+@app.get("/notes")
+def notes(uid: str = Depends(get_user_id), db: Session = Depends(get_db)):
+    return db.query(Note).filter(Note.user_id == uid).all()
+
+@app.get("/notes/{nid}")
+def note(nid: int, uid: str = Depends(get_user_id), db: Session = Depends(get_db)):
+-|    return db.query(Note).filter(Note.id == nid).first()
++|    return db.query(Note).filter(Note.id == nid, Note.user_id == uid).first()

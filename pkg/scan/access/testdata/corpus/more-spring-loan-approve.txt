@@ -1,0 +1,142 @@
+rule: missing-role-check
+kind: access
+-- src/main/java/bank/LoanController.java --
+package bank;
+
+import java.security.Principal;
+import java.util.List;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
+
+@RestController
+@RequestMapping("/loans")
+public class LoanController {
+    private final LoanService loans;
+
+    public LoanController(LoanService loans) {
+        this.loans = loans;
+    }
+
+    @PostMapping
+    public Loan request(@RequestBody LoanRequest body, Principal principal) {
+        return loans.request(principal.getName(), body.amount());
+    }
+
+    @GetMapping
+    public List<Loan> mine(Principal principal) {
+        return loans.of(principal.getName());
+    }
+
+    @GetMapping("/open")
+    @PreAuthorize("hasRole('OFFICER')")
+    public List<Loan> open() {
+        return loans.open();
+    }
+
+    @PutMapping("/{id}/approve")
++|    @PreAuthorize("hasRole('OFFICER')")
+    public Loan approve(@PathVariable Long id, Principal principal) {
+        return loans.approve(id, principal.getName());
+    }
+}
+-- src/main/java/bank/LoanService.java --
+package bank;
+
+import java.math.BigDecimal;
+import java.util.List;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class LoanService {
+    private final LoanRepository repository;
+
+    public LoanService(LoanRepository repository) {
+        this.repository = repository;
+    }
+
+    public Loan request(String customer, BigDecimal amount) {
+        Loan loan = new Loan();
+        loan.setCustomer(customer);
+        loan.setAmount(amount);
+        loan.setState(LoanState.REQUESTED);
+        return repository.save(loan);
+    }
+
+    public List<Loan> of(String customer) {
+        return repository.findByCustomer(customer);
+    }
+
+    public List<Loan> open() {
+        return repository.findByState(LoanState.REQUESTED);
+    }
+
+    @Transactional
+    public Loan approve(Long id, String officer) {
+        Loan loan = repository.findById(id).orElseThrow();
+        loan.setState(LoanState.APPROVED);
+        loan.setDecidedBy(officer);
+        return repository.save(loan);
+    }
+}
+-- src/main/java/bank/Loan.java --
+package bank;
+
+import jakarta.persistence.*;
+import java.math.BigDecimal;
+import lombok.Data;
+
+@Entity
+@Data
+public class Loan {
+    @Id @GeneratedValue
+    private Long id;
+    private String customer;
+    private BigDecimal amount;
+    @Enumerated(EnumType.STRING)
+    private LoanState state;
+    private String decidedBy;
+}
+-- src/main/java/bank/LoanState.java --
+package bank;
+
+public enum LoanState { REQUESTED, APPROVED, DECLINED }
+-- src/main/java/bank/LoanRequest.java --
+package bank;
+
+import jakarta.validation.constraints.Positive;
+import java.math.BigDecimal;
+
+public record LoanRequest(@Positive BigDecimal amount) {}
+-- src/main/java/bank/LoanRepository.java --
+package bank;
+
+import java.util.List;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+public interface LoanRepository extends JpaRepository<Loan, Long> {
+    List<Loan> findByCustomer(String customer);
+    List<Loan> findByState(LoanState state);
+}
+-- src/main/java/bank/SecurityConfig.java --
+package bank;
+
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.security.config.Customizer;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.web.SecurityFilterChain;
+
+@Configuration
+@EnableMethodSecurity
+public class SecurityConfig {
+    @Bean
+    SecurityFilterChain chain(HttpSecurity http) throws Exception {
+        return http.authorizeHttpRequests(a -> a.anyRequest().authenticated())
+            .oauth2ResourceServer(o -> o.jwt(Customizer.withDefaults()))
+            .csrf(c -> c.disable()).build();
+    }
+}

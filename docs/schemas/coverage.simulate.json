@@ -1,0 +1,172 @@
+{
+  "$defs": {
+    "dome.ReplayAction": {
+      "properties": {
+        "action": {
+          "type": "string"
+        },
+        "adapter": {
+          "type": "string"
+        },
+        "effective": {
+          "type": "string"
+        },
+        "event_label": {
+          "type": "string"
+        },
+        "event_time": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "event_type": {
+          "type": "string"
+        },
+        "false_action": {
+          "type": "boolean"
+        },
+        "outcome": {
+          "type": "string"
+        },
+        "reasons": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "requested": {
+          "type": "string"
+        },
+        "step": {
+          "type": "integer"
+        },
+        "target": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "action",
+        "adapter",
+        "effective",
+        "event_time",
+        "event_type",
+        "false_action",
+        "outcome",
+        "requested",
+        "step"
+      ],
+      "type": "object"
+    },
+    "dome.ReplayReport": {
+      "properties": {
+        "actions": {
+          "items": {
+            "$ref": "#/$defs/dome.ReplayAction"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "assumed_production_raise": {
+          "type": "boolean"
+        },
+        "environment": {
+          "type": "string"
+        },
+        "events_in_window": {
+          "type": "integer"
+        },
+        "events_that_trigger": {
+          "type": "integer"
+        },
+        "false_actions": {
+          "type": "integer"
+        },
+        "format": {
+          "type": "string"
+        },
+        "from": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "generated_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "impact_limit_hits": {
+          "type": "integer"
+        },
+        "playbook": {
+          "type": "string"
+        },
+        "playbook_level": {
+          "type": "string"
+        },
+        "playbook_sha256": {
+          "type": "string"
+        },
+        "skipped": {
+          "type": "integer"
+        },
+        "to": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "tool_version": {
+          "type": "string"
+        },
+        "vendor_calls": {
+          "type": "integer"
+        },
+        "would_act_automatically": {
+          "type": "integer"
+        },
+        "would_ask_a_person": {
+          "type": "integer"
+        },
+        "would_only_suggest": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "actions",
+        "assumed_production_raise",
+        "environment",
+        "events_in_window",
+        "events_that_trigger",
+        "false_actions",
+        "format",
+        "from",
+        "generated_at",
+        "impact_limit_hits",
+        "playbook",
+        "playbook_level",
+        "playbook_sha256",
+        "skipped",
+        "to",
+        "tool_version",
+        "vendor_calls",
+        "would_act_automatically",
+        "would_ask_a_person",
+        "would_only_suggest"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/coverage.simulate.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/dome.ReplayReport"
+    },
+    {
+      "type": "null"
+    }
+  ],
+  "description": "Safety replay: what a playbook would have done over past events",
+  "title": "kestiro coverage simulate --json",
+  "x-kestiro-output": "document"
+}

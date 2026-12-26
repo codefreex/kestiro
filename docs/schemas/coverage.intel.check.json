@@ -1,0 +1,525 @@
+{
+  "$defs": {
+    "ti.Advisory": {
+      "properties": {
+        "affected": {
+          "items": {
+            "$ref": "#/$defs/ti.Affected"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "aliases": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "cvss_score": {
+          "type": "number"
+        },
+        "cvss_vector": {
+          "type": "string"
+        },
+        "cwes": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "details": {
+          "type": "string"
+        },
+        "epss": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ti.EPSS"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "kev": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ti.KEV"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "modified": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "published": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "references": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "severity": {
+          "type": "string"
+        },
+        "sources": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "summary": {
+          "type": "string"
+        },
+        "withdrawn": {
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "sources"
+      ],
+      "type": "object"
+    },
+    "ti.Affected": {
+      "properties": {
+        "ecosystem": {
+          "type": "string"
+        },
+        "package": {
+          "type": "string"
+        },
+        "ranges": {
+          "items": {
+            "$ref": "#/$defs/ti.Range"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "versions": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "ecosystem",
+        "package"
+      ],
+      "type": "object"
+    },
+    "ti.Alert": {
+      "properties": {
+        "acknowledged_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "advisory": {
+          "type": "string"
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "ecosystem": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "package": {
+          "type": "string"
+        },
+        "priority": {
+          "type": "string"
+        },
+        "project": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "signal_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "advisory",
+        "created_at",
+        "ecosystem",
+        "id",
+        "package",
+        "priority",
+        "project",
+        "reason",
+        "signal_at",
+        "title",
+        "version"
+      ],
+      "type": "object"
+    },
+    "ti.Component": {
+      "properties": {
+        "dev": {
+          "type": "boolean"
+        },
+        "direct": {
+          "type": "boolean"
+        },
+        "ecosystem": {
+          "type": "string"
+        },
+        "file": {
+          "type": "string"
+        },
+        "line": {
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "direct",
+        "ecosystem",
+        "file",
+        "name",
+        "version"
+      ],
+      "type": "object"
+    },
+    "ti.EPSS": {
+      "properties": {
+        "cve": {
+          "type": "string"
+        },
+        "date": {
+          "type": "string"
+        },
+        "percentile": {
+          "type": "number"
+        },
+        "score": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "cve",
+        "percentile",
+        "score"
+      ],
+      "type": "object"
+    },
+    "ti.Event": {
+      "properties": {
+        "fixed": {
+          "type": "string"
+        },
+        "introduced": {
+          "type": "string"
+        },
+        "last_affected": {
+          "type": "string"
+        },
+        "limit": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "ti.Factor": {
+      "properties": {
+        "detail": {
+          "type": "string"
+        },
+        "effect": {
+          "type": "number"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "detail",
+        "effect",
+        "kind",
+        "name"
+      ],
+      "type": "object"
+    },
+    "ti.IngestStats": {
+      "properties": {
+        "known_exploited": {
+          "type": "integer"
+        },
+        "merged": {
+          "type": "integer"
+        },
+        "new": {
+          "type": "integer"
+        },
+        "new_known_exploited": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "records_total": {
+          "type": "integer"
+        },
+        "scores": {
+          "type": "integer"
+        },
+        "source": {
+          "type": "string"
+        },
+        "updated": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "known_exploited",
+        "merged",
+        "new",
+        "records_total",
+        "scores",
+        "source",
+        "updated"
+      ],
+      "type": "object"
+    },
+    "ti.KEV": {
+      "properties": {
+        "cve": {
+          "type": "string"
+        },
+        "date_added": {
+          "type": "string"
+        },
+        "due_date": {
+          "type": "string"
+        },
+        "known_ransomware": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string"
+        },
+        "product": {
+          "type": "string"
+        },
+        "required_action": {
+          "type": "string"
+        },
+        "short_description": {
+          "type": "string"
+        },
+        "vendor_project": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "cve"
+      ],
+      "type": "object"
+    },
+    "ti.Match": {
+      "properties": {
+        "advisory": {
+          "$ref": "#/$defs/ti.Advisory"
+        },
+        "component": {
+          "$ref": "#/$defs/ti.Component"
+        },
+        "exposure_score": {
+          "type": "number"
+        },
+        "factors": {
+          "items": {
+            "$ref": "#/$defs/ti.Factor"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "fixed_version": {
+          "type": "string"
+        },
+        "priority": {
+          "type": "string"
+        },
+        "reach": {
+          "type": "string"
+        },
+        "severity": {
+          "type": "string"
+        },
+        "upgrade": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "advisory",
+        "component",
+        "exposure_score",
+        "factors",
+        "priority",
+        "reach",
+        "severity"
+      ],
+      "type": "object"
+    },
+    "ti.Range": {
+      "properties": {
+        "events": {
+          "items": {
+            "$ref": "#/$defs/ti.Event"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "expr": {
+          "type": "string"
+        },
+        "fixed": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    },
+    "ti.SyncResult": {
+      "properties": {
+        "error": {
+          "type": "string"
+        },
+        "skipped": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        },
+        "stats": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ti.IngestStats"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "source"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/coverage.intel.check.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Match advisories to this project's dependencies",
+  "properties": {
+    "dependencies": {
+      "type": "integer"
+    },
+    "finding_ids": {
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "matches": {
+      "items": {
+        "$ref": "#/$defs/ti.Match"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "new_alerts": {
+      "items": {
+        "$ref": "#/$defs/ti.Alert"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "sync": {
+      "items": {
+        "$ref": "#/$defs/ti.SyncResult"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "dependencies",
+    "finding_ids",
+    "matches",
+    "new_alerts"
+  ],
+  "title": "kestiro coverage intel check --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

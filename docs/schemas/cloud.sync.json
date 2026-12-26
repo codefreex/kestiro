@@ -1,0 +1,81 @@
+{
+  "$defs": {
+    "gateway.CloudSyncResult": {
+      "properties": {
+        "active_in_cloud": {
+          "type": "integer"
+        },
+        "resumed": {
+          "items": {
+            "$ref": "#/$defs/killswitch.Entry"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "stopped": {
+          "items": {
+            "$ref": "#/$defs/killswitch.Entry"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "active_in_cloud",
+        "resumed",
+        "stopped"
+      ],
+      "type": "object"
+    },
+    "killswitch.Entry": {
+      "properties": {
+        "active": {
+          "type": "boolean"
+        },
+        "actor": {
+          "type": "string"
+        },
+        "changed_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "hard": {
+          "type": "boolean"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "scope": {
+          "type": "string"
+        },
+        "target": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "active",
+        "changed_at",
+        "scope",
+        "target"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/cloud.sync.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/gateway.CloudSyncResult"
+    },
+    {
+      "type": "null"
+    }
+  ],
+  "description": "Apply stops and policies from Kestiro Cloud to this machine now",
+  "title": "kestiro cloud sync --json",
+  "x-kestiro-output": "document"
+}

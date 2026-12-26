@@ -1,0 +1,46 @@
+rule: other-users-record
+kind: logic
+-- src/main/kotlin/desk/TicketController.kt --
+package desk
+
+import org.springframework.http.HttpStatus
+import org.springframework.web.bind.annotation.*
+import org.springframework.web.server.ResponseStatusException
+import java.security.Principal
+
+data class Reply(val text: String)
+
+@RestController
+@RequestMapping("/tickets")
+class TicketController(private val tickets: TicketRepository) {
+
+    @GetMapping
+    fun mine(principal: Principal) = tickets.findAllByReporter(principal.name)
+
+    @PostMapping("/{id}/close")
+    fun close(@PathVariable id: Long, principal: Principal): Ticket {
+        val ticket = tickets.findById(id).orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND) }
++|        if (ticket.reporter != principal.name) throw ResponseStatusException(HttpStatus.FORBIDDEN)
+        ticket.closed = true
+        return tickets.save(ticket)
+    }
+}
+-- src/main/kotlin/desk/Ticket.kt --
+package desk
+
+import jakarta.persistence.Entity
+import jakarta.persistence.GeneratedValue
+import jakarta.persistence.Id
+import org.springframework.data.jpa.repository.JpaRepository
+
+@Entity
+class Ticket(
+    @Id @GeneratedValue var id: Long? = null,
+    var reporter: String,
+    var subject: String,
+    var closed: Boolean = false,
+)
+
+interface TicketRepository : JpaRepository<Ticket, Long> {
+    fun findAllByReporter(reporter: String): List<Ticket>
+}

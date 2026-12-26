@@ -1,0 +1,83 @@
+{
+  "$defs": {
+    "rewind.SessionSummary": {
+      "properties": {
+        "actor": {
+          "type": "string"
+        },
+        "changes": {
+          "type": "integer"
+        },
+        "deletes": {
+          "type": "integer"
+        },
+        "first": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "inserts": {
+          "type": "integer"
+        },
+        "last": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "new_changes": {
+          "type": "integer"
+        },
+        "recovery_id": {
+          "type": "string"
+        },
+        "recovery_unfinished": {
+          "type": "boolean"
+        },
+        "schema_changes": {
+          "type": "integer"
+        },
+        "session_id": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        },
+        "tables": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "updates": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "actor",
+        "changes",
+        "deletes",
+        "first",
+        "inserts",
+        "last",
+        "session_id",
+        "source",
+        "tables",
+        "updates"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/recover.store.sessions.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "List agent sessions that changed the store",
+  "items": {
+    "$ref": "#/$defs/rewind.SessionSummary"
+  },
+  "title": "kestiro recover store sessions --json",
+  "type": [
+    "array",
+    "null"
+  ],
+  "x-kestiro-output": "document"
+}

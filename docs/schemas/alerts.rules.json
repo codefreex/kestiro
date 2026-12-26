@@ -1,0 +1,89 @@
+{
+  "$defs": {
+    "notify.DueDays": {
+      "properties": {
+        "critical": {
+          "type": "integer"
+        },
+        "high": {
+          "type": "integer"
+        },
+        "low": {
+          "type": "integer"
+        },
+        "medium": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "critical",
+        "high",
+        "low",
+        "medium"
+      ],
+      "type": "object"
+    },
+    "notify.Quiet": {
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "from": {
+          "type": "string"
+        },
+        "hold_urgent": {
+          "type": "boolean"
+        },
+        "to": {
+          "type": "string"
+        },
+        "zone": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "enabled",
+        "from",
+        "hold_urgent",
+        "to"
+      ],
+      "type": "object"
+    },
+    "notify.Settings": {
+      "properties": {
+        "console_url": {
+          "type": "string"
+        },
+        "due_days": {
+          "$ref": "#/$defs/notify.DueDays"
+        },
+        "group_seconds": {
+          "type": "integer"
+        },
+        "max_per_minute": {
+          "type": "integer"
+        },
+        "quiet": {
+          "$ref": "#/$defs/notify.Quiet"
+        },
+        "reminder_minutes": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "due_days",
+        "group_seconds",
+        "max_per_minute",
+        "quiet",
+        "reminder_minutes"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/alerts.rules.json",
+  "$ref": "#/$defs/notify.Settings",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Show or change quiet hours, grouping, reminders and due dates",
+  "title": "kestiro alerts rules --json",
+  "x-kestiro-output": "document"
+}

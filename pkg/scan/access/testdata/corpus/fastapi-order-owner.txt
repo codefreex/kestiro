@@ -1,0 +1,69 @@
+rule: other-users-record
+kind: logic
+-- main.py --
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, FastAPI, HTTPException
+from sqlmodel import Field, Session, SQLModel, create_engine, select
+
+from security import CurrentUser
+
+engine = create_engine("postgresql://localhost/shop")
+
+
+class Order(SQLModel, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    buyer_id: int = Field(foreign_key="user.id")
+    status: str = "open"
+
+
+def get_session():
+    with Session(engine) as session:
+        yield session
+
+
+SessionDep = Annotated[Session, Depends(get_session)]
+router = APIRouter(prefix="/orders")
+
+
+@router.get("/")
+def list_orders(session: SessionDep, user: CurrentUser):
+    return session.exec(select(Order).where(Order.buyer_id == user.id)).all()
+
+
+@router.get("/{order_id}")
+def read_order(order_id: int, session: SessionDep, user: CurrentUser):
+    order = session.get(Order, order_id)
+-|    if not order:
++|    if not order or order.buyer_id != user.id:
+        raise HTTPException(status_code=404)
+    return order
+
+
+app = FastAPI()
+app.include_router(router)
+-- security.py --
+from typing import Annotated
+
+import jwt
+from fastapi import Depends, HTTPException
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from pydantic import BaseModel
+
+bearer = HTTPBearer()
+
+
+class TokenUser(BaseModel):
+    id: int
+    email: str
+
+
+def current_user(credentials: Annotated[HTTPAuthorizationCredentials, Depends(bearer)]) -> TokenUser:
+    try:
+        claims = jwt.decode(credentials.credentials, key=open("public.pem").read(), algorithms=["RS256"])
+    except jwt.InvalidTokenError:
+        raise HTTPException(status_code=401)
+    return TokenUser(id=claims["sub"], email=claims["email"])
+
+
+CurrentUser = Annotated[TokenUser, Depends(current_user)]

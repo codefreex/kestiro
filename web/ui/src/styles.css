@@ -1,0 +1,600 @@
+/*
+ * @kestiro/ui styles.
+ *
+ * Use in an app that runs Tailwind 4 (@tailwindcss/vite):
+ *
+ *   @import "tailwindcss";
+ *   @import "@kestiro/ui/styles.css";
+ *
+ * This file brings the fonts (self-hosted, no call to Google), the color variables for both
+ * themes (Midnight slate dark glass is the default; Ink and paper light via data-theme="light"),
+ * the Tailwind theme that maps utilities to those variables, base element styles, and tells
+ * Tailwind to scan the component code next to this file.
+ */
+
+@import "@fontsource-variable/instrument-sans";
+@import "@fontsource-variable/schibsted-grotesk";
+@import "@fontsource-variable/jetbrains-mono";
+
+@source "./";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *, :root:not([data-theme="light"]) *));
+@custom-variant light (&:where([data-theme="light"], [data-theme="light"] *));
+
+/* ---------------------------------------------------------------- color variables */
+
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  --k-bg: #0B0E15;
+  --k-panel: rgba(14,17,26,0.72);
+  --k-card: rgba(22,26,38,0.72);
+  --k-card-hover: rgba(30,35,50,0.78);
+  --k-popover: rgba(24,28,41,0.96);
+  --k-glass-chrome: rgba(14,17,26,0.72);
+  --k-glass-overlay: rgba(24,28,41,0.96);
+  --k-border-1: rgba(255,255,255,0.08);
+  --k-border-2: rgba(255,255,255,0.13);
+  --k-border-3: rgba(255,255,255,0.20);
+  --k-hover: rgba(255,255,255,0.06);
+  --k-selected: rgba(169,150,255,0.14);
+  --k-text: #ECEEF5;
+  --k-text-2: #A1A9BC;
+  --k-text-3: #8C95A8;
+  --k-brand: #7146FF;
+  --k-brand-bright: #A996FF;
+  --k-primary: #7146FF;
+  --k-primary-hover: #6236F0;
+  --k-on-primary: #FFFFFF;
+  --k-link: #A996FF;
+  --k-focus: #A996FF;
+  --k-focus-ring: rgba(169,150,255,0.30);
+  --k-verified: #A996FF;
+  --k-verified-bg: rgba(169,150,255,0.14);
+  --k-likely: #F2C94C;
+  --k-lead: #A1A9BC;
+  --k-critical: #FF5C6C;
+  --k-critical-bg: rgba(255,92,108,0.14);
+  --k-on-critical: #0B0E15;
+  --k-danger-bg: rgba(255,92,108,0.10);
+  --k-danger-border: rgba(255,92,108,0.40);
+  --k-high: #FF9A4D;
+  --k-high-bg: rgba(255,154,77,0.14);
+  --k-medium: #F2C94C;
+  --k-medium-bg: rgba(242,201,76,0.14);
+  --k-medium-border: rgba(242,201,76,0.45);
+  --k-low: #7FB0E0;
+  --k-low-bg: rgba(127,176,224,0.14);
+  --k-success: #3DD68C;
+  --k-success-bg: rgba(61,214,140,0.14);
+  --k-diff-add: rgba(61,214,140,0.10);
+  --k-diff-del: rgba(255,92,108,0.10);
+  --k-diff-add-word: rgba(61,214,140,0.30);
+  --k-diff-del-word: rgba(255,92,108,0.30);
+  --k-scrim: rgba(5,7,12,0.62);
+  --k-rufous: #D9783F;
+  --k-shadow-popover: 0 12px 32px rgba(0,0,0,0.45), 0 2px 6px rgba(0,0,0,0.30);
+  --k-shadow-sheet: 0 24px 64px rgba(0,0,0,0.55);
+  /* Effects (redesign spec 2.2): static ambient haze, glass blur, top-edge light, glows with a job. */
+  --k-ambient: radial-gradient(1200px 700px at 12% -10%, rgba(113,70,255,0.18), transparent 60%), radial-gradient(900px 600px at 100% 110%, rgba(113,70,255,0.08), transparent 60%);
+  --k-blur-chrome: blur(20px) saturate(140%);
+  --k-blur-overlay: blur(24px) saturate(140%);
+  --k-glass-highlight: inset 0 1px 0 rgba(255,255,255,0.06);
+  --k-glow-brand: 0 0 0 1px rgba(169,150,255,0.35), 0 0 24px -4px rgba(113,70,255,0.55);
+  --k-glow-critical: 0 0 0 1px rgba(255,92,108,0.45), 0 0 20px -6px rgba(255,92,108,0.55);
+  --k-glow-live: 0 0 0 3px rgba(61,214,140,0.18);
+  /* The brand purple for this theme's surfaces: bright on dark, deep on light. */
+  --k-brand-on-surface: var(--k-brand-bright);
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --k-bg: #F4F5F8;
+  --k-panel: rgba(255,255,255,0.72);
+  --k-card: rgba(255,255,255,0.82);
+  --k-card-hover: rgba(255,255,255,0.92);
+  --k-popover: rgba(255,255,255,0.97);
+  --k-glass-chrome: rgba(255,255,255,0.72);
+  --k-glass-overlay: rgba(255,255,255,0.97);
+  --k-border-1: rgba(16,20,30,0.10);
+  --k-border-2: rgba(16,20,30,0.16);
+  --k-border-3: rgba(16,20,30,0.26);
+  --k-hover: rgba(16,20,30,0.05);
+  --k-selected: rgba(113,70,255,0.08);
+  --k-text: #14161C;
+  --k-text-2: #565C6B;
+  --k-text-3: #646A7A;
+  --k-brand: #7146FF;
+  --k-brand-bright: #A996FF;
+  --k-primary: #6236F0;
+  --k-primary-hover: #5228D6;
+  --k-on-primary: #FFFFFF;
+  --k-link: #5A2FD6;
+  --k-focus: #5A2FD6;
+  --k-focus-ring: rgba(90,47,214,0.20);
+  --k-verified: #5A2FD6;
+  --k-verified-bg: rgba(113,70,255,0.08);
+  --k-likely: #825B00;
+  --k-lead: #565C6B;
+  --k-critical: #C8102E;
+  --k-critical-bg: rgba(200,16,46,0.08);
+  --k-on-critical: #FFFFFF;
+  --k-danger-bg: rgba(200,16,46,0.06);
+  --k-danger-border: rgba(200,16,46,0.35);
+  --k-high: #A8520E;
+  --k-high-bg: rgba(180,87,15,0.08);
+  --k-medium: #825B00;
+  --k-medium-bg: rgba(138,97,0,0.08);
+  --k-medium-border: rgba(138,97,0,0.40);
+  --k-low: #2F6AA8;
+  --k-low-bg: rgba(47,106,168,0.08);
+  --k-success: #117A3B;
+  --k-success-bg: rgba(19,128,63,0.08);
+  --k-diff-add: rgba(19,128,63,0.07);
+  --k-diff-del: rgba(200,16,46,0.06);
+  --k-diff-add-word: rgba(19,128,63,0.20);
+  --k-diff-del-word: rgba(200,16,46,0.18);
+  --k-scrim: rgba(16,20,30,0.32);
+  --k-rufous: #B4570F;
+  --k-shadow-popover: 0 12px 32px rgba(16,20,30,0.12), 0 2px 6px rgba(16,20,30,0.08);
+  --k-shadow-sheet: 0 24px 64px rgba(16,20,30,0.18);
+  --k-ambient: radial-gradient(1200px 700px at 12% -10%, rgba(113,70,255,0.06), transparent 60%);
+  --k-blur-chrome: blur(20px) saturate(160%);
+  --k-blur-overlay: blur(24px);
+  --k-glass-highlight: inset 0 1px 0 rgba(255,255,255,0.8);
+  --k-glow-brand: 0 0 0 1px rgba(98,54,240,0.30), 0 0 24px -4px rgba(98,54,240,0.30);
+  --k-glow-critical: 0 0 0 1px rgba(200,16,46,0.22), 0 0 20px -6px rgba(200,16,46,0.28);
+  --k-glow-live: 0 0 0 3px rgba(19,128,63,0.09);
+  --k-brand-on-surface: var(--k-link);
+}
+
+/* ---------------------------------------------------------------- glass fallbacks (spec 2.3) */
+/* No backdrop-filter, reduced transparency (system or Settings › Appearance), forced colors:
+   every glass surface becomes opaque. The opaque values are the pre-glass surfaces. */
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root,
+  [data-theme="dark"] {
+    --k-panel: #11151F;
+    --k-card: #171C28;
+    --k-card-hover: #1D2331;
+    --k-popover: #1F2533;
+    --k-glass-chrome: #11151F;
+    --k-glass-overlay: #1F2533;
+    --k-blur-chrome: none;
+    --k-blur-overlay: none;
+  }
+  [data-theme="light"] {
+    --k-panel: #FFFFFF;
+    --k-card: #FFFFFF;
+    --k-card-hover: #F1F3F6;
+    --k-popover: #FFFFFF;
+    --k-glass-chrome: #FFFFFF;
+    --k-glass-overlay: #FFFFFF;
+    --k-blur-chrome: none;
+    --k-blur-overlay: none;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root,
+  [data-theme="dark"] {
+    --k-panel: #11151F;
+    --k-card: #171C28;
+    --k-card-hover: #1D2331;
+    --k-popover: #1F2533;
+    --k-glass-chrome: #11151F;
+    --k-glass-overlay: #1F2533;
+    --k-blur-chrome: none;
+    --k-blur-overlay: none;
+  }
+  [data-theme="light"] {
+    --k-panel: #FFFFFF;
+    --k-card: #FFFFFF;
+    --k-card-hover: #F1F3F6;
+    --k-popover: #FFFFFF;
+    --k-glass-chrome: #FFFFFF;
+    --k-glass-overlay: #FFFFFF;
+    --k-blur-chrome: none;
+    --k-blur-overlay: none;
+  }
+}
+
+/* Settings › Appearance › Reduce transparency (low-end devices). */
+[data-glass="off"],
+[data-glass="off"][data-theme="dark"] {
+  --k-panel: #11151F;
+  --k-card: #171C28;
+  --k-card-hover: #1D2331;
+  --k-popover: #1F2533;
+  --k-glass-chrome: #11151F;
+  --k-glass-overlay: #1F2533;
+  --k-blur-chrome: none;
+  --k-blur-overlay: none;
+}
+[data-glass="off"][data-theme="light"] {
+  --k-panel: #FFFFFF;
+  --k-card: #FFFFFF;
+  --k-card-hover: #F1F3F6;
+  --k-popover: #FFFFFF;
+  --k-glass-chrome: #FFFFFF;
+  --k-glass-overlay: #FFFFFF;
+  --k-blur-chrome: none;
+  --k-blur-overlay: none;
+}
+
+@media (forced-colors: active) {
+  :root {
+    --k-blur-chrome: none;
+    --k-blur-overlay: none;
+    --k-ambient: none;
+    --k-glass-highlight: none;
+    --k-glow-brand: none;
+    --k-glow-critical: none;
+    --k-glow-live: none;
+  }
+  .k-glass-chrome,
+  .k-glass-overlay,
+  .k-inset {
+    background: Canvas !important;
+    border: 1px solid CanvasText !important;
+  }
+}
+
+/* ---------------------------------------------------------------- Tailwind theme */
+
+@theme inline {
+  /* Only Kestiro colors: no stray palette colors in product UI. */
+  --color-*: initial;
+  --color-white: #FFFFFF;
+  --color-black: #000000;
+  --color-bg: var(--k-bg);
+  --color-panel: var(--k-panel);
+  --color-card: var(--k-card);
+  --color-card-hover: var(--k-card-hover);
+  --color-popover: var(--k-popover);
+  --color-glass-chrome: var(--k-glass-chrome);
+  --color-glass-overlay: var(--k-glass-overlay);
+  --color-border-1: var(--k-border-1);
+  --color-border-2: var(--k-border-2);
+  --color-border-3: var(--k-border-3);
+  --color-hover: var(--k-hover);
+  --color-selected: var(--k-selected);
+  --color-text: var(--k-text);
+  --color-text-2: var(--k-text-2);
+  --color-text-3: var(--k-text-3);
+  --color-brand: var(--k-brand);
+  --color-brand-bright: var(--k-brand-bright);
+  --color-brand-on-surface: var(--k-brand-on-surface);
+  --color-primary: var(--k-primary);
+  --color-primary-hover: var(--k-primary-hover);
+  --color-on-primary: var(--k-on-primary);
+  --color-link: var(--k-link);
+  --color-focus: var(--k-focus);
+  --color-focus-ring: var(--k-focus-ring);
+  --color-verified: var(--k-verified);
+  --color-verified-bg: var(--k-verified-bg);
+  --color-likely: var(--k-likely);
+  --color-lead: var(--k-lead);
+  --color-critical: var(--k-critical);
+  --color-critical-bg: var(--k-critical-bg);
+  --color-on-critical: var(--k-on-critical);
+  --color-danger-bg: var(--k-danger-bg);
+  --color-danger-border: var(--k-danger-border);
+  --color-high: var(--k-high);
+  --color-high-bg: var(--k-high-bg);
+  --color-medium: var(--k-medium);
+  --color-medium-bg: var(--k-medium-bg);
+  --color-medium-border: var(--k-medium-border);
+  --color-low: var(--k-low);
+  --color-low-bg: var(--k-low-bg);
+  --color-success: var(--k-success);
+  --color-success-bg: var(--k-success-bg);
+  --color-diff-add: var(--k-diff-add);
+  --color-diff-del: var(--k-diff-del);
+  --color-diff-add-word: var(--k-diff-add-word);
+  --color-diff-del-word: var(--k-diff-del-word);
+  --color-scrim: var(--k-scrim);
+
+  --font-sans: "Instrument Sans Variable", "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Schibsted Grotesk Variable", "Schibsted Grotesk", "Instrument Sans Variable", "Instrument Sans", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --text-display: 40px;
+  --text-display--line-height: 44px;
+  --text-display--letter-spacing: -0.03em;
+  --text-display--font-weight: 700;
+  --text-title: 24px;
+  --text-title--line-height: 30px;
+  --text-title--letter-spacing: -0.02em;
+  --text-title--font-weight: 650;
+  --text-heading: 18px;
+  --text-heading--line-height: 24px;
+  --text-heading--letter-spacing: -0.01em;
+  --text-heading--font-weight: 600;
+  --text-subheading: 15px;
+  --text-subheading--line-height: 22px;
+  --text-subheading--font-weight: 600;
+  --text-body: 14px;
+  --text-body--line-height: 20px;
+  --text-body-sm: 13px;
+  --text-body-sm--line-height: 18px;
+  --text-label: 12px;
+  --text-label--line-height: 16px;
+  --text-label--font-weight: 500;
+  --text-micro: 11px;
+  --text-micro--line-height: 14px;
+  --text-micro--font-weight: 600;
+  --text-code: 12.5px;
+  --text-code--line-height: 18px;
+
+  /* 4px base: p-1 4, p-2 8, p-3 12, p-4 16, p-6 24 (space-5), p-8 32 (space-6), p-12 48 (space-7). */
+  --spacing: 4px;
+  --spacing-control-sm: 28px;
+  --spacing-control-md: 32px;
+  --spacing-control-lg: 40px;
+  --spacing-control-touch: 44px;
+
+  --radius-control: 8px;
+  --radius-menu: 10px;
+  --radius-panel: 14px;
+  --radius-composer: 16px;
+  --radius-inset: 16px;
+  --radius-pill: 999px;
+
+  --shadow-popover: var(--k-shadow-popover);
+  --shadow-sheet: var(--k-shadow-sheet);
+  --shadow-glass: var(--k-glass-highlight);
+  --shadow-glow-brand: var(--k-glow-brand);
+  --shadow-glow-critical: var(--k-glow-critical);
+  --shadow-glow-live: var(--k-glow-live);
+
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --default-transition-duration: 120ms;
+  --default-transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+
+  --breakpoint-phone: 390px;
+  --breakpoint-rail: 900px;
+  --breakpoint-panel: 1100px;
+
+  --animate-k-spin: k-spin 0.9s linear infinite;
+  --animate-k-pulse: k-pulse 1.4s ease-in-out infinite;
+  --animate-k-in: k-in 160ms cubic-bezier(0.2, 0, 0, 1);
+  --animate-k-shimmer: k-shimmer 1.6s ease-in-out infinite;
+  --animate-k-ring: k-ring 2.4s ease-out infinite;
+}
+
+@keyframes k-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes k-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+@keyframes k-shimmer {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.6;
+  }
+}
+@keyframes k-ring {
+  from {
+    transform: scale(0.36);
+    opacity: 0.7;
+  }
+  to {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+@keyframes k-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes k-linklost-dot {
+  0% {
+    transform: translateX(0);
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(7px);
+    opacity: 0;
+  }
+}
+@keyframes k-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Spacing, radius and size tokens as plain variables, for inline styles and non-Tailwind code. */
+:root {
+  --k-space-1: 4px;
+  --k-space-2: 8px;
+  --k-space-3: 12px;
+  --k-space-4: 16px;
+  --k-space-5: 24px;
+  --k-space-6: 32px;
+  --k-space-7: 48px;
+  --k-radius-control: 8px;
+  --k-radius-menu: 10px;
+  --k-radius-panel: 14px;
+  --k-radius-composer: 16px;
+  --k-radius-inset: 16px;
+  --k-radius-pill: 999px;
+  --k-control-sm: 28px;
+  --k-control-md: 32px;
+  --k-control-lg: 40px;
+  --k-duration-fast: 120ms;
+  --k-duration-base: 160ms;
+  --k-duration-slow: 240ms;
+  --k-duration-emphasis: 400ms;
+  --k-hold-to-confirm: 1000ms;
+}
+
+/* ---------------------------------------------------------------- glass utilities */
+
+/* Rail, top bar, phone bar: glass over the ambient background only. */
+@utility bg-glass-chrome {
+  background-color: var(--k-glass-chrome);
+  -webkit-backdrop-filter: var(--k-blur-chrome);
+  backdrop-filter: var(--k-blur-chrome);
+}
+/* Popover, menu, dialog, sheet, command menu, toasts, sticky table header. */
+@utility bg-glass-overlay {
+  background-color: var(--k-glass-overlay);
+  -webkit-backdrop-filter: var(--k-blur-overlay);
+  backdrop-filter: var(--k-blur-overlay);
+}
+@utility bg-ambient {
+  background-color: var(--k-bg);
+  background-image: var(--k-ambient);
+  background-attachment: fixed;
+}
+
+/* ---------------------------------------------------------------- base */
+
+@layer base {
+  html {
+    background: var(--k-bg);
+    color: var(--k-text);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 20px;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  /* The ambient haze is painted once, on the page, and never moves. */
+  body {
+    background-color: var(--k-bg);
+    background-image: var(--k-ambient);
+    background-attachment: fixed;
+    color: var(--k-text);
+  }
+
+  ::selection {
+    background: var(--k-selected);
+  }
+
+  /* 2px outline, 2px offset, plus a 4px halo (spec 9.2). */
+  :focus-visible {
+    outline: 2px solid var(--k-focus);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 8px var(--k-focus-ring);
+  }
+
+  /*
+   * Opt out of the halo (the outline stays unless the element removes it):
+   * - .k-focus-plain on an element, or on a composite row (a list row with buttons inside, a
+   *   row whose whole area is a link), turns the halo off for it and everything in it. The halo
+   *   would spill over neighbouring rows or be clipped by the list.
+   * - Bare text fields inside a dialog never get it: the dialog's edge clips it into a thick bar.
+   *   The Input and Textarea components draw their own 3px ring.
+   */
+  .k-focus-plain:focus-visible,
+  .k-focus-plain :focus-visible,
+  :is([role="dialog"], [role="alertdialog"]) :is(input, textarea, select, [contenteditable="true"]):focus-visible {
+    box-shadow: none;
+  }
+
+  code,
+  kbd,
+  samp,
+  pre {
+    font-family: var(--font-mono);
+    /* No ligatures in code: "--", "=>" and "!=" must show as typed. */
+    font-variant-ligatures: none;
+    font-feature-settings: "liga" 0, "calt" 0;
+  }
+
+  /* Same for anything set in the code font (ids, paths, flags in table cells). */
+  .font-mono {
+    font-variant-ligatures: none;
+    font-feature-settings: "liga" 0, "calt" 0;
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--k-text-3);
+  }
+}
+
+/* Under Reduce Motion, transitions and animations stop. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Same switch for people who pick "Reduce motion" inside Kestiro. */
+[data-reduced-motion="true"] *,
+[data-reduced-motion="true"] *::before,
+[data-reduced-motion="true"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+
+/* Code colours in CodeBlock. Contrast stays on the panel in both themes. */
+.k-tok-kw { color: var(--k-brand-bright); }
+.k-tok-str { color: var(--k-success); }
+.k-tok-cmt { color: var(--k-text-3); }
+.k-tok-num { color: var(--k-high); }
+[data-theme="light"] .k-tok-kw { color: var(--k-brand); }
+
+/* ---------------------------------------------------------------- Sign-in pages (AuthFrame) */
+
+/* Fewer, larger controls: 44px fields and full-width buttons, on every page of the frame. */
+.k-auth main :is(input, select).h-control-md:not([type="checkbox"], [type="radio"]) {
+  height: 44px;
+  padding-inline: 14px;
+  border-radius: 10px;
+  font-size: 15px;
+}
+.k-auth main :is(button, a).h-control-md:is(.w-full, [type="submit"]) {
+  height: 44px;
+  border-radius: 10px;
+  font-size: 14px;
+}
+.k-auth main :is(button, a).h-control-md:is(.w-full, [type="submit"]) svg {
+  width: 18px;
+  height: 18px;
+}
+/* On a phone, text under 16px makes the browser zoom into a field. */
+@media (pointer: coarse) {
+  .k-auth main :is(input, select).h-control-md:not([type="checkbox"], [type="radio"]) {
+    font-size: 16px;
+  }
+}
+@media print, (forced-colors: active) {
+  .k-code-field {
+    display: none;
+  }
+}

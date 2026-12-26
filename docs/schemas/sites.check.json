@@ -1,0 +1,199 @@
+{
+  "$defs": {
+    "connectors.SiteIssue": {
+      "properties": {
+        "fix": {
+          "type": "string"
+        },
+        "on": {
+          "type": "string"
+        },
+        "rule": {
+          "type": "string"
+        },
+        "severity": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "why": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "fix",
+        "on",
+        "rule",
+        "severity",
+        "title",
+        "why"
+      ],
+      "type": "object"
+    },
+    "connectors.SiteItem": {
+      "properties": {
+        "detail": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "name"
+      ],
+      "type": "object"
+    },
+    "connectors.SiteReport": {
+      "properties": {
+        "account": {
+          "type": "string"
+        },
+        "checks": {
+          "type": "integer"
+        },
+        "issues": {
+          "items": {
+            "$ref": "#/$defs/connectors.SiteIssue"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/connectors.SiteItem"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "not_read": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "service": {
+          "type": "string"
+        },
+        "taken_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "account",
+        "checks",
+        "issues",
+        "items",
+        "name",
+        "not_read",
+        "service",
+        "taken_at",
+        "url",
+        "version"
+      ],
+      "type": "object"
+    },
+    "connectors.SiteState": {
+      "properties": {
+        "connected": {
+          "type": "boolean"
+        },
+        "id": {
+          "type": "string"
+        },
+        "looked_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "problem": {
+          "type": "string"
+        },
+        "recorded": {
+          "type": "string"
+        },
+        "report": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/connectors.SiteReport"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "service": {
+          "type": "string"
+        },
+        "service_name": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "connected",
+        "id",
+        "looked_at",
+        "name",
+        "problem",
+        "recorded",
+        "report",
+        "service",
+        "service_name",
+        "url"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/sites.check.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Read the sites now and report what is wrong",
+  "items": {
+    "$ref": "#/$defs/connectors.SiteState"
+  },
+  "title": "kestiro sites check --json",
+  "type": [
+    "array",
+    "null"
+  ],
+  "x-kestiro-output": "document"
+}

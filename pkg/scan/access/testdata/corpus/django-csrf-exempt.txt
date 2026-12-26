@@ -1,0 +1,33 @@
+rule: missing-csrf-check
+kind: frontend
+-- accounts/views.py --
+from django.contrib.auth.decorators import login_required
+from django.http import JsonResponse
+-|from django.views.decorators.csrf import csrf_exempt
+
+from .models import Address
+
+
+-|@csrf_exempt
+@login_required
+def save_address(request):
+    if request.method == "POST":
+        Address.objects.update_or_create(
+            user=request.user,
+            defaults={"street": request.POST["street"], "city": request.POST["city"]},
+        )
+    return JsonResponse({"ok": True})
+-- accounts/models.py --
+from django.db import models
+
+
+class Address(models.Model):
+    user = models.OneToOneField("auth.User", on_delete=models.CASCADE)
+    street = models.CharField(max_length=120)
+    city = models.CharField(max_length=80)
+-- accounts/urls.py --
+from django.urls import path
+
+from .views import save_address
+
+urlpatterns = [path("address/", save_address)]

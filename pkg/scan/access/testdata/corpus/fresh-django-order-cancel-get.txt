@@ -1,0 +1,52 @@
+rule: other-users-record
+kind: access
+-- orders/views.py --
+from django.contrib import messages
+from django.contrib.auth.mixins import LoginRequiredMixin
+from django.shortcuts import get_object_or_404, redirect
+from django.views import View
+from django.views.generic import ListView
+
+from .models import Order
+
+
+class OrderList(LoginRequiredMixin, ListView):
+    template_name = "orders/list.html"
+
+    def get_queryset(self):
+        return Order.objects.filter(customer=self.request.user).select_related("address")
+
+
+class CancelOrder(LoginRequiredMixin, View):
+    def post(self, request, number):
+-|        order = get_object_or_404(Order, number=number)
++|        order = get_object_or_404(Order, number=number, customer=request.user)
+        if order.status != Order.Status.OPEN:
+            messages.error(request, "This order was already sent")
+        else:
+            order.status = Order.Status.CANCELLED
+            order.save(update_fields=["status"])
+        return redirect("orders")
+-- orders/models.py --
+from django.conf import settings
+from django.db import models
+
+
+class Order(models.Model):
+    class Status(models.TextChoices):
+        OPEN = "open"
+        SENT = "sent"
+        CANCELLED = "cancelled"
+
+    number = models.CharField(max_length=12, unique=True)
+    customer = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.OPEN)
+-- orders/urls.py --
+from django.urls import path
+
+from . import views
+
+urlpatterns = [
+    path("orders/", views.OrderList.as_view(), name="orders"),
+    path("orders/<str:number>/cancel/", views.CancelOrder.as_view(), name="cancel"),
+]

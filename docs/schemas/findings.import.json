@@ -1,0 +1,75 @@
+{
+  "$defs": {
+    "findings.ImportResult": {
+      "properties": {
+        "created": {
+          "type": "integer"
+        },
+        "downgraded": {
+          "type": "integer"
+        },
+        "format": {
+          "type": "string"
+        },
+        "ids": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "reopened": {
+          "type": "integer"
+        },
+        "scan_id": {
+          "type": "string"
+        },
+        "seen_again": {
+          "type": "integer"
+        },
+        "skipped": {
+          "type": "integer"
+        },
+        "tool": {
+          "type": "string"
+        },
+        "warnings": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "created",
+        "downgraded",
+        "format",
+        "ids",
+        "reopened",
+        "scan_id",
+        "seen_again",
+        "skipped",
+        "tool"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/findings.import.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/findings.ImportResult"
+    },
+    {
+      "type": "null"
+    }
+  ],
+  "description": "Bring in findings from another scanner (SARIF, Nuclei, GitHub, Dependabot, Snyk, Trivy and others)",
+  "title": "kestiro findings import --json",
+  "x-kestiro-output": "document"
+}

@@ -1,0 +1,71 @@
+{
+  "$defs": {
+    "validate.Control": {
+      "properties": {
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "created_by": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "log_path": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "stopped_words": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "tests": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "created_at",
+        "id",
+        "log_path",
+        "name",
+        "stopped_words",
+        "tests"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/coverage.test.tools.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Your other security tools that should notice a test",
+  "properties": {
+    "tools": {
+      "items": {
+        "$ref": "#/$defs/validate.Control"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "tools"
+  ],
+  "title": "kestiro coverage test tools --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

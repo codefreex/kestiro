@@ -1,0 +1,36 @@
+{
+  "$defs": {
+    "cli.fndBadgeOut": {
+      "properties": {
+        "html": {
+          "type": "string"
+        },
+        "image_url": {
+          "type": "string"
+        },
+        "markdown": {
+          "type": "string"
+        },
+        "rst": {
+          "type": "string"
+        },
+        "svg_path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "html",
+        "image_url",
+        "markdown",
+        "rst"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/badge.json",
+  "$ref": "#/$defs/cli.fndBadgeOut",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Print a README badge",
+  "title": "kestiro badge --json",
+  "x-kestiro-output": "document"
+}

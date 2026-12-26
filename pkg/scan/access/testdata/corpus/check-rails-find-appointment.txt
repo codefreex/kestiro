@@ -1,0 +1,42 @@
+rule: other-users-record
+kind: logic
+-- app/models/appointment.rb --
+class Appointment < ApplicationRecord
+  belongs_to :patient, class_name: 'User'
+end
+-- app/models/user.rb --
+class User < ApplicationRecord
+  devise :database_authenticatable, :registerable
+  has_many :appointments, foreign_key: :patient_id
+end
+-- app/controllers/application_controller.rb --
+class ApplicationController < ActionController::Base
+  before_action :authenticate_user!
+end
+-- app/controllers/appointments_controller.rb --
+class AppointmentsController < ApplicationController
+  before_action :set_appointment, only: %i[show destroy]
+
+  def index
+    @appointments = current_user.appointments.order(:starts_at)
+  end
+
+  def show; end
+
+  def destroy
+    @appointment.destroy!
+    redirect_to appointments_path, notice: 'Cancelled'
+  end
+
+  private
+
+  def set_appointment
+-|    @appointment = Appointment.find(params[:id])
++|    @appointment = current_user.appointments.find(params[:id])
+  end
+end
+-- config/routes.rb --
+Rails.application.routes.draw do
+  devise_for :users
+  resources :appointments, only: %i[index show destroy]
+end

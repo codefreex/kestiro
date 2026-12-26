@@ -1,0 +1,92 @@
+rule: unproven-payment
+kind: logic
+-- src/main/java/shop/OrderController.java --
+package shop;
+
+import java.security.Principal;
+import java.time.Instant;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
+
+@RestController
+@RequestMapping("/orders")
+public class OrderController {
+    private final OrderRepository orders;
+    private final PayPalClient paypal;
+
+    public OrderController(OrderRepository orders, PayPalClient paypal) {
+        this.orders = orders;
+        this.paypal = paypal;
+    }
+
+    @GetMapping("/{id}")
+    public Order show(@PathVariable Long id, Principal me) {
+        return orders.findByIdAndBuyerUsername(id, me.getName())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    }
+
+    @PostMapping("/{id}/complete")
+    public Order complete(@PathVariable Long id, Principal me) {
+        Order order = orders.findByIdAndBuyerUsername(id, me.getName())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
++|        if (!paypal.capture(order.getPaypalId()).isCompleted()) {
++|            throw new ResponseStatusException(HttpStatus.PAYMENT_REQUIRED);
++|        }
+        order.setStatus(OrderStatus.PAID);
+        order.setPaidAt(Instant.now());
+        return orders.save(order);
+    }
+}
+-- src/main/java/shop/Order.java --
+package shop;
+
+import java.time.Instant;
+import jakarta.persistence.*;
+
+@Entity
+@Table(name = "orders")
+public class Order {
+    @Id @GeneratedValue private Long id;
+    private String buyerUsername;
+    private long totalCents;
+    private String paypalId;
+    private Instant paidAt;
+    @Enumerated(EnumType.STRING) private OrderStatus status = OrderStatus.NEW;
+
+    public Long getId() { return id; }
+    public String getPaypalId() { return paypalId; }
+    public void setStatus(OrderStatus s) { status = s; }
+    public void setPaidAt(Instant t) { paidAt = t; }
+}
+-- src/main/java/shop/OrderStatus.java --
+package shop;
+
+public enum OrderStatus { NEW, PAID, SHIPPED }
+-- src/main/java/shop/OrderRepository.java --
+package shop;
+
+import java.util.Optional;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+public interface OrderRepository extends JpaRepository<Order, Long> {
+    Optional<Order> findByIdAndBuyerUsername(Long id, String name);
+}
+-- src/main/java/shop/SecurityConfig.java --
+package shop;
+
+import org.springframework.context.annotation.*;
+import org.springframework.security.config.Customizer;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.web.SecurityFilterChain;
+
+@Configuration
+public class SecurityConfig {
+    @Bean
+    SecurityFilterChain chain(HttpSecurity http) throws Exception {
+        return http.authorizeHttpRequests(a -> a.anyRequest().authenticated())
+                .oauth2ResourceServer(o -> o.jwt(Customizer.withDefaults()))
+                .csrf(c -> c.disable()).build();
+    }
+}

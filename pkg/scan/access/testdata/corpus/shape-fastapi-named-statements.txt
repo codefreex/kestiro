@@ -1,0 +1,113 @@
+rule: other-users-record
+kind: access
+-- app/queries/letters.sql --
+-- name: get-letter-by-id^
+SELECT l.id,
+       l.body,
+       (SELECT name FROM accounts WHERE id = l.author_id) AS author_name
+FROM letters l
+WHERE l.id = :letter_id;
+
+-- name: delete-letter!
+DELETE
+FROM letters
+WHERE id = :letter_id
+  AND author_id = (SELECT id FROM accounts WHERE name = :author_name);
+
+-- name: get-account-by-name^
+SELECT id, name, email FROM accounts WHERE name = :name;
+-- app/queries/__init__.py --
+import pathlib
+
+import aiosql
+
+queries = aiosql.from_path(pathlib.Path(__file__).parent, "asyncpg")
+-- app/repositories.py --
+from typing import Callable, Type
+
+from fastapi import Depends
+from starlette.requests import Request
+
+from app.queries import queries
+
+
+class Base:
+    def __init__(self, conn) -> None:
+        self.connection = conn
+
+
+class Accounts(Base):
+    async def by_name(self, name: str):
+        return await queries.get_account_by_name(self.connection, name=name)
+
+
+class Letters(Base):
+    async def one(self, letter_id: int):
+        return await queries.get_letter_by_id(self.connection, letter_id=letter_id)
+
+    async def remove(self, letter, name: str) -> None:
+        await queries.delete_letter(self.connection, letter_id=letter["id"], author_name=name)
+
+
+async def get_connection(request: Request):
+    async with request.app.state.pool.acquire() as conn:
+        yield conn
+
+
+def get_repository(kind: Type[Base]) -> Callable:
+    def build(conn=Depends(get_connection)) -> Base:
+        return kind(conn)
+
+    return build
+-- app/auth.py --
+from typing import Callable
+
+import jwt
+from fastapi import Depends, HTTPException, Security
+from fastapi.security import APIKeyHeader
+
+from app.repositories import Accounts, get_repository
+from app.settings import SECRET
+
+
+def get_current_user_authorizer(*, required: bool = True) -> Callable:
+    return _current_user if required else _maybe_user
+
+
+async def _current_user(
+    accounts: Accounts = Depends(get_repository(Accounts)),
+    header: str = Security(APIKeyHeader(name="Authorization")),
+):
+    try:
+        name = jwt.decode(header.replace("Token ", ""), SECRET, algorithms=["HS256"])["name"]
+    except jwt.PyJWTError:
+        raise HTTPException(status_code=403)
+    return await accounts.by_name(name)
+
+
+async def _maybe_user():
+    return None
+-- app/main.py --
+from fastapi import APIRouter, Depends, FastAPI, HTTPException
+
+from app.auth import get_current_user_authorizer
+from app.repositories import Letters, get_repository
+
+app = FastAPI()
+router = APIRouter()
+
+
+@router.delete("/letters/{letter_id}", status_code=204)
+async def remove(
+    letter_id: int,
+    letters: Letters = Depends(get_repository(Letters)),
+    user=Depends(get_current_user_authorizer()),
+):
+    letter = await letters.one(letter_id)
+    if letter is None:
+        raise HTTPException(status_code=404)
+-|    await letters.remove(letter, letter["author_name"])
++|    await letters.remove(letter, user["name"])
+
+
+app.include_router(router)

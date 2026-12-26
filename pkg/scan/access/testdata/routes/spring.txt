@@ -1,0 +1,81 @@
+want: GET /public/hours open
+want: GET /visits signed in, owner
+want: GET /visits/{id} signed in, owner
+want: DELETE /visits/{id} signed in, role
+-- pom.xml --
+<project><dependencies><dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-security</artifactId></dependency></dependencies></project>
+-- src/main/java/clinic/SecurityConfig.java --
+package clinic;
+
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.web.SecurityFilterChain;
+
+@Configuration
+@EnableMethodSecurity
+public class SecurityConfig {
+  @Bean
+  SecurityFilterChain chain(HttpSecurity http) throws Exception {
+    http.authorizeHttpRequests(a -> a.requestMatchers("/public/**").permitAll().anyRequest().authenticated());
+    http.formLogin();
+    return http.build();
+  }
+}
+-- src/main/java/clinic/Visit.java --
+package clinic;
+
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
+
+@Entity
+public class Visit {
+  @Id private Long id;
+  private String patientName;
+
+  public String getPatientName() { return patientName; }
+}
+-- src/main/java/clinic/VisitRepository.java --
+package clinic;
+
+import java.util.List;
+import java.util.Optional;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+public interface VisitRepository extends JpaRepository<Visit, Long> {
+  List<Visit> findByPatientName(String patientName);
+  Optional<Visit> findByIdAndPatientName(Long id, String patientName);
+}
+-- src/main/java/clinic/VisitController.java --
+package clinic;
+
+import java.security.Principal;
+import java.util.List;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
+
+@RestController
+public class VisitController {
+  private final VisitRepository visits;
+
+  public VisitController(VisitRepository visits) { this.visits = visits; }
+
+  @GetMapping("/public/hours")
+  public String hours() { return "9 to 5"; }
+
+  @GetMapping("/visits")
+  public List<Visit> mine(Principal principal) { return visits.findByPatientName(principal.getName()); }
+
+  @GetMapping("/visits/{id}")
+  public Visit one(@PathVariable Long id, Principal principal) {
+    return visits.findByIdAndPatientName(id, principal.getName())
+        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+  }
+
+  @DeleteMapping("/visits/{id}")
+  @PreAuthorize("hasRole('ADMIN')")
+  public void remove(@PathVariable Long id) { visits.deleteById(id); }
+}

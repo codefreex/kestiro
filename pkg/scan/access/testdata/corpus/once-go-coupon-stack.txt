@@ -1,0 +1,82 @@
+rule: repeatable-benefit
+kind: logic
+-- main.go --
+package main
+
+import (
+	"database/sql"
+	"net/http"
+	"os"
+	"strconv"
+
+	"github.com/gin-gonic/gin"
+	_ "github.com/lib/pq"
+)
+
+var db *sql.DB
+
+func main() {
+	var err error
+	if db, err = sql.Open("postgres", os.Getenv("DATABASE_URL")); err != nil {
+		panic(err)
+	}
+	r := gin.Default()
+	api := r.Group("/api", RequireUser())
+	api.POST("/carts/:id/coupon", applyCoupon)
+	r.Run()
+}
+
+func applyCoupon(c *gin.Context) {
+	uid := c.GetInt("user_id")
+	cartID, err := strconv.Atoi(c.Param("id"))
+	if err != nil {
+		c.Status(http.StatusBadRequest)
+		return
+	}
+	var in struct {
+		Code string `json:"code"`
+	}
+	if c.BindJSON(&in) != nil {
+		return
+	}
+	var couponID, value int
+	if err := db.QueryRow("SELECT id, value_cents FROM coupons WHERE code = $1 AND expires_at > now()", in.Code).Scan(&couponID, &value); err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "unknown code"})
+		return
+	}
+-|	res, err := db.Exec("UPDATE carts SET discount_cents = discount_cents + $1 WHERE id = $2 AND user_id = $3", value, cartID, uid)
++|	res, err := db.Exec("UPDATE carts SET discount_cents = $1, coupon_id = $4 WHERE id = $2 AND user_id = $3 AND coupon_id IS NULL", value, cartID, uid, couponID)
+	if err != nil {
+		c.Status(http.StatusInternalServerError)
+		return
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		c.Status(http.StatusNotFound)
+		return
+	}
+	c.Status(http.StatusNoContent)
+}
+-- auth.go --
+package main
+
+import (
+	"net/http"
+	"os"
+	"strings"
+
+	"github.com/gin-gonic/gin"
+	"github.com/golang-jwt/jwt/v5"
+)
+
+func RequireUser() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		raw := strings.TrimPrefix(c.GetHeader("Authorization"), "Bearer ")
+		tok, err := jwt.Parse(raw, func(*jwt.Token) (any, error) { return []byte(os.Getenv("JWT_SECRET")), nil }, jwt.WithValidMethods([]string{"HS256"}))
+		if err != nil || !tok.Valid {
+			c.AbortWithStatus(http.StatusUnauthorized)
+			return
+		}
+		c.Set("user_id", int(tok.Claims.(jwt.MapClaims)["uid"].(float64)))
+		c.Next()
+	}
+}

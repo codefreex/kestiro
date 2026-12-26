@@ -1,0 +1,204 @@
+{
+  "$defs": {
+    "detect.Signal": {
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "excerpt": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "weight": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "description",
+        "id",
+        "weight"
+      ],
+      "type": "object"
+    },
+    "engine.Decision": {
+      "properties": {
+        "action": {
+          "type": "string"
+        },
+        "approval": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/policy.ApprovalSpec"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "digest": {
+          "type": "string"
+        },
+        "dlp": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "enforced": {
+          "type": "boolean"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "latency_ns": {
+          "description": "nanoseconds",
+          "type": "integer"
+        },
+        "layer": {
+          "type": "string"
+        },
+        "money": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/engine.Money"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "notices": {
+          "items": {
+            "$ref": "#/$defs/engine.Notice"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "reason": {
+          "type": "string"
+        },
+        "redact": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "rule_id": {
+          "type": "string"
+        },
+        "signals": {
+          "items": {
+            "$ref": "#/$defs/detect.Signal"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "step": {
+          "type": "string"
+        },
+        "would_be": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "action",
+        "digest",
+        "enforced",
+        "kind",
+        "latency_ns",
+        "reason",
+        "rule_id",
+        "step",
+        "would_be"
+      ],
+      "type": "object"
+    },
+    "engine.Money": {
+      "properties": {
+        "amount_minor": {
+          "type": "integer"
+        },
+        "currency": {
+          "type": "string"
+        },
+        "customer": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "amount_minor",
+        "currency"
+      ],
+      "type": "object"
+    },
+    "engine.Notice": {
+      "properties": {
+        "about": {
+          "type": "string"
+        },
+        "action": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "rule": {
+          "type": "string"
+        },
+        "would": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "action",
+        "reason",
+        "rule",
+        "would"
+      ],
+      "type": "object"
+    },
+    "policy.ApprovalSpec": {
+      "properties": {
+        "approvers": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "on_timeout": {
+          "type": "string"
+        },
+        "timeout": {
+          "description": "nanoseconds",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "on_timeout",
+        "timeout"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/guard.policy.test.json",
+  "$ref": "#/$defs/engine.Decision",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Show what Guard would decide for a call, without running it",
+  "title": "kestiro guard policy test --json",
+  "x-kestiro-output": "document"
+}

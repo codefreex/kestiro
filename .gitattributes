@@ -1,0 +1,5 @@
+# Scripts, settings and signed lists are used on Linux, whatever system they
+# were checked out on: text keeps Linux line endings everywhere.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf

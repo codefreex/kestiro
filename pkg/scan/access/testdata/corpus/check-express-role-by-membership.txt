@@ -1,0 +1,24 @@
+rule: other-users-record
+kind: logic
+-- app.js --
+const express = require('express')
+const jwt = require('jsonwebtoken')
+const { Membership, Workspace } = require('./models')
+const app = express()
+app.use(express.json())
+app.use((req, res, next) => {
+  try {
+    req.user = jwt.verify((req.headers.authorization || '').slice(7), process.env.JWT_KEY, { algorithms: ['HS256'] })
+    next()
+  } catch (e) {
+    res.sendStatus(401)
+  }
+})
+app.post('/workspaces/:id/members', async (req, res) => {
+  const mine = await Membership.findOne({ where: { workspaceId: req.params.id, userId: req.user.id } })
+  if (!mine) return res.sendStatus(404)
++|  if (mine.role !== 'admin') return res.sendStatus(403)
+  await Membership.create({ workspaceId: req.params.id, userId: req.body.userId, role: req.body.role === 'admin' ? 'admin' : 'member' })
+  res.sendStatus(201)
+})
+app.listen(3000)

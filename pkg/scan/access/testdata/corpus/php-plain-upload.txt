@@ -1,0 +1,21 @@
+rule: unsafe-upload
+kind: access
+-- upload.php --
+<?php
+session_start();
+if (!isset($_SESSION['user_id'])) {
+    header('Location: login.php');
+    exit;
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_FILES['cv'])) {
+-|    $target = 'uploads/' . basename($_FILES['cv']['name']);
+-|    if ($_FILES['cv']['type'] !== 'application/pdf') {
++|    $finfo = new finfo(FILEINFO_MIME_TYPE);
++|    if ($finfo->file($_FILES['cv']['tmp_name']) !== 'application/pdf') {
+        die('Only PDF files, please.');
+    }
++|    $target = '/var/data/cv/' . bin2hex(random_bytes(16)) . '.pdf';
+    move_uploaded_file($_FILES['cv']['tmp_name'], $target);
+    echo 'Thank you, we have your CV.';
+}

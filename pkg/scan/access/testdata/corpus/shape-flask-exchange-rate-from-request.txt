@@ -1,0 +1,32 @@
+rule: price-from-request
+kind: logic
+-- app.py --
+from flask import Flask, abort, jsonify, request, session
+
+from db import conn
++|from rates import rate_for
+
+app = Flask(__name__)
+
+
+@app.post("/cards/<int:card_id>/load")
+def load(card_id):
+    if "uid" not in session:
+        abort(401)
+    data = request.get_json()
+    amount = float(data["amount"])
+-|    rate = float(data["exchange_rate"])
+    if amount <= 0:
+        abort(400)
+    cur = conn.cursor()
+    cur.execute("SELECT id, currency FROM cards WHERE id = %s AND user_id = %s", (card_id, session["uid"]))
+    card = cur.fetchone()
+    if card is None:
+        abort(404)
++|    rate = rate_for(card[1])
+    cur.execute("UPDATE users SET balance = balance - %s WHERE id = %s AND balance >= %s", (amount, session["uid"], amount))
+    if cur.rowcount == 0:
+        abort(400)
+    cur.execute("UPDATE cards SET balance = balance + %s WHERE id = %s AND user_id = %s", (amount * rate, card_id, session["uid"]))
+    conn.commit()
+    return jsonify(ok=True)

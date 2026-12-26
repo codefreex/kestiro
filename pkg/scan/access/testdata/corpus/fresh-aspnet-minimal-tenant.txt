@@ -1,0 +1,39 @@
+rule: other-users-record
+kind: access
+-- Program.cs --
+using System.Security.Claims;
+using Microsoft.EntityFrameworkCore;
+
+var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddDbContext<AppDb>(o => o.UseNpgsql(builder.Configuration.GetConnectionString("Main")));
+builder.Services.AddAuthentication().AddJwtBearer();
+builder.Services.AddAuthorization();
+var app = builder.Build();
+app.UseAuthentication();
+app.UseAuthorization();
+
+var contracts = app.MapGroup("/contracts").RequireAuthorization();
+
+contracts.MapGet("/", async (AppDb db, ClaimsPrincipal user) =>
+    await db.Contracts.Where(c => c.OwnerId == user.FindFirstValue(ClaimTypes.NameIdentifier)).ToListAsync());
+
+contracts.MapGet("/{id:int}", async (int id, AppDb db, ClaimsPrincipal user) =>
+-|    await db.Contracts.FirstOrDefaultAsync(c => c.Id == id) is { } contract ? Results.Ok(contract) : Results.NotFound());
++|    await db.Contracts.FirstOrDefaultAsync(c => c.Id == id && c.OwnerId == user.FindFirstValue(ClaimTypes.NameIdentifier)) is { } contract ? Results.Ok(contract) : Results.NotFound());
+
+app.Run();
+-- AppDb.cs --
+using Microsoft.EntityFrameworkCore;
+
+public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
+{
+    public DbSet<Contract> Contracts => Set<Contract>();
+}
+
+public class Contract
+{
+    public int Id { get; set; }
+    public string OwnerId { get; set; } = "";
+    public string Text { get; set; } = "";
+    public decimal Value { get; set; }
+}

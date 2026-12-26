@@ -1,0 +1,3 @@
+Key check for the Kestiro benchmark publisher key. This folder holds no
+benchmark numbers; it only proves that the committed benchmark.pub matches
+the private key that signs published results.

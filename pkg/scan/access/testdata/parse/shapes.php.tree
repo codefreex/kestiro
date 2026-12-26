@@ -1,0 +1,17 @@
+class OrderController < Controller,Helpers @Route("/orders", methods: ["GET"])
+  field name:string = "x"
+  field db:Db @$private() @$readonly()
+  fn __construct(db:Db @$private() @$readonly())
+  fn show(request:Request, id:int=0)
+     (o = (Order.where("id", id).first() ?? $throw(new NotFound())))
+    if ((o.user_id !== request.user().id) && !(o["open"]))
+       abort(403)
+    loop row of o.rows
+      echo ["Row # of #"{row.id, k}, PHP_EOL]
+     (f = <fn (x);   return (x + id)>)
+     (g = <fn ();   return ((true == o) ? a : (nil ? 1 : (true ? 2 : ?)))>)
+    return o
+enum Status Open="open" Paid="paid"
+ (html = "  <b>#</b>\n"{name})
+if _GET["a"]
+  echo name

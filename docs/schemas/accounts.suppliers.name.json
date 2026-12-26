@@ -1,0 +1,20 @@
+{
+  "$id": "https://kestiro.io/schemas/cli/accounts.suppliers.name.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Say who is behind an unknown name or number",
+  "properties": {
+    "name": {
+      "type": "string"
+    },
+    "was": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "name",
+    "was"
+  ],
+  "title": "kestiro accounts suppliers name --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

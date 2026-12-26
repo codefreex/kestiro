@@ -1,0 +1,55 @@
+rule: other-users-record
+kind: logic
+-- src/bookings.controller.ts --
+import { Controller, Get, Param, Post, Req, UseGuards } from '@nestjs/common';
+import { AuthGuard } from '@nestjs/passport';
+import { BookingsService } from './bookings.service';
+
+@UseGuards(AuthGuard('jwt'))
+@Controller('bookings')
+export class BookingsController {
+  constructor(private bookings: BookingsService) {}
+
+  @Get()
+  mine(@Req() req) {
+    return this.bookings.forGuest(req.user.id);
+  }
+
+  @Post(':id/cancel')
+-|  cancel(@Param('id') id: string) {
+-|    return this.bookings.cancel(+id);
++|  cancel(@Param('id') id: string, @Req() req) {
++|    return this.bookings.cancel(+id, req.user.id);
+  }
+}
+-- src/bookings.service.ts --
+-|import { Injectable, NotFoundException } from '@nestjs/common';
++|import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { PrismaService } from './prisma.service';
+
+@Injectable()
+export class BookingsService {
+  constructor(private prisma: PrismaService) {}
+
+  forGuest(guestId: number) {
+    return this.prisma.booking.findMany({ where: { guestId } });
+  }
+
+-|  async cancel(id: number) {
++|  async cancel(id: number, guestId: number) {
+    const booking = await this.prisma.booking.findUnique({ where: { id } });
+    if (!booking) throw new NotFoundException();
++|    if (booking.guestId !== guestId) throw new ForbiddenException();
+    return this.prisma.booking.update({ where: { id }, data: { cancelledAt: new Date() } });
+  }
+}
+-- src/prisma.service.ts --
+import { Injectable, OnModuleInit } from '@nestjs/common';
+import { PrismaClient } from '@prisma/client';
+
+@Injectable()
+export class PrismaService extends PrismaClient implements OnModuleInit {
+  async onModuleInit() {
+    await this.$connect();
+  }
+}

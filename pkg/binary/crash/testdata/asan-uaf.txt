@@ -1,0 +1,10 @@
+==55==ERROR: AddressSanitizer: heap-use-after-free on address 0x60b0000000f0 at pc 0x4f2e1d bp 0x7ffc sp 0x7ffc
+READ of size 8 at 0x60b0000000f0 thread T0
+    #0 0x4f2e1c in lookup /work/src/table.c:88:12
+    #1 0x4f3001 in table_get /work/src/table.c:102:10
+    #2 0x4f3a10 in LLVMFuzzerTestOneInput /work/fuzz/fuzz_table.c:14:5
+
+freed by thread T0 here:
+    #0 0x4b1e5d in free
+    #1 0x4f2c00 in table_resize /work/src/table.c:61:3
+SUMMARY: AddressSanitizer: heap-use-after-free /work/src/table.c:88:12 in lookup

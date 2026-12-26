@@ -1,0 +1,19 @@
+==================================================================
+BUG: KASAN: slab-out-of-bounds in ext4_fill_record+0x2b4/0x3c0
+Write of size 4 at addr ffff88801d6e3f00 by task syz-executor.0/5021
+
+CPU: 1 PID: 5021 Comm: syz-executor.0 Not tainted 6.8.0-rc3 #1
+Hardware name: QEMU Standard PC (i440FX + PIIX, 1996)
+Call Trace:
+ <TASK>
+ __dump_stack lib/dump_stack.c:88 [inline]
+ dump_stack_lvl+0xd9/0x1b0 lib/dump_stack.c:106
+ print_address_description mm/kasan/report.c:377 [inline]
+ print_report+0xc4/0x620 mm/kasan/report.c:488
+ kasan_report+0xda/0x110 mm/kasan/report.c:601
+ ext4_fill_record+0x2b4/0x3c0 fs/ext4/record.c:211
+ ext4_read_records+0x1a1/0x2f0 fs/ext4/record.c:260
+ __x64_sys_ioctl+0x18f/0x210 fs/ioctl.c:857
+ do_syscall_64+0xd2/0x260 arch/x86/entry/common.c:83
+ entry_SYSCALL_64_after_hwframe+0x6f/0x77
+ </TASK>

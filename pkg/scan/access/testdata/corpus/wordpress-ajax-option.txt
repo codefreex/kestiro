@@ -1,0 +1,34 @@
+rule: missing-role-check
+kind: access
+-- theme-switcher.php --
+<?php
+/*
+Plugin Name: Banner Text
+*/
+
+class Banner_Text {
+	public function __construct() {
+		add_action( 'admin_menu', array( $this, 'menu' ) );
+		add_action( 'wp_ajax_banner_text_save', array( $this, 'save' ) );
+	}
+
+	public function menu() {
+		add_options_page( 'Banner', 'Banner', 'manage_options', 'banner-text', array( $this, 'page' ) );
+	}
+
+	public function page() {
+		echo '<div class="wrap"><h1>Banner</h1></div>';
+	}
+
+	public function save() {
++|		check_ajax_referer( 'banner_text' );
++|		if ( ! current_user_can( 'manage_options' ) ) {
++|			wp_send_json_error( null, 403 );
++|		}
+		update_option( 'banner_text', sanitize_text_field( wp_unslash( $_POST['text'] ) ) );
+		update_option( 'users_can_register', (int) $_POST['open'] );
+		wp_send_json_success();
+	}
+}
+
+new Banner_Text();

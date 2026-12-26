@@ -1,0 +1,53 @@
+rule: repeatable-benefit
+kind: logic
+-- polls/models.py --
+from django.conf import settings
+from django.db import models
+
+
+class Question(models.Model):
+    text = models.CharField(max_length=200)
+
+
+class Choice(models.Model):
+    question = models.ForeignKey(Question, on_delete=models.CASCADE)
+    text = models.CharField(max_length=200)
+    votes = models.IntegerField(default=0)
+
+
+class Ballot(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    question = models.ForeignKey(Question, on_delete=models.CASCADE)
++|
++|    class Meta:
++|        unique_together = [("user", "question")]
+-- polls/views.py --
+from django.contrib.auth.decorators import login_required
++|from django.db import IntegrityError, transaction
+from django.db.models import F
++|from django.http import HttpResponseForbidden
+from django.shortcuts import get_object_or_404, redirect
+from django.views.decorators.http import require_POST
+
+from .models import Ballot, Choice
+
+
+@login_required
+@require_POST
+def vote(request, choice_id):
+    choice = get_object_or_404(Choice, pk=choice_id)
+-|    Ballot.objects.create(user=request.user, question=choice.question)
+-|    Choice.objects.filter(pk=choice.pk).update(votes=F("votes") + 1)
++|    try:
++|        with transaction.atomic():
++|            Ballot.objects.create(user=request.user, question=choice.question)
++|            Choice.objects.filter(pk=choice.pk).update(votes=F("votes") + 1)
++|    except IntegrityError:
++|        return HttpResponseForbidden("You already voted.")
+    return redirect("results", choice.question_id)
+-- polls/urls.py --
+from django.urls import path
+
+from . import views
+
+urlpatterns = [path("choices/<int:choice_id>/vote/", views.vote, name="vote")]

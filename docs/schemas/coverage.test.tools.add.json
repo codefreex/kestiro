@@ -1,0 +1,64 @@
+{
+  "$defs": {
+    "validate.Control": {
+      "properties": {
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "created_by": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "log_path": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "stopped_words": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "tests": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "created_at",
+        "id",
+        "log_path",
+        "name",
+        "stopped_words",
+        "tests"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/coverage.test.tools.add.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/validate.Control"
+    },
+    {
+      "type": "null"
+    }
+  ],
+  "description": "Add a tool by the log file it writes",
+  "title": "kestiro coverage test tools add --json",
+  "x-kestiro-output": "document"
+}

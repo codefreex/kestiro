@@ -1,0 +1,20 @@
+{
+  "$id": "https://kestiro.io/schemas/cli/cloud.logout.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Sign out of Kestiro Cloud on this machine",
+  "properties": {
+    "session_ended_on_server": {
+      "type": "boolean"
+    },
+    "signed_out": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "session_ended_on_server",
+    "signed_out"
+  ],
+  "title": "kestiro cloud logout --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

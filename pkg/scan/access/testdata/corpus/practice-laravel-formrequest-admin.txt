@@ -1,0 +1,88 @@
+rule: mass-assignment
+kind: logic
+-- app/Http/Controllers/ProfileController.php --
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Http\Requests\UpdateProfileRequest;
+
+class ProfileController extends Controller
+{
+    public function update(UpdateProfileRequest $request)
+    {
+-|        $request->user()->update($request->all());
++|        $request->user()->update($request->validated());
+        return back()->with('status', 'saved');
+    }
+}
+-- app/Http/Requests/UpdateProfileRequest.php --
+<?php
+
+namespace App\Http\Requests;
+
+use Illuminate\Foundation\Http\FormRequest;
+
+class UpdateProfileRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    public function rules(): array
+    {
+        return [
+            'name' => ['required', 'string', 'max:120'],
+            'bio' => ['nullable', 'string', 'max:500'],
+        ];
+    }
+}
+-- app/Models/User.php --
+<?php
+
+namespace App\Models;
+
+use Illuminate\Foundation\Auth\User as Authenticatable;
+
+class User extends Authenticatable
+{
+    protected $guarded = ['id'];
+
+    protected $casts = ['is_admin' => 'boolean'];
+
+    public function isAdmin(): bool
+    {
+        return $this->is_admin;
+    }
+}
+-- database/migrations/2024_01_01_000000_create_users_table.php --
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration {
+    public function up(): void
+    {
+        Schema::create('users', function (Blueprint $table) {
+            $table->id();
+            $table->string('name');
+            $table->text('bio')->nullable();
+            $table->string('email')->unique();
+            $table->string('password');
+            $table->boolean('is_admin')->default(false);
+            $table->timestamps();
+        });
+    }
+};
+-- routes/web.php --
+<?php
+
+use App\Http\Controllers\ProfileController;
+use Illuminate\Support\Facades\Route;
+
+Route::middleware('auth')->group(function () {
+    Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
+});

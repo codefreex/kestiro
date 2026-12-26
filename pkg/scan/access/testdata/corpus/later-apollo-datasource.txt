@@ -1,0 +1,69 @@
+rule: missing-role-check
+kind: access
+-- src/schema.graphql --
+type User { id: ID! email: String! role: String! }
+type Query { me: User users: [User!]! }
+type Mutation { setRole(userId: ID!, role: String!): User! removeUser(userId: ID!): Boolean! }
+-- src/context.js --
+import jwt from 'jsonwebtoken';
+
+export async function buildContext({ req }) {
+  const token = (req.headers.authorization || '').replace('Bearer ', '');
+  let viewer = null;
+  try {
+    viewer = jwt.verify(token, process.env.JWT_SECRET);
+  } catch {
+    viewer = null;
+  }
+  return { viewer };
+}
+-- src/guards.js --
+import { GraphQLError } from 'graphql';
+
+export function assertSignedIn(ctx) {
+  if (!ctx.viewer) throw new GraphQLError('Not signed in', { extensions: { code: 'UNAUTHENTICATED' } });
+}
+
+export function assertAdmin(ctx) {
+  assertSignedIn(ctx);
+  if (ctx.viewer.role !== 'ADMIN') throw new GraphQLError('Not allowed', { extensions: { code: 'FORBIDDEN' } });
+}
+-- src/resolvers.js --
+import { User } from './models.js';
+import { assertAdmin, assertSignedIn } from './guards.js';
+
+export const resolvers = {
+  Query: {
+    me: (_, __, ctx) => (ctx.viewer ? User.findByPk(ctx.viewer.id) : null),
+    users: async (_, __, ctx) => {
+      assertAdmin(ctx);
+      return User.findAll();
+    },
+  },
+  Mutation: {
+    setRole: async (_, { userId, role }, ctx) => {
+-|      assertSignedIn(ctx);
++|      assertAdmin(ctx);
+      const user = await User.findByPk(userId, { rejectOnEmpty: true });
+      return user.update({ role });
+    },
+    removeUser: async (_, { userId }, ctx) => {
+      assertAdmin(ctx);
+      return (await User.destroy({ where: { id: userId } })) > 0;
+    },
+  },
+};
+-- src/models.js --
+import { DataTypes, Sequelize } from 'sequelize';
+
+export const sequelize = new Sequelize(process.env.DATABASE_URL);
+export const User = sequelize.define('User', { email: DataTypes.STRING, role: DataTypes.STRING });
+-- src/index.js --
+import { ApolloServer } from '@apollo/server';
+import { startStandaloneServer } from '@apollo/server/standalone';
+import { readFileSync } from 'node:fs';
+import { buildContext } from './context.js';
+import { resolvers } from './resolvers.js';
+
+const server = new ApolloServer({ typeDefs: readFileSync('src/schema.graphql', 'utf8'), resolvers });
+await startStandaloneServer(server, { context: buildContext });

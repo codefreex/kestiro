@@ -1,0 +1,56 @@
+{
+  "$defs": {
+    "policy.Issue": {
+      "properties": {
+        "column": {
+          "type": "integer"
+        },
+        "line": {
+          "type": "integer"
+        },
+        "message": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "severity": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "message",
+        "severity"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/guard.policy.lint.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Check a policy for mistakes",
+  "properties": {
+    "file": {
+      "type": "string"
+    },
+    "issues": {
+      "items": {
+        "$ref": "#/$defs/policy.Issue"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "ok": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "file",
+    "issues",
+    "ok"
+  ],
+  "title": "kestiro guard policy lint --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

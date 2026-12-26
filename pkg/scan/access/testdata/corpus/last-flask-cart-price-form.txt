@@ -1,0 +1,42 @@
+rule: price-from-request
+kind: logic
+-- shop.py --
+import os
+import sqlite3
+
+from flask import Flask, abort, redirect, render_template, request, session
+from flask_wtf.csrf import CSRFProtect
+
+app = Flask(__name__)
+app.secret_key = os.environ["KEY"]
+CSRFProtect(app)
+
+
+def query(sql, args=(), one=False):
+    con = sqlite3.connect("shop.db")
+    con.row_factory = sqlite3.Row
+    cur = con.execute(sql, args)
+    rows = cur.fetchall()
+    con.commit()
+    con.close()
+    return (rows[0] if rows else None) if one else rows
+
+
+@app.route("/")
+def index():
+    return render_template("index.html", products=query("SELECT id, name, price FROM products"))
+
+
+@app.route("/checkout", methods=["POST"])
+def checkout():
+    if "user_id" not in session:
+        abort(401)
+    product_id = request.form["product_id"]
+    quantity = max(1, int(request.form["quantity"]))
+-|    total = float(request.form["price"]) * quantity
++|    product = query("SELECT price FROM products WHERE id = ?", (product_id,), one=True)
++|    if product is None:
++|        abort(404)
++|    total = product["price"] * quantity
+    query("INSERT INTO orders (user_id, product_id, quantity, total) VALUES (?, ?, ?, ?)", (session["user_id"], product_id, quantity, total))
+    return redirect("/orders")

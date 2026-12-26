@@ -1,0 +1,209 @@
+{
+  "$defs": {
+    "cli.acctFixed": {
+      "properties": {
+        "account": {
+          "type": "string"
+        },
+        "branch": {
+          "type": "string"
+        },
+        "checks": {
+          "items": {
+            "$ref": "#/$defs/fix.FileCheck"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "files": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "fix": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "notes": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "pull_request": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/deliver.Pull"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "summary": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "account",
+        "branch",
+        "checks",
+        "files",
+        "fix",
+        "id",
+        "notes",
+        "pull_request",
+        "summary"
+      ],
+      "type": "object"
+    },
+    "codehost.Check": {
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "state"
+      ],
+      "type": "object"
+    },
+    "codehost.Checks": {
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/codehost.Check"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "state": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "state"
+      ],
+      "type": "object"
+    },
+    "deliver.Pull": {
+      "properties": {
+        "base": {
+          "type": "string"
+        },
+        "blocked": {
+          "type": "string"
+        },
+        "branch": {
+          "type": "string"
+        },
+        "checked_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "checks": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/codehost.Checks"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "draft": {
+          "type": "boolean"
+        },
+        "head_commit": {
+          "type": "string"
+        },
+        "host": {
+          "type": "string"
+        },
+        "merge_commit": {
+          "type": "string"
+        },
+        "number": {
+          "type": "integer"
+        },
+        "opened_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "opened_by": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "checked_at",
+        "draft",
+        "number",
+        "opened_at",
+        "repo",
+        "state",
+        "url"
+      ],
+      "type": "object"
+    },
+    "fix.FileCheck": {
+      "properties": {
+        "detail": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string"
+        },
+        "target": {
+          "type": "string"
+        },
+        "tool": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "state",
+        "target",
+        "tool"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/accounts.fix.json",
+  "$ref": "#/$defs/cli.acctFixed",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Repair a finding in the Terraform code of the account",
+  "title": "kestiro accounts fix --json",
+  "x-kestiro-output": "document"
+}

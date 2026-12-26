@@ -1,0 +1,66 @@
+{
+  "$defs": {
+    "toolchain.Status": {
+      "properties": {
+        "found": {
+          "type": "boolean"
+        },
+        "id": {
+          "type": "string"
+        },
+        "install_hint": {
+          "type": "string"
+        },
+        "licence": {
+          "type": "string"
+        },
+        "min_version": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "purpose": {
+          "type": "string"
+        },
+        "runs_as": {
+          "type": "string"
+        },
+        "too_old": {
+          "type": "boolean"
+        },
+        "user_installed_only": {
+          "type": "boolean"
+        },
+        "uses": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "found",
+        "id",
+        "licence",
+        "name",
+        "purpose",
+        "runs_as",
+        "uses"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/tools.setup.json",
+  "$ref": "#/$defs/toolchain.Status",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Show how to install a tool, or save where it is installed",
+  "title": "kestiro tools setup --json",
+  "x-kestiro-output": "document"
+}

@@ -1,0 +1,46 @@
+{
+  "$defs": {
+    "rewind.SnapshotReport": {
+      "properties": {
+        "changes": {
+          "type": "integer"
+        },
+        "objects": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "removed": {
+          "type": "integer"
+        },
+        "source": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "changes",
+        "objects",
+        "removed",
+        "source"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/recover.store.snapshot.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/rewind.SnapshotReport"
+    },
+    {
+      "type": "null"
+    }
+  ],
+  "description": "Read the whole store and record what changed since the last look",
+  "title": "kestiro recover store snapshot --json",
+  "x-kestiro-output": "document"
+}

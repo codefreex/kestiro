@@ -1,0 +1,71 @@
+{
+  "$defs": {
+    "hunt.Rule": {
+      "properties": {
+        "advice": {
+          "type": "string"
+        },
+        "call": {
+          "type": "string"
+        },
+        "check": {
+          "type": "string"
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "created_by": {
+          "type": "string"
+        },
+        "cwe": {
+          "type": "string"
+        },
+        "from_id": {
+          "type": "string"
+        },
+        "from_project": {
+          "type": "string"
+        },
+        "from_uid": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "language": {
+          "type": "string"
+        },
+        "severity": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "created_at",
+        "id",
+        "kind",
+        "severity",
+        "title"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/hunt.list.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "List the kept searches",
+  "items": {
+    "$ref": "#/$defs/hunt.Rule"
+  },
+  "title": "kestiro hunt list --json",
+  "type": [
+    "array",
+    "null"
+  ],
+  "x-kestiro-output": "document"
+}

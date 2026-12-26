@@ -1,0 +1,37 @@
+rule: weak-password-reset
+kind: access
+-- reset.py --
+import hashlib
+import secrets
+import time
+
+from flask import Blueprint, flash, redirect, render_template, request
+
+from .mail import send_mail
+from .models import User, db
+
+bp = Blueprint("reset", __name__)
+
+
+@bp.post("/forgot")
+def forgot():
+    user = User.query.filter_by(email=request.form["email"]).first()
+    if user:
+-|        user.reset_token = hashlib.md5(user.email.encode()).hexdigest()
++|        user.reset_token = secrets.token_urlsafe(32)
+        user.reset_expires = time.time() + 3600
+        db.session.commit()
+        send_mail(user.email, "Reset your password", f"https://example.test/reset/{user.reset_token}")
+    flash("If the address is known, a message is on its way")
+    return redirect("/login")
+
+
+@bp.route("/reset/<token>", methods=["GET", "POST"])
+def reset(token):
+    user = User.query.filter(User.reset_token == token, User.reset_expires > time.time()).first_or_404()
+    if request.method == "POST":
+        user.set_password(request.form["password"])
+        user.reset_token = None
+        db.session.commit()
+        return redirect("/login")
+    return render_template("reset.html")

@@ -1,0 +1,16 @@
+{
+  "$id": "https://kestiro.io/schemas/cli/service.uninstall.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Stop and remove the background service",
+  "properties": {
+    "installed": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "installed"
+  ],
+  "title": "kestiro service uninstall --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

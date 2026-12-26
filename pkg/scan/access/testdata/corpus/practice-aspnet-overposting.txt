@@ -1,0 +1,50 @@
+rule: mass-assignment
+kind: logic
+-- Controllers/AccountController.cs --
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+
+namespace Club.Controllers;
+
+[ApiController]
+[Route("api/[controller]")]
+[Authorize]
+public class AccountController : ControllerBase
+{
+    private readonly ClubContext _context;
+
+    public AccountController(ClubContext context) => _context = context;
+
+    [HttpPut]
+-|    public async Task<IActionResult> Update(Member member)
++|    public async Task<IActionResult> Update(MemberDto member)
+    {
+        var id = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var current = await _context.Members.FirstAsync(m => m.UserId == id);
+        _context.Entry(current).CurrentValues.SetValues(member);
+        await _context.SaveChangesAsync();
+        return NoContent();
+    }
+}
+-- Models/Member.cs --
+namespace Club.Models;
+
+public class Member
+{
+    public int Id { get; set; }
+    public string UserId { get; set; }
+    public string DisplayName { get; set; }
+    public bool IsAdmin { get; set; }
+}
+
+public record MemberDto(string DisplayName);
+-- Data/ClubContext.cs --
+using Microsoft.EntityFrameworkCore;
+
+namespace Club.Data;
+
+public class ClubContext : DbContext
+{
+    public DbSet<Member> Members { get; set; }
+}

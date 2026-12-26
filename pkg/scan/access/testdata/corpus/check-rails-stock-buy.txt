@@ -1,0 +1,45 @@
+rule: race-on-balance
+kind: logic
+-- app/controllers/purchases_controller.rb --
+class PurchasesController < ApplicationController
+  before_action :authenticate_user!
+
+  def create
+    product = Product.find(params[:product_id])
+-|    if product.stock > 0
+-|      product.update!(stock: product.stock - 1)
+-|      purchase = current_user.purchases.create!(product: product, price: product.price)
+-|      redirect_to purchase
+-|    else
+-|      redirect_to product, alert: 'Sold out'
+-|    end
++|    product.with_lock do
++|      if product.stock > 0
++|        product.update!(stock: product.stock - 1)
++|        purchase = current_user.purchases.create!(product: product, price: product.price)
++|        redirect_to purchase
++|      else
++|        redirect_to product, alert: 'Sold out'
++|      end
++|    end
+  end
+end
+-- app/controllers/application_controller.rb --
+class ApplicationController < ActionController::Base
+end
+-- app/models/product.rb --
+class Product < ApplicationRecord
+  has_many :purchases
+end
+-- app/models/user.rb --
+class User < ApplicationRecord
+  devise :database_authenticatable
+  has_many :purchases
+end
+-- config/routes.rb --
+Rails.application.routes.draw do
+  devise_for :users
+  resources :products, only: [] do
+    resources :purchases, only: :create
+  end
+end

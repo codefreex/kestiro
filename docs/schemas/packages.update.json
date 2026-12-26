@@ -1,0 +1,39 @@
+{
+  "$defs": {
+    "pkgfw.UpdateResult": {
+      "properties": {
+        "advisories": {
+          "type": "integer"
+        },
+        "ecosystem": {
+          "type": "string"
+        },
+        "file": {
+          "type": "string"
+        },
+        "malicious": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "advisories",
+        "ecosystem",
+        "file",
+        "malicious"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/packages.update.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Download the latest lists of malicious packages and vulnerabilities",
+  "items": {
+    "$ref": "#/$defs/pkgfw.UpdateResult"
+  },
+  "title": "kestiro packages update --json",
+  "type": [
+    "array",
+    "null"
+  ],
+  "x-kestiro-output": "document"
+}

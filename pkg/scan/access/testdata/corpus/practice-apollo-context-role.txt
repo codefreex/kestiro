@@ -1,0 +1,60 @@
+rule: missing-role-check
+kind: access
+-- src/resolvers.js --
+import { GraphQLError } from 'graphql';
+
+const requireAdmin = (user) => {
+  if (!user || user.role !== 'ADMIN') {
+    throw new GraphQLError('Forbidden', { extensions: { code: 'FORBIDDEN' } });
+  }
+};
+
+export const resolvers = {
+  Query: {
+    users: (_, __, { user, models }) => {
+      requireAdmin(user);
+      return models.User.findAll();
+    },
+  },
+  Mutation: {
+    banUser: async (_, { id }, { user, models }) => {
+      requireAdmin(user);
+      await models.User.update({ banned: true }, { where: { id } });
+      return true;
+    },
+    deleteUser: async (_, { id }, { user, models }) => {
+-|      if (!user) throw new GraphQLError('Unauthenticated');
++|      requireAdmin(user);
+      await models.User.destroy({ where: { id } });
+      return true;
+    },
+  },
+};
+-- src/index.js --
+import { ApolloServer } from '@apollo/server';
+import { startStandaloneServer } from '@apollo/server/standalone';
+import jwt from 'jsonwebtoken';
+import { resolvers } from './resolvers.js';
+import { typeDefs } from './schema.js';
+import { models } from './models.js';
+
+const server = new ApolloServer({ typeDefs, resolvers });
+await startStandaloneServer(server, {
+  context: async ({ req }) => {
+    const token = (req.headers.authorization || '').replace('Bearer ', '');
+    let user = null;
+    try {
+      user = jwt.verify(token, process.env.JWT_SECRET);
+    } catch {}
+    return { user, models };
+  },
+});
+-- src/models.js --
+import { DataTypes, Sequelize } from 'sequelize';
+const sequelize = new Sequelize(process.env.DATABASE_URL);
+const User = sequelize.define('User', {
+  email: DataTypes.STRING,
+  role: { type: DataTypes.STRING, defaultValue: 'USER' },
+  banned: { type: DataTypes.BOOLEAN, defaultValue: false },
+});
+export const models = { User };

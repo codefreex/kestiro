@@ -1,0 +1,38 @@
+rule: race-on-balance
+kind: logic
+-- shows/views.py --
+from django.contrib.auth.decorators import login_required
+from django.contrib.auth.models import AbstractUser
+from django.db import models, transaction
+from django.http import JsonResponse
+from django.urls import path
+
+
+class Member(AbstractUser):
+    credits = models.IntegerField(default=0)
+    is_moderator = models.BooleanField(default=False)
+    nickname = models.CharField(max_length=40)
+
+
+class Ticket(models.Model):
+    member = models.ForeignKey(Member, on_delete=models.CASCADE)
+    show = models.CharField(max_length=80)
+
+
+@login_required
+def book(request):
+-|    if request.user.credits < 5:
+-|        return JsonResponse({"error": "not enough credits"}, status=402)
+-|    request.user.credits -= 5
+-|    request.user.save()
++|    with transaction.atomic():
++|        member = Member.objects.select_for_update().get(pk=request.user.pk)
++|        if member.credits < 5:
++|            return JsonResponse({"error": "not enough credits"}, status=402)
++|        member.credits -= 5
++|        member.save()
+    Ticket.objects.create(member=request.user, show=request.POST["show"])
+    return JsonResponse({"ok": True})
+
+
+urlpatterns = [path("book", book)]

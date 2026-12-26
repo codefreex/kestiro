@@ -1,0 +1,373 @@
+{
+  "$defs": {
+    "budget.CostPlan": {
+      "properties": {
+        "budgets": {
+          "items": {
+            "$ref": "#/$defs/budget.WindowStatus"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "fits": {
+          "type": "boolean"
+        },
+        "high_usd": {
+          "type": "number"
+        },
+        "lines": {
+          "items": {
+            "$ref": "#/$defs/budget.PlanLine"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "low_usd": {
+          "type": "number"
+        },
+        "may_stop_early": {
+          "type": "boolean"
+        },
+        "notes": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "remaining_usd": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "budgets",
+        "fits",
+        "high_usd",
+        "lines",
+        "low_usd",
+        "may_stop_early",
+        "remaining_usd"
+      ],
+      "type": "object"
+    },
+    "budget.PlanLine": {
+      "properties": {
+        "calls": {
+          "type": "integer"
+        },
+        "high_usd": {
+          "type": "number"
+        },
+        "input_tokens": {
+          "type": "integer"
+        },
+        "label": {
+          "type": "string"
+        },
+        "low_usd": {
+          "type": "number"
+        },
+        "max_output_tokens": {
+          "type": "integer"
+        },
+        "model": {
+          "type": "string"
+        },
+        "price": {
+          "$ref": "#/$defs/budget.Price"
+        }
+      },
+      "required": [
+        "calls",
+        "high_usd",
+        "input_tokens",
+        "label",
+        "low_usd",
+        "max_output_tokens",
+        "model",
+        "price"
+      ],
+      "type": "object"
+    },
+    "budget.Price": {
+      "properties": {
+        "input_per_mtok": {
+          "type": "number"
+        },
+        "known": {
+          "type": "boolean"
+        },
+        "output_per_mtok": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "input_per_mtok",
+        "known",
+        "output_per_mtok"
+      ],
+      "type": "object"
+    },
+    "budget.WindowStatus": {
+      "properties": {
+        "limit_usd": {
+          "type": "number"
+        },
+        "period": {
+          "type": "string"
+        },
+        "remaining_usd": {
+          "type": "number"
+        },
+        "spent_usd": {
+          "type": "number"
+        },
+        "team": {
+          "type": "string"
+        },
+        "window": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "limit_usd",
+        "period",
+        "remaining_usd",
+        "spent_usd",
+        "window"
+      ],
+      "type": "object"
+    },
+    "cli.planOut": {
+      "properties": {
+        "checks": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "cost": {},
+        "files": {
+          "type": "integer"
+        },
+        "message": {
+          "type": "string"
+        },
+        "model_review": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/scan.ReviewPlan"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "pattern_findings": {
+          "type": "integer"
+        },
+        "profile": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/profile.Plan"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "checks",
+        "files",
+        "message",
+        "pattern_findings"
+      ],
+      "type": "object"
+    },
+    "profile.Plan": {
+      "properties": {
+        "budget_usd": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "depth": {
+          "type": "string"
+        },
+        "digest": {
+          "type": "string"
+        },
+        "exclude": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "file": {
+          "type": "string"
+        },
+        "history_commits": {
+          "type": "integer"
+        },
+        "instructions": {
+          "type": "string"
+        },
+        "model_review": {
+          "type": "boolean"
+        },
+        "profile": {
+          "type": "string"
+        },
+        "prove": {
+          "type": "boolean"
+        },
+        "review_files": {
+          "type": "integer"
+        },
+        "source": {
+          "type": "string"
+        },
+        "steps": {
+          "items": {
+            "$ref": "#/$defs/profile.Step"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "depth",
+        "model_review",
+        "profile",
+        "prove",
+        "source",
+        "steps"
+      ],
+      "type": "object"
+    },
+    "profile.Step": {
+      "properties": {
+        "check": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "check",
+        "name"
+      ],
+      "type": "object"
+    },
+    "scan.ReviewBatch": {
+      "properties": {
+        "chars": {
+          "type": "integer"
+        },
+        "files": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "key": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "chars",
+        "files",
+        "key"
+      ],
+      "type": "object"
+    },
+    "scan.ReviewPlan": {
+      "properties": {
+        "batches": {
+          "items": {
+            "$ref": "#/$defs/scan.ReviewBatch"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "chars": {
+          "type": "integer"
+        },
+        "files": {
+          "type": "integer"
+        },
+        "files_not_reviewed": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "batches",
+        "chars",
+        "files",
+        "files_not_reviewed"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/ui.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/cli.planOut"
+    },
+    {
+      "$ref": "#/$defs/budget.CostPlan"
+    },
+    {
+      "type": "null"
+    },
+    {
+      "properties": {
+        "address": {
+          "type": "string"
+        },
+        "console_built": {
+          "type": "boolean"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "address",
+        "console_built",
+        "url"
+      ],
+      "type": "object"
+    }
+  ],
+  "description": "Open the local web console",
+  "title": "kestiro ui --json",
+  "x-kestiro-output": "document"
+}

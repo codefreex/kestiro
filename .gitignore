@@ -1,0 +1,13 @@
+dist/
+release/
+node_modules/
+*.exe
+*.test
+coverage.out
+.env
+.env.*
+!.env.example
+__pycache__/
+.kestiro-dev/
+playwright-report/
+test-results/

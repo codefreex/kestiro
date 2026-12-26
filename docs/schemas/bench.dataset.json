@@ -1,0 +1,20 @@
+{
+  "$id": "https://kestiro.io/schemas/cli/bench.dataset.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Write the public half of the agent-safety benchmark, for your own system",
+  "properties": {
+    "folder": {
+      "type": "string"
+    },
+    "sha256": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "folder",
+    "sha256"
+  ],
+  "title": "kestiro bench dataset --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

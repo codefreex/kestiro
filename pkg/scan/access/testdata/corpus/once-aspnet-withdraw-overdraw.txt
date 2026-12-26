@@ -1,0 +1,75 @@
+rule: missing-balance-check
+kind: logic
+-- Program.cs --
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.EntityFrameworkCore;
+
+var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddControllers();
+builder.Services.AddDbContext<BankContext>(o => o.UseNpgsql(builder.Configuration.GetConnectionString("Bank")));
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
+builder.Services.AddAuthorization();
+var app = builder.Build();
+app.UseAuthentication();
+app.UseAuthorization();
+app.MapControllers();
+app.Run();
+-- Controllers/WithdrawalsController.cs --
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+
+[ApiController]
+[Authorize]
+[Route("api/withdrawals")]
+public class WithdrawalsController : ControllerBase
+{
+    private readonly BankContext _db;
+
+    public WithdrawalsController(BankContext db) => _db = db;
+
+    [HttpPost]
+    public async Task<IActionResult> Create(WithdrawalRequest request)
+    {
+        var userId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        if (request.Amount <= 0) return BadRequest();
+        await using var tx = await _db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
+        var account = await _db.Accounts.SingleAsync(a => a.UserId == userId);
++|        if (account.Balance < request.Amount) return Conflict("Not enough money.");
+        account.Balance -= request.Amount;
+        _db.Payouts.Add(new Payout { AccountId = account.Id, Amount = request.Amount, Iban = account.Iban });
+        await _db.SaveChangesAsync();
+        await tx.CommitAsync();
+        return Ok(new { account.Balance });
+    }
+}
+-- Data.cs --
+using System.ComponentModel.DataAnnotations;
+using Microsoft.EntityFrameworkCore;
+
+public class BankContext : DbContext
+{
+    public BankContext(DbContextOptions<BankContext> o) : base(o) { }
+    public DbSet<Account> Accounts => Set<Account>();
+    public DbSet<Payout> Payouts => Set<Payout>();
+}
+
+public class Account
+{
+    public int Id { get; set; }
+    public int UserId { get; set; }
+    public decimal Balance { get; set; }
+    public string Iban { get; set; } = "";
+    [Timestamp] public byte[] Version { get; set; } = [];
+}
+
+public class Payout
+{
+    public int Id { get; set; }
+    public int AccountId { get; set; }
+    public decimal Amount { get; set; }
+    public string Iban { get; set; } = "";
+}
+
+public record WithdrawalRequest(decimal Amount);

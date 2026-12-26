@@ -1,0 +1,17 @@
+rule: open-row-rules
+kind: access
+-- supabase/migrations/001_init.sql --
+create table public.payslips (
+  id bigint generated always as identity primary key,
+  employee_id uuid not null references auth.users (id),
+  amount numeric not null
+);
+alter table public.payslips enable row level security;
+create policy "Employees read their payslips" on public.payslips for select using (auth.uid() = employee_id);
+create table public.contracts (
+  id bigint generated always as identity primary key,
+  employee_id uuid not null references auth.users (id),
+  body text not null
+);
++|alter table public.contracts enable row level security;
+create policy "Employees read their contracts" on public.contracts for select using (auth.uid() = employee_id);

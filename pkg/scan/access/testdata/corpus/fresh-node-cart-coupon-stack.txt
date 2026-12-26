@@ -1,0 +1,46 @@
+rule: race-on-balance
+kind: logic
+-- routes/coupons.ts --
+import { Router } from 'express';
+import { pool } from '../db';
+import { requireUser } from '../auth';
+
+export const coupons = Router();
+
+coupons.post('/redeem', requireUser, async (req, res) => {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+-|    const { rows } = await client.query('SELECT id, amount, uses_left FROM coupons WHERE code = $1', [req.body.code]);
++|    const { rows } = await client.query('SELECT id, amount, uses_left FROM coupons WHERE code = $1 FOR UPDATE', [req.body.code]);
+    const coupon = rows[0];
+    if (!coupon || coupon.uses_left < 1) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'This code cannot be used' });
+    }
+    await client.query('UPDATE coupons SET uses_left = $1 WHERE id = $2', [coupon.uses_left - 1, coupon.id]);
+    await client.query('UPDATE users SET credit = credit + $1 WHERE id = $2', [coupon.amount, req.user.id]);
+    await client.query('COMMIT');
+    res.json({ added: coupon.amount });
+  } finally {
+    client.release();
+  }
+});
+-- auth.ts --
+import { Request, Response, NextFunction } from 'express';
+import { verifySession } from './sessions';
+
+export async function requireUser(req: Request, res: Response, next: NextFunction) {
+  const user = await verifySession(req.headers.authorization);
+  if (!user) return res.status(401).json({ error: 'Sign in first' });
+  req.user = user;
+  next();
+}
+-- app.ts --
+import express from 'express';
+import { coupons } from './routes/coupons';
+
+const app = express();
+app.use(express.json());
+app.use('/coupons', coupons);
+app.listen(3000);

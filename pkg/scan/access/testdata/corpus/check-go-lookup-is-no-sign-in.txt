@@ -1,0 +1,57 @@
+rule: no-sign-in-anywhere
+kind: logic
+-- go.mod --
+module example.com/app
+
+go 1.22
+-- main.go --
+package main
+
+import (
+	"crypto/sha256"
+	"database/sql"
+	"net/http"
+	"sync"
+)
+
+var colours = map[string]string{"red": "#f00", "blue": "#00f"}
+
+type session struct{ user string }
+
+type server struct {
+	db       *sql.DB
+	mu       sync.Mutex
+	sessions map[[32]byte]session
+}
+
+func (s *server) guard(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+-|		if _, ok := colours[r.Header.Get("X-Colour")]; !ok {
+-|			http.Error(w, "unknown colour", http.StatusBadRequest)
+-|			return
+-|		}
++|		s.mu.Lock()
++|		_, ok := s.sessions[sha256.Sum256([]byte(r.Header.Get("X-Session")))]
++|		s.mu.Unlock()
++|		if !ok {
++|			http.Error(w, "sign in", http.StatusUnauthorized)
++|			return
++|		}
+		next(w, r)
+	}
+}
+
+func (s *server) clear(w http.ResponseWriter, r *http.Request) {
+	s.db.Exec("DELETE FROM invoices")
+}
+
+func (s *server) drop(w http.ResponseWriter, r *http.Request) {
+	s.db.Exec("DELETE FROM drafts")
+}
+
+func main() {
+	s := &server{sessions: map[[32]byte]session{}}
+	http.HandleFunc("DELETE /invoices", s.guard(s.clear))
+	http.HandleFunc("DELETE /drafts", s.guard(s.drop))
+	http.ListenAndServe(":8080", nil)
+}

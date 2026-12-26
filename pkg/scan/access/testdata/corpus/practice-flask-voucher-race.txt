@@ -1,0 +1,30 @@
+rule: race-on-balance
+kind: logic
+-- shop.py --
+from flask import Flask, jsonify, request
+from flask_login import LoginManager, current_user, login_required
+from flask_sqlalchemy import SQLAlchemy
+
+app = Flask(__name__)
+db = SQLAlchemy(app)
+LoginManager(app)
+
+
+class Voucher(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    code = db.Column(db.String(20), unique=True)
+    uses_left = db.Column(db.Integer)
+    value = db.Column(db.Integer)
+
+
+@app.post("/vouchers/redeem")
+@login_required
+def redeem():
+-|    voucher = Voucher.query.filter_by(code=request.json["code"]).first_or_404()
++|    voucher = Voucher.query.filter_by(code=request.json["code"]).with_for_update().first_or_404()
+    if voucher.uses_left < 1:
+        return jsonify(error="Used up"), 409
+    voucher.uses_left -= 1
+    current_user.credit += voucher.value
+    db.session.commit()
+    return jsonify(credit=current_user.credit)

@@ -1,0 +1,47 @@
+rule: other-users-record
+kind: access
+-- Program.cs --
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.EntityFrameworkCore;
+
+var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddDbContext<HelpDb>(o => o.UseNpgsql(builder.Configuration.GetConnectionString("db")));
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
+builder.Services.AddAuthorization();
+
+var app = builder.Build();
+app.UseAuthentication();
+app.UseAuthorization();
+
+var tickets = app.MapGroup("/tickets").RequireAuthorization();
+
+tickets.MapGet("/", async (HelpDb db, ClaimsPrincipal user) =>
+    await db.Tickets.Where(t => t.UserId == user.FindFirstValue(ClaimTypes.NameIdentifier)).ToListAsync());
+
+tickets.MapDelete("/{id:int}", async (int id, HelpDb db, ClaimsPrincipal user) =>
+{
+    var ticket = await db.Tickets.FindAsync(id);
+-|    if (ticket is null) return Results.NotFound();
++|    if (ticket is null || ticket.UserId != user.FindFirstValue(ClaimTypes.NameIdentifier)) return Results.NotFound();
+    db.Tickets.Remove(ticket);
+    await db.SaveChangesAsync();
+    return Results.NoContent();
+});
+
+app.Run();
+-- HelpDb.cs --
+using Microsoft.EntityFrameworkCore;
+
+public class HelpDb : DbContext
+{
+    public HelpDb(DbContextOptions<HelpDb> options) : base(options) { }
+    public DbSet<Ticket> Tickets => Set<Ticket>();
+}
+
+public class Ticket
+{
+    public int Id { get; set; }
+    public string UserId { get; set; } = "";
+    public string Subject { get; set; } = "";
+}

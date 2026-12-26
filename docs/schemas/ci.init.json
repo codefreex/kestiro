@@ -1,0 +1,41 @@
+{
+  "$defs": {
+    "cli.ciFile": {
+      "properties": {
+        "content": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "provider": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "provider",
+        "status"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/ci.init.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Write a CI workflow that scans every change",
+  "items": {
+    "$ref": "#/$defs/cli.ciFile"
+  },
+  "title": "kestiro ci init --json",
+  "type": [
+    "array",
+    "null"
+  ],
+  "x-kestiro-output": "document"
+}

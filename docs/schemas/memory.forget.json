@@ -1,0 +1,52 @@
+{
+  "$id": "https://kestiro.io/schemas/cli/memory.forget.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "properties": {
+        "forgotten": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "forgotten"
+      ],
+      "type": "object"
+    },
+    {
+      "properties": {
+        "forgotten": {
+          "type": "string"
+        },
+        "reopened": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "forgotten",
+        "reopened"
+      ],
+      "type": "object"
+    },
+    {
+      "properties": {
+        "forgotten": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "forgotten"
+      ],
+      "type": "object"
+    }
+  ],
+  "description": "Forget an entry or a remembered decision, or all fix memory of this project",
+  "title": "kestiro memory forget --json",
+  "x-kestiro-output": "document"
+}

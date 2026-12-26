@@ -1,0 +1,50 @@
+{
+  "$defs": {
+    "registry.Registry": {
+      "properties": {
+        "checked_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "keys": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "location": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "need": {
+          "type": "integer"
+        },
+        "official": {
+          "type": "boolean"
+        },
+        "serial": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "keys",
+        "location",
+        "name",
+        "need",
+        "official"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/skills.registry.add.json",
+  "$ref": "#/$defs/registry.Registry",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Trust a registry and its maintainers' keys",
+  "title": "kestiro skills registry add --json",
+  "x-kestiro-output": "document"
+}

@@ -1,0 +1,72 @@
+rule: missing-sign-in
+kind: access
+-- main.go --
+package main
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"net/http"
+)
+
+type server struct{ db *sql.DB }
+
+type ctxKey struct{}
+
+func (s *server) auth(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		var userID int64
+		err := s.db.QueryRowContext(r.Context(), "SELECT user_id FROM sessions WHERE token = $1", r.Header.Get("Authorization")).Scan(&userID)
+		if err != nil {
+			http.Error(w, "sign in first", http.StatusUnauthorized)
+			return
+		}
+		next(w, r.WithContext(context.WithValue(r.Context(), ctxKey{}, userID)))
+	}
+}
+
+func (s *server) createTicket(w http.ResponseWriter, r *http.Request) {
+	userID := r.Context().Value(ctxKey{}).(int64)
+	var in struct {
+		Email   string `json:"email"`
+		Details string `json:"details"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+		http.Error(w, "bad request", http.StatusBadRequest)
+		return
+	}
+	s.db.ExecContext(r.Context(), "INSERT INTO tickets (user_id, email, details) VALUES ($1, $2, $3)", userID, in.Email, in.Details)
+	w.WriteHeader(http.StatusCreated)
+}
+
+func (s *server) report(w http.ResponseWriter, r *http.Request) {
+	email := r.URL.Query().Get("email")
+-|	rows, err := s.db.QueryContext(r.Context(), "SELECT id, email, details FROM tickets WHERE email = $1", email)
+-|	if err != nil {
+-|		http.Error(w, "failed", http.StatusInternalServerError)
+-|		return
+-|	}
+-|	defer rows.Close()
+-|	out := []map[string]any{}
+-|	for rows.Next() {
+-|		var id int64
+-|		var mail, details string
+-|		rows.Scan(&id, &mail, &details)
+-|		out = append(out, map[string]any{"id": id, "email": mail, "details": details})
+-|	}
+-|	json.NewEncoder(w).Encode(out)
++|	var waiting bool
++|	if err := s.db.QueryRowContext(r.Context(), "SELECT EXISTS (SELECT 1 FROM tickets WHERE email = $1)", email).Scan(&waiting); err != nil {
++|		http.Error(w, "failed", http.StatusInternalServerError)
++|		return
++|	}
++|	json.NewEncoder(w).Encode(map[string]any{"waiting": waiting})
+}
+
+func main() {
+	s := &server{}
+	http.HandleFunc("POST /tickets", s.auth(s.createTicket))
+	http.HandleFunc("GET /tickets/status", s.report)
+	http.ListenAndServe(":8000", nil)
+}

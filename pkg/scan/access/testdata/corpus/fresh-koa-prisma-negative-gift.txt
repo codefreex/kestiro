@@ -1,0 +1,44 @@
+rule: negative-amount
+kind: logic
+-- src/gifts.ts --
+import Router from '@koa/router';
+import { PrismaClient } from '@prisma/client';
+import { signedIn } from './auth';
+
+const prisma = new PrismaClient();
+export const gifts = new Router({ prefix: '/gifts' });
+
+gifts.post('/', signedIn, async (ctx) => {
+  const { to, coins } = ctx.request.body as { to: string; coins: number };
+-|  const amount = Number(coins);
++|  const amount = Math.trunc(Number(coins));
++|  if (!(amount > 0)) ctx.throw(400, 'Send at least one coin');
+  await prisma.$transaction(async (tx) => {
+    const taken = await tx.user.updateMany({ where: { id: ctx.state.user.id, coins: { gte: amount } }, data: { coins: { decrement: amount } } });
+    if (taken.count !== 1) ctx.throw(409, 'Not enough coins');
+    await tx.user.update({ where: { name: to }, data: { coins: { increment: amount } } });
+  });
+  ctx.status = 204;
+});
+-- src/auth.ts --
+import { Context, Next } from 'koa';
+import jwt from 'jsonwebtoken';
+
+export async function signedIn(ctx: Context, next: Next) {
+  const token = (ctx.get('authorization') || '').replace(/^Bearer /, '');
+  try {
+    ctx.state.user = jwt.verify(token, process.env.JWT_KEY as string, { algorithms: ['HS256'] });
+  } catch {
+    ctx.throw(401);
+  }
+  await next();
+}
+-- src/index.ts --
+import Koa from 'koa';
+import bodyParser from 'koa-bodyparser';
+import { gifts } from './gifts';
+
+const app = new Koa();
+app.use(bodyParser());
+app.use(gifts.routes());
+app.listen(3000);

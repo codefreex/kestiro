@@ -1,0 +1,211 @@
+{
+  "$defs": {
+    "cli.grdLayerView": {
+      "properties": {
+        "agent": {
+          "type": "string"
+        },
+        "forced_monitor": {
+          "type": "boolean"
+        },
+        "limits": {
+          "$ref": "#/$defs/policy.Limits"
+        },
+        "mode": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "redact": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "rules": {
+          "items": {
+            "$ref": "#/$defs/policy.Rule"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "signature": {
+          "$ref": "#/$defs/policy.SignatureStatus"
+        },
+        "source": {
+          "type": "string"
+        },
+        "team": {
+          "type": "string"
+        },
+        "tools": {
+          "additionalProperties": {},
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "warnings": {
+          "items": {
+            "$ref": "#/$defs/policy.Issue"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "forced_monitor",
+        "limits",
+        "mode",
+        "path",
+        "rules",
+        "sha256",
+        "signature",
+        "source"
+      ],
+      "type": "object"
+    },
+    "policy.Issue": {
+      "properties": {
+        "column": {
+          "type": "integer"
+        },
+        "line": {
+          "type": "integer"
+        },
+        "message": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "severity": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "message",
+        "severity"
+      ],
+      "type": "object"
+    },
+    "policy.Limits": {
+      "properties": {
+        "calls_per_minute": {
+          "type": "integer"
+        },
+        "identical_call_repeat": {
+          "type": "integer"
+        },
+        "money_moved": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/policy.MoneyLimits"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "tokens_per_day": {
+          "type": "integer"
+        },
+        "usd_per_day": {
+          "type": "number"
+        }
+      },
+      "type": "object"
+    },
+    "policy.MoneyLimits": {
+      "properties": {
+        "currency": {
+          "type": "string"
+        },
+        "per_agent_per_day": {
+          "type": "number"
+        },
+        "per_agent_per_hour": {
+          "type": "number"
+        },
+        "per_customer_per_day": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "currency"
+      ],
+      "type": "object"
+    },
+    "policy.Rule": {
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "then": {},
+        "when": {
+          "additionalProperties": {},
+          "type": [
+            "object",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "then"
+      ],
+      "type": "object"
+    },
+    "policy.SignatureStatus": {
+      "properties": {
+        "key_id": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "valid": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "valid"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/guard.policy.show.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Show the policy Guard is using",
+  "properties": {
+    "layers": {
+      "items": {
+        "$ref": "#/$defs/cli.grdLayerView"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "layers"
+  ],
+  "title": "kestiro guard policy show --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

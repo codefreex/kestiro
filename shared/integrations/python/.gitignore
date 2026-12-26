@@ -1,0 +1,4 @@
+# made by pip install and by running the tests
+build/
+*.egg-info/
+__pycache__/

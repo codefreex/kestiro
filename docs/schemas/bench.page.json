@@ -1,0 +1,53 @@
+{
+  "$id": "https://kestiro.io/schemas/cli/bench.page.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "properties": {
+        "good": {
+          "type": "boolean"
+        },
+        "problems": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "version": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "good",
+        "problems",
+        "version"
+      ],
+      "type": "object"
+    },
+    {
+      "properties": {
+        "folder": {
+          "type": "string"
+        },
+        "suites": {
+          "type": "integer"
+        },
+        "version": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "folder",
+        "suites",
+        "version"
+      ],
+      "type": "object"
+    }
+  ],
+  "description": "Make or check a results page from signed results",
+  "title": "kestiro bench page --json",
+  "x-kestiro-output": "document"
+}

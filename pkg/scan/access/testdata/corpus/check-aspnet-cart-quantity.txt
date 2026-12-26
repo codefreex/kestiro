@@ -1,0 +1,55 @@
+rule: negative-amount
+kind: logic
+-- Controllers/CartController.cs --
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Shop.Data;
+
+namespace Shop.Controllers;
+
+public record AddLine(int ProductId, int Quantity);
+
+[ApiController]
+[Authorize]
+[Route("api/cart")]
+public class CartController : ControllerBase
+{
+    private readonly ShopContext _db;
+
+    public CartController(ShopContext db) => _db = db;
+
+    private string UserId => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
+
+    [HttpPost("checkout")]
+    public async Task<IActionResult> Checkout(List<AddLine> lines)
+    {
+        var total = 0m;
+        foreach (var line in lines)
+        {
++|            if (line.Quantity is < 1 or > 100) return BadRequest();
+            var product = await _db.Products.FindAsync(line.ProductId);
+            if (product is null) return BadRequest();
+            total += product.Price * line.Quantity;
+        }
+        _db.Orders.Add(new Order { UserId = UserId, Total = total });
+        await _db.SaveChangesAsync();
+        return Ok(new { total });
+    }
+}
+-- Data/ShopContext.cs --
+using Microsoft.EntityFrameworkCore;
+
+namespace Shop.Data;
+
+public class Product { public int Id { get; set; } public decimal Price { get; set; } }
+
+public class Order { public int Id { get; set; } public string UserId { get; set; } = ""; public decimal Total { get; set; } }
+
+public class ShopContext : DbContext
+{
+    public ShopContext(DbContextOptions<ShopContext> o) : base(o) { }
+    public DbSet<Product> Products => Set<Product>();
+    public DbSet<Order> Orders => Set<Order>();
+}

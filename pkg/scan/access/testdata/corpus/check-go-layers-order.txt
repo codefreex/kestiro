@@ -1,0 +1,221 @@
+rule: other-users-record
+kind: logic
+-- go.mod --
+module example.com/app
+
+go 1.22
+-- sig/sig.go --
+package sig
+
+import (
+	"crypto/hmac"
+	"crypto/sha256"
+	"errors"
+	"net/http"
+	"strings"
+)
+
+var ErrNoMatch = errors.New("no match")
+var ErrMissing = errors.New("missing headers")
+
+type Verifier struct{ keys [][]byte }
+
+func sign(k []byte, id string, body []byte) string {
+	m := hmac.New(sha256.New, k)
+	m.Write([]byte(id))
+	m.Write(body)
+	return string(m.Sum(nil))
+}
+
+func (v *Verifier) Verify(h http.Header, body []byte) error {
+	id := h.Get("webhook-id")
+	sigs := h.Get("webhook-signature")
+	if id == "" || sigs == "" {
+		return ErrMissing
+	}
+	for _, k := range v.keys {
+		want := []byte(sign(k, id, body))
+		for _, part := range strings.Fields(sigs) {
+			if hmac.Equal([]byte(part), want) {
+				return nil
+			}
+		}
+	}
+	return ErrNoMatch
+}
+-- store/store.go --
+package store
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+)
+
+type Order struct {
+	ID     string
+	UserID string
+	Status string
+	Total  int
+}
+type Host struct{ ID, Name string }
+
+var ErrNoHost = errors.New("no host")
+
+type Orders interface {
+	Get(ctx context.Context, id string) (*Order, error)
+	GetOwned(ctx context.Context, id, user string) (*Order, error)
+	SetStatus(ctx context.Context, id, status string) error
+	Finish(ctx context.Context, id, host string) error
+}
+
+type Directory interface {
+	Authenticate(ctx context.Context, hash []byte) (Host, error)
+}
+
+type pgOrders struct{ db *sql.DB }
+
+type pgDirectory struct{ db *sql.DB }
+
+func NewDirectory(db *sql.DB) Directory { return &pgDirectory{db} }
+
+func (p *pgDirectory) Authenticate(ctx context.Context, hash []byte) (Host, error) {
+	var h Host
+	err := p.db.QueryRowContext(ctx, "SELECT id, name FROM hosts WHERE token_hash = $1", hash).Scan(&h.ID, &h.Name)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Host{}, ErrNoHost
+	}
+	return h, err
+}
+
+func NewOrders(db *sql.DB) Orders { return &pgOrders{db} }
+
+func (p *pgOrders) Get(ctx context.Context, id string) (*Order, error) {
+	o := &Order{}
+	err := p.db.QueryRowContext(ctx, "SELECT id, user_id, status, total FROM orders WHERE id = $1", id).Scan(&o.ID, &o.UserID, &o.Status, &o.Total)
+	return o, err
+}
+
+func (p *pgOrders) GetOwned(ctx context.Context, id, user string) (*Order, error) {
+	o := &Order{}
+	err := p.db.QueryRowContext(ctx, "SELECT id, user_id, status, total FROM orders WHERE id = $1 AND user_id = $2", id, user).Scan(&o.ID, &o.UserID, &o.Status, &o.Total)
+	return o, err
+}
+
+func (p *pgOrders) Finish(ctx context.Context, id, host string) error {
+	_, err := p.db.ExecContext(ctx, "UPDATE orders SET status = 'done' WHERE id = $1 AND host_id = $2", id, host)
+	return err
+}
+
+func (p *pgOrders) SetStatus(ctx context.Context, id, status string) error {
+	_, err := p.db.ExecContext(ctx, "UPDATE orders SET status = $2 WHERE id = $1", id, status)
+	return err
+}
+-- web/web.go --
+package web
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/json"
+	"io"
+	"net/http"
+
+	"example.com/app/sig"
+	"example.com/app/store"
+	"github.com/go-chi/chi/v5"
+	"github.com/golang-jwt/jwt/v5"
+)
+
+type Server struct {
+	orders   store.Orders
+	dir      store.Directory
+	verifier *sig.Verifier
+	key      []byte
+}
+
+type ctxKey string
+
+func (s *Server) auth(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		c := &jwt.RegisteredClaims{}
+		t, err := jwt.ParseWithClaims(r.Header.Get("Authorization"), c, func(*jwt.Token) (any, error) { return s.key, nil }, jwt.WithValidMethods([]string{"HS256"}))
+		if err != nil || !t.Valid {
+			http.Error(w, "sign in", 401)
+			return
+		}
+		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), ctxKey("user"), c.Subject)))
+	})
+}
+
+type hostHandler func(w http.ResponseWriter, r *http.Request, h store.Host)
+
+func (s *Server) hostAuth(next hostHandler) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		sum := sha256.Sum256([]byte(r.Header.Get("X-Host-Token")))
+		h, err := s.dir.Authenticate(r.Context(), sum[:])
+		if err != nil {
+			http.Error(w, "unknown host", 401)
+			return
+		}
+		next(w, r, h)
+	}
+}
+
+func (s *Server) Routes() http.Handler {
+	r := chi.NewRouter()
+	r.Post("/webhooks/pay", s.paid)
+	r.Post("/webhooks/ship", s.shipped)
+	r.Post("/hosts/orders/{id}/done", s.hostAuth(s.hostDone))
+	r.Group(func(r chi.Router) {
+		r.Use(s.auth)
+		r.Get("/orders/{id}", s.order)
+		r.Get("/mine/{id}", s.mine)
+	})
+	return r
+}
+
+func (s *Server) paid(w http.ResponseWriter, r *http.Request) {
+	body, _ := io.ReadAll(r.Body)
+	if err := s.verifier.Verify(r.Header, body); err != nil {
+		http.Error(w, "bad", 401)
+		return
+	}
+	var ev struct{ OrderID string }
+	json.Unmarshal(body, &ev)
+	s.orders.SetStatus(r.Context(), ev.OrderID, "paid")
+}
+
+func (s *Server) shipped(w http.ResponseWriter, r *http.Request) {
+	body, _ := io.ReadAll(r.Body)
+	if err := s.verifier.Verify(r.Header, body); err != nil {
+		http.Error(w, "bad", 401)
+		return
+	}
+	var ev struct{ OrderID string }
+	json.Unmarshal(body, &ev)
+	s.orders.SetStatus(r.Context(), ev.OrderID, "shipped")
+}
+
+func (s *Server) hostDone(w http.ResponseWriter, r *http.Request, h store.Host) {
+	s.orders.Finish(r.Context(), chi.URLParam(r, "id"), h.ID)
+}
+
+func (s *Server) order(w http.ResponseWriter, r *http.Request) {
+-|	o, err := s.orders.Get(r.Context(), chi.URLParam(r, "id"))
++|	o, err := s.orders.GetOwned(r.Context(), chi.URLParam(r, "id"), r.Context().Value(ctxKey("user")).(string))
+	if err != nil {
+		http.Error(w, "not found", 404)
+		return
+	}
+	json.NewEncoder(w).Encode(o)
+}
+
+func (s *Server) mine(w http.ResponseWriter, r *http.Request) {
+	o, err := s.orders.GetOwned(r.Context(), chi.URLParam(r, "id"), r.Context().Value(ctxKey("user")).(string))
+	if err != nil {
+		http.Error(w, "not found", 404)
+		return
+	}
+	json.NewEncoder(w).Encode(o)
+}

@@ -1,0 +1,147 @@
+{
+  "$defs": {
+    "incident.Event": {
+      "properties": {
+        "actor": {
+          "type": "string"
+        },
+        "at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "hash": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "prev_hash": {
+          "type": "string"
+        },
+        "seq": {
+          "type": "integer"
+        },
+        "source": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "actor",
+        "at",
+        "hash",
+        "kind",
+        "prev_hash",
+        "seq",
+        "source",
+        "text"
+      ],
+      "type": "object"
+    },
+    "incident.Incident": {
+      "properties": {
+        "closed_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "milestones": {
+          "additionalProperties": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "number": {
+          "type": "integer"
+        },
+        "opened_by": {
+          "type": "string"
+        },
+        "regimes": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "rules_version": {
+          "type": "string"
+        },
+        "severity": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "created_at",
+        "id",
+        "milestones",
+        "number",
+        "opened_by",
+        "regimes",
+        "rules_version",
+        "severity",
+        "status",
+        "title"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/incident.timeline.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Show the timeline and check that no entry was changed",
+  "properties": {
+    "incident": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/incident.Incident"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "intact": {
+      "type": "boolean"
+    },
+    "problem": {
+      "type": "string"
+    },
+    "timeline": {
+      "items": {
+        "$ref": "#/$defs/incident.Event"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "incident",
+    "intact",
+    "timeline"
+  ],
+  "title": "kestiro incident timeline --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

@@ -1,0 +1,16 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "./generated/mysql"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("PRISMA_URL")
+}
+
+model work {
+  id   Int     @id @default(autoincrement())
+  who  String  @db.VarChar(80)
+  kind String  @db.VarChar(20)
+  n    Int
+}

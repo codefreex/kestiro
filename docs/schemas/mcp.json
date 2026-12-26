@@ -1,0 +1,85 @@
+{
+  "$defs": {
+    "cli.commandHelp": {
+      "properties": {
+        "command": {
+          "type": "string"
+        },
+        "commands": {
+          "items": {
+            "$ref": "#/$defs/cli.helpCommand"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "description": {
+          "type": "string"
+        },
+        "flags": {
+          "items": {
+            "$ref": "#/$defs/cli.helpFlag"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "summary": {
+          "type": "string"
+        },
+        "usage": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "command",
+        "commands",
+        "flags",
+        "summary",
+        "usage"
+      ],
+      "type": "object"
+    },
+    "cli.helpCommand": {
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "summary"
+      ],
+      "type": "object"
+    },
+    "cli.helpFlag": {
+      "properties": {
+        "default": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "summary"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/mcp.json",
+  "$ref": "#/$defs/cli.commandHelp",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Audit MCP servers and coding-agent settings, and pin MCP tools",
+  "title": "kestiro mcp --json",
+  "x-kestiro-output": "document"
+}

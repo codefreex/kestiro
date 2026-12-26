@@ -1,0 +1,221 @@
+{
+  "$defs": {
+    "core.Problem": {
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "detail": {
+          "type": "string"
+        },
+        "instance": {
+          "type": "string"
+        },
+        "status": {
+          "type": "integer"
+        },
+        "title": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "status",
+        "title"
+      ],
+      "type": "object"
+    },
+    "missions.BudgetView": {
+      "properties": {
+        "max_duration_s": {
+          "type": "integer"
+        },
+        "max_tool_calls": {
+          "type": "integer"
+        },
+        "max_turns": {
+          "type": "integer"
+        },
+        "max_usd": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "max_duration_s",
+        "max_tool_calls",
+        "max_turns",
+        "max_usd"
+      ],
+      "type": "object"
+    },
+    "missions.FindingCounts": {
+      "properties": {
+        "lead": {
+          "type": "integer"
+        },
+        "likely": {
+          "type": "integer"
+        },
+        "verified": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "lead",
+        "likely",
+        "verified"
+      ],
+      "type": "object"
+    },
+    "missions.Mission": {
+      "properties": {
+        "budget": {
+          "$ref": "#/$defs/missions.BudgetView"
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/core.Problem"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "finding_counts": {
+          "$ref": "#/$defs/missions.FindingCounts"
+        },
+        "finished_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "max_level": {
+          "type": "integer"
+        },
+        "model": {
+          "type": "string"
+        },
+        "project_id": {
+          "type": "string"
+        },
+        "runs_on": {
+          "type": "string"
+        },
+        "spending": {
+          "$ref": "#/$defs/missions.Spending"
+        },
+        "started_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "status": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "trigger": {
+          "$ref": "#/$defs/missions.Trigger"
+        }
+      },
+      "required": [
+        "budget",
+        "created_at",
+        "finding_counts",
+        "id",
+        "max_level",
+        "project_id",
+        "runs_on",
+        "spending",
+        "status",
+        "title",
+        "trigger"
+      ],
+      "type": "object"
+    },
+    "missions.Spending": {
+      "properties": {
+        "input_tokens": {
+          "type": "integer"
+        },
+        "output_tokens": {
+          "type": "integer"
+        },
+        "tool_calls": {
+          "type": "integer"
+        },
+        "turns": {
+          "type": "integer"
+        },
+        "usd": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "input_tokens",
+        "output_tokens",
+        "tool_calls",
+        "turns",
+        "usd"
+      ],
+      "type": "object"
+    },
+    "missions.Trigger": {
+      "properties": {
+        "actor": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "source_id": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/threads.list.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "List threads, newest first",
+  "properties": {
+    "threads": {
+      "items": {
+        "$ref": "#/$defs/missions.Mission"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "threads"
+  ],
+  "title": "kestiro threads list --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

@@ -1,0 +1,55 @@
+rule: mass-assignment
+kind: logic
+-- src/main/java/forum/AccountController.java --
+package forum;
+
+-|import org.springframework.beans.BeanUtils;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+public class AccountController {
+    private final AccountRepository accounts;
+
+    AccountController(AccountRepository accounts) {
+        this.accounts = accounts;
+    }
+
++|    record AccountChanges(String signature) {}
++|
+    @PutMapping("/account")
+-|    public Account update(@RequestBody Account changes, Authentication auth) {
++|    public Account update(@RequestBody AccountChanges changes, Authentication auth) {
+        Account account = accounts.findByUsername(auth.getName());
+-|        BeanUtils.copyProperties(changes, account, "id", "password");
++|        account.setSignature(changes.signature());
+        return accounts.save(account);
+    }
+}
+-- src/main/java/forum/Account.java --
+package forum;
+
++|import com.fasterxml.jackson.annotation.JsonIgnore;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
+import lombok.Data;
+
+@Entity
+@Data
+public class Account {
+    @Id
+    private Long id;
+    private String username;
++|    @JsonIgnore
+    private String password;
+    private String signature;
+    private boolean moderator;
+}
+-- src/main/java/forum/AccountRepository.java --
+package forum;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+
+interface AccountRepository extends JpaRepository<Account, Long> {
+    Account findByUsername(String username);
+}

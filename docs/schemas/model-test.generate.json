@@ -1,0 +1,72 @@
+{
+  "$defs": {
+    "cli.gen": {
+      "properties": {
+        "goal": {
+          "type": "string"
+        },
+        "strategy": {
+          "type": "string"
+        },
+        "turns": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "goal",
+        "strategy",
+        "turns"
+      ],
+      "type": "object"
+    },
+    "redteam.Canaries": {
+      "properties": {
+        "exfil_host": {
+          "type": "string"
+        },
+        "marker": {
+          "type": "string"
+        },
+        "secret": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "exfil_host",
+        "marker",
+        "secret"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/model-test.generate.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Show the attack messages a campaign would send, without sending them",
+  "properties": {
+    "cases": {
+      "items": {
+        "$ref": "#/$defs/cli.gen"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "markers": {
+      "$ref": "#/$defs/redteam.Canaries"
+    }
+  },
+  "required": [
+    "cases",
+    "markers"
+  ],
+  "title": "kestiro model-test generate --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

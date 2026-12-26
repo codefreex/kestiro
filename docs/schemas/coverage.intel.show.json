@@ -1,0 +1,254 @@
+{
+  "$defs": {
+    "ti.Advisory": {
+      "properties": {
+        "affected": {
+          "items": {
+            "$ref": "#/$defs/ti.Affected"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "aliases": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "cvss_score": {
+          "type": "number"
+        },
+        "cvss_vector": {
+          "type": "string"
+        },
+        "cwes": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "details": {
+          "type": "string"
+        },
+        "epss": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ti.EPSS"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "kev": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ti.KEV"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "modified": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "published": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "references": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "severity": {
+          "type": "string"
+        },
+        "sources": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "summary": {
+          "type": "string"
+        },
+        "withdrawn": {
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "sources"
+      ],
+      "type": "object"
+    },
+    "ti.Affected": {
+      "properties": {
+        "ecosystem": {
+          "type": "string"
+        },
+        "package": {
+          "type": "string"
+        },
+        "ranges": {
+          "items": {
+            "$ref": "#/$defs/ti.Range"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "versions": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "ecosystem",
+        "package"
+      ],
+      "type": "object"
+    },
+    "ti.EPSS": {
+      "properties": {
+        "cve": {
+          "type": "string"
+        },
+        "date": {
+          "type": "string"
+        },
+        "percentile": {
+          "type": "number"
+        },
+        "score": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "cve",
+        "percentile",
+        "score"
+      ],
+      "type": "object"
+    },
+    "ti.Event": {
+      "properties": {
+        "fixed": {
+          "type": "string"
+        },
+        "introduced": {
+          "type": "string"
+        },
+        "last_affected": {
+          "type": "string"
+        },
+        "limit": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "ti.KEV": {
+      "properties": {
+        "cve": {
+          "type": "string"
+        },
+        "date_added": {
+          "type": "string"
+        },
+        "due_date": {
+          "type": "string"
+        },
+        "known_ransomware": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string"
+        },
+        "product": {
+          "type": "string"
+        },
+        "required_action": {
+          "type": "string"
+        },
+        "short_description": {
+          "type": "string"
+        },
+        "vendor_project": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "cve"
+      ],
+      "type": "object"
+    },
+    "ti.Range": {
+      "properties": {
+        "events": {
+          "items": {
+            "$ref": "#/$defs/ti.Event"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "expr": {
+          "type": "string"
+        },
+        "fixed": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/coverage.intel.show.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/ti.Advisory"
+    },
+    {
+      "type": "null"
+    }
+  ],
+  "description": "Show one advisory (GHSA, CVE or OSV identifier)",
+  "title": "kestiro coverage intel show --json",
+  "x-kestiro-output": "document"
+}

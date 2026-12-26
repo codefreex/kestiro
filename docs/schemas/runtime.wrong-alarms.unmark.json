@@ -1,0 +1,16 @@
+{
+  "$id": "https://kestiro.io/schemas/cli/runtime.wrong-alarms.unmark.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Take a mark back",
+  "properties": {
+    "unmarked": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "unmarked"
+  ],
+  "title": "kestiro runtime wrong-alarms unmark --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

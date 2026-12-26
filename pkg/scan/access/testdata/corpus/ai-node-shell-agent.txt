@@ -1,0 +1,34 @@
+rule: model-output-used
+kind: ai
+-- agent.js --
+-|const { exec } = require('child_process');
++|const { execFile } = require('child_process');
+const express = require('express');
+const OpenAI = require('openai');
+
+const openai = new OpenAI();
+const app = express();
+app.use(express.json());
+
++|const actions = {
++|  'restart-web': ['systemctl', ['restart', 'web']],
++|  'clear-cache': ['redis-cli', ['flushdb']],
++|};
++|
+app.post('/fix', async (req, res) => {
+  const completion = await openai.chat.completions.create({
+    model: 'gpt-4o',
+    messages: [
+-|      { role: 'system', content: 'Reply with one shell command that solves the problem.' },
++|      { role: 'system', content: 'Reply with one of: ' + Object.keys(actions).join(', ') },
+      { role: 'user', content: req.body.problem },
+    ],
+  });
+-|  const command = completion.choices[0].message.content.trim();
+-|  exec(command, (err, stdout) => res.json({ command, output: err ? err.message : stdout }));
++|  const action = actions[completion.choices[0].message.content.trim()];
++|  if (!action) return res.status(422).json({ error: 'No action fits' });
++|  execFile(action[0], action[1], (err, stdout) => res.json({ output: err ? err.message : stdout }));
+});
+
+app.listen(3000);

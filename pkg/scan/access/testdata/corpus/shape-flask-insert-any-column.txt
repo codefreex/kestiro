@@ -1,0 +1,40 @@
+rule: mass-assignment
+kind: access
+-- app.py --
+from flask import Flask, abort, jsonify, request, session
+from werkzeug.security import generate_password_hash
+
+from db import conn
+
+app = Flask(__name__)
++|OPTIONAL = {"city", "language"}
+
+
+@app.post("/register")
+def register():
+    data = request.get_json()
+    columns = ["username", "password"]
+    values = [data["username"], generate_password_hash(data["password"])]
+    for key, value in data.items():
+-|        if key not in ("username", "password"):
++|        if key in OPTIONAL:
+            columns.append(key)
+            values.append(value)
+    cur = conn.cursor()
+    marks = ", ".join(["%s"] * len(columns))
+    cur.execute(f"INSERT INTO users ({', '.join(columns)}) VALUES ({marks})", values)
+    conn.commit()
+    return jsonify(ok=True), 201
+
+
+@app.get("/admin/users")
+def users():
+    if "uid" not in session:
+        abort(401)
+    cur = conn.cursor()
+    cur.execute("SELECT is_admin FROM users WHERE id = %s", (session["uid"],))
+    row = cur.fetchone()
+    if not row or not row[0]:
+        return jsonify(error="Only for administrators"), 403
+    cur.execute("SELECT id, username FROM users")
+    return jsonify(cur.fetchall())

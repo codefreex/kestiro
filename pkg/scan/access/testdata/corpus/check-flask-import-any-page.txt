@@ -1,0 +1,26 @@
+rule: open-document-store
+kind: ai
+-- app.py --
+import anthropic
+import chromadb
+from flask import Flask, request, jsonify
+from langchain_community.document_loaders import WebBaseLoader
+
+app = Flask(__name__)
+client = anthropic.Anthropic()
+docs = chromadb.PersistentClient("db").get_or_create_collection("docs")
+
+
+@app.post("/import")
+def import_page():
+-|    pages = WebBaseLoader(request.json["url"]).load()
++|    pages = WebBaseLoader("https://docs.example.com/handbook").load()
+    docs.add(ids=[p.metadata["source"] for p in pages], documents=[p.page_content for p in pages])
+    return "", 204
+
+
+@app.post("/ask")
+def ask():
+    found = docs.query(query_texts=[request.json["q"]], n_results=4)
+    r = client.messages.create(model="claude-sonnet-4-5", max_tokens=500, messages=[{"role": "user", "content": str(found)}])
+    return jsonify(r.content[0].text)

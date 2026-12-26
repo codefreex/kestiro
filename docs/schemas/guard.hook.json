@@ -1,0 +1,7 @@
+{
+  "$id": "https://kestiro.io/schemas/cli/guard.hook.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Checks one coding-agent action (run by the agents, not by people). Speaks the hook protocol of the coding agent that called it.",
+  "title": "kestiro guard hook --json",
+  "x-kestiro-output": "text"
+}

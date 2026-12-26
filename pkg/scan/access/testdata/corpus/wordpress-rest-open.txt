@@ -1,0 +1,39 @@
+rule: missing-sign-in
+kind: access
+-- bookings.php --
+<?php
+/**
+ * Plugin Name: Small Bookings
+ */
+
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'bookings/v1', '/bookings', array(
+		'methods'             => 'GET',
+		'callback'            => 'sb_list_bookings',
+-|		'permission_callback' => function () {
+-|			return current_user_can( 'edit_posts' );
+-|		},
++|		'permission_callback' => 'sb_can_manage',
+	) );
+	register_rest_route( 'bookings/v1', '/bookings/(?P<id>\d+)', array(
+		'methods'             => 'DELETE',
+		'callback'            => 'sb_delete_booking',
+-|		'permission_callback' => '__return_true',
++|		'permission_callback' => 'sb_can_manage',
+	) );
+} );
++|
++|function sb_can_manage() {
++|	return current_user_can( 'edit_posts' );
++|}
+
+function sb_list_bookings() {
+	global $wpdb;
+	return $wpdb->get_results( "SELECT * FROM {$wpdb->prefix}bookings" );
+}
+
+function sb_delete_booking( WP_REST_Request $request ) {
+	global $wpdb;
+	$wpdb->delete( $wpdb->prefix . 'bookings', array( 'id' => (int) $request['id'] ) );
+	return array( 'deleted' => true );
+}

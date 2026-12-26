@@ -1,0 +1,56 @@
+{
+  "$defs": {
+    "registry.Registry": {
+      "properties": {
+        "checked_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "keys": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "location": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "need": {
+          "type": "integer"
+        },
+        "official": {
+          "type": "boolean"
+        },
+        "serial": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "keys",
+        "location",
+        "name",
+        "need",
+        "official"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/skills.registry.list.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "List the registries",
+  "items": {
+    "$ref": "#/$defs/registry.Registry"
+  },
+  "title": "kestiro skills registry list --json",
+  "type": [
+    "array",
+    "null"
+  ],
+  "x-kestiro-output": "document"
+}

@@ -1,0 +1,39 @@
+rule: mass-assignment
+kind: access
+-- shows/views.py --
+from django.contrib.auth.decorators import login_required
+from django.contrib.auth.models import AbstractUser
+from django.db import models, transaction
+from django.http import JsonResponse
+from django.urls import path
+
+
+class Member(AbstractUser):
+    credits = models.IntegerField(default=0)
+    is_moderator = models.BooleanField(default=False)
+    nickname = models.CharField(max_length=40)
+
+
+class Ticket(models.Model):
+    member = models.ForeignKey(Member, on_delete=models.CASCADE)
+    show = models.CharField(max_length=80)
+
+
+@login_required
+def profile(request):
+-|    for key, value in request.POST.items():
+-|        setattr(request.user, key, value)
++|    request.user.nickname = request.POST["nickname"]
+    request.user.save()
+    return JsonResponse({"ok": True})
+
+
+@login_required
+def moderate(request, show):
+    if not request.user.is_moderator:
+        return JsonResponse({"error": "moderators only"}, status=403)
+    Ticket.objects.filter(show=show).delete()
+    return JsonResponse({"ok": True})
+
+
+urlpatterns = [path("profile", profile), path("shows/<str:show>/tickets", moderate)]

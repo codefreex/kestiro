@@ -1,0 +1,14 @@
+{
+  "$id": "https://kestiro.io/schemas/cli/skills.registry.keygen.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": {
+    "type": "string"
+  },
+  "description": "Make a maintainer's signing key",
+  "title": "kestiro skills registry keygen --json",
+  "type": [
+    "object",
+    "null"
+  ],
+  "x-kestiro-output": "document"
+}

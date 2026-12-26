@@ -1,0 +1,50 @@
+rule: unsigned-webhook
+kind: logic
+-- main.go --
+package main
+
+import (
+	"crypto/hmac"
+	"crypto/sha256"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"strings"
+)
+
+var db *sql.DB
+var key = []byte("x")
+var ErrNoMatch = errors.New("no match")
+
+func sum(body []byte) []byte {
+	m := hmac.New(sha256.New, key)
+	m.Write(body)
+	return m.Sum(nil)
+}
+
+func check(h http.Header, body []byte) error {
+	for _, p := range strings.Fields(h.Get("webhook-signature")) {
+		if hmac.Equal([]byte(p), sum(body)) {
+			return nil
+		}
+	}
+	return ErrNoMatch
+}
+
+func paid(w http.ResponseWriter, r *http.Request) {
+	body, _ := io.ReadAll(r.Body)
++|	if err := check(r.Header, body); err != nil {
++|		http.Error(w, "bad", 401)
++|		return
++|	}
+	var ev struct{ OrderID string }
+	json.Unmarshal(body, &ev)
+	db.Exec("UPDATE orders SET status = 'paid' WHERE id = $1", ev.OrderID)
+}
+
+func main() {
+	http.HandleFunc("POST /webhooks/pay", paid)
+	http.ListenAndServe(":8080", nil)
+}

@@ -1,0 +1,96 @@
+{
+  "$defs": {
+    "profile.Plan": {
+      "properties": {
+        "budget_usd": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "depth": {
+          "type": "string"
+        },
+        "digest": {
+          "type": "string"
+        },
+        "exclude": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "file": {
+          "type": "string"
+        },
+        "history_commits": {
+          "type": "integer"
+        },
+        "instructions": {
+          "type": "string"
+        },
+        "model_review": {
+          "type": "boolean"
+        },
+        "profile": {
+          "type": "string"
+        },
+        "prove": {
+          "type": "boolean"
+        },
+        "review_files": {
+          "type": "integer"
+        },
+        "source": {
+          "type": "string"
+        },
+        "steps": {
+          "items": {
+            "$ref": "#/$defs/profile.Step"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "depth",
+        "model_review",
+        "profile",
+        "prove",
+        "source",
+        "steps"
+      ],
+      "type": "object"
+    },
+    "profile.Step": {
+      "properties": {
+        "check": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "check",
+        "name"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/profile.show.json",
+  "$ref": "#/$defs/profile.Plan",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Show what a scan with a profile does",
+  "title": "kestiro profile show --json",
+  "x-kestiro-output": "document"
+}

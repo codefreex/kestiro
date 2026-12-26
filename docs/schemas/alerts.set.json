@@ -1,0 +1,125 @@
+{
+  "$defs": {
+    "notify.Channel": {
+      "properties": {
+        "categories": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "changed_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "changed_by": {
+          "type": "string"
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "created_by": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "from_file": {
+          "type": "boolean"
+        },
+        "id": {
+          "type": "string"
+        },
+        "ignore_quiet": {
+          "type": "boolean"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "settings": {
+          "$ref": "#/$defs/notify.ChannelSettings"
+        }
+      },
+      "required": [
+        "categories",
+        "enabled",
+        "id",
+        "ignore_quiet",
+        "kind",
+        "settings"
+      ],
+      "type": "object"
+    },
+    "notify.ChannelSettings": {
+      "properties": {
+        "env": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "from": {
+          "type": "string"
+        },
+        "host": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "port": {
+          "type": "integer"
+        },
+        "security": {
+          "type": "string"
+        },
+        "slack_api": {
+          "type": "string"
+        },
+        "slack_channel": {
+          "type": "string"
+        },
+        "to": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "url": {
+          "type": "string"
+        },
+        "username": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/alerts.set.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Change a channel",
+  "properties": {
+    "channel": {
+      "$ref": "#/$defs/notify.Channel"
+    },
+    "signing_secret": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "channel"
+  ],
+  "title": "kestiro alerts set --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

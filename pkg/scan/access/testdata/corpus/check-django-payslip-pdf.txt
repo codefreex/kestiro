@@ -1,0 +1,33 @@
+rule: other-users-record
+kind: logic
+-- payroll/models.py --
+from django.conf import settings
+from django.db import models
+
+class Payslip(models.Model):
+    employee = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="payslips")
+    month = models.DateField()
+    net_pay = models.DecimalField(max_digits=10, decimal_places=2)
+    pdf = models.FileField(upload_to="payslips/")
+-- payroll/views.py --
+from django.contrib.auth.decorators import login_required
+from django.http import FileResponse
+from django.shortcuts import get_object_or_404, render
+from .models import Payslip
+
+@login_required
+def payslip_list(request):
+    return render(request, "payroll/list.html", {"payslips": request.user.payslips.order_by("-month")})
+
+@login_required
+def payslip_pdf(request, pk):
+-|    payslip = get_object_or_404(Payslip, pk=pk)
++|    payslip = get_object_or_404(Payslip, pk=pk, employee=request.user)
+    return FileResponse(payslip.pdf.open(), content_type="application/pdf")
+-- payroll/urls.py --
+from django.urls import path
+from . import views
+urlpatterns = [
+    path("payslips/", views.payslip_list, name="payslip-list"),
+    path("payslips/<int:pk>/pdf/", views.payslip_pdf, name="payslip-pdf"),
+]

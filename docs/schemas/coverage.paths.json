@@ -1,0 +1,360 @@
+{
+  "$defs": {
+    "dome.Edge": {
+      "properties": {
+        "from": {
+          "type": "string"
+        },
+        "other_proofs": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "proof": {
+          "type": "string"
+        },
+        "technique": {
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "from",
+        "technique",
+        "to"
+      ],
+      "type": "object"
+    },
+    "dome.Path": {
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "nodes": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "steps": {
+          "items": {
+            "$ref": "#/$defs/dome.Edge"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "target": {
+          "type": "string"
+        },
+        "unproven_steps": {
+          "items": {
+            "type": "integer"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "label",
+        "nodes",
+        "steps",
+        "target"
+      ],
+      "type": "object"
+    },
+    "posture.AccountGap": {
+      "properties": {
+        "account": {
+          "type": "string"
+        },
+        "what": {
+          "type": "string"
+        },
+        "why": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "account",
+        "what",
+        "why"
+      ],
+      "type": "object"
+    },
+    "posture.Choke": {
+      "properties": {
+        "paths": {
+          "type": "integer"
+        },
+        "step": {
+          "$ref": "#/$defs/posture.Step"
+        }
+      },
+      "required": [
+        "paths",
+        "step"
+      ],
+      "type": "object"
+    },
+    "posture.Kinds": {
+      "properties": {
+        "assets": {
+          "type": "integer"
+        },
+        "controls": {
+          "type": "integer"
+        },
+        "critical": {
+          "type": "integer"
+        },
+        "data": {
+          "type": "integer"
+        },
+        "entries": {
+          "type": "integer"
+        },
+        "findings": {
+          "type": "integer"
+        },
+        "identities": {
+          "type": "integer"
+        },
+        "software": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "assets",
+        "controls",
+        "critical",
+        "data",
+        "entries",
+        "findings",
+        "identities",
+        "software"
+      ],
+      "type": "object"
+    },
+    "posture.Map": {
+      "properties": {
+        "accounts": {
+          "type": "integer"
+        },
+        "assumed": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "chokes": {
+          "items": {
+            "$ref": "#/$defs/posture.Choke"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "complete": {
+          "type": "boolean"
+        },
+        "kinds": {
+          "$ref": "#/$defs/posture.Kinds"
+        },
+        "nodes": {
+          "type": "integer"
+        },
+        "oldest_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "paths": {
+          "items": {
+            "$ref": "#/$defs/posture.Way"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "steps": {
+          "type": "integer"
+        },
+        "unknown": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "unread": {
+          "items": {
+            "$ref": "#/$defs/posture.AccountGap"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "accounts",
+        "assumed",
+        "chokes",
+        "complete",
+        "kinds",
+        "nodes",
+        "paths",
+        "steps",
+        "unknown",
+        "unread"
+      ],
+      "type": "object"
+    },
+    "posture.Step": {
+      "properties": {
+        "finding": {
+          "type": "string"
+        },
+        "finding_uid": {
+          "type": "string"
+        },
+        "from": {
+          "type": "string"
+        },
+        "from_name": {
+          "type": "string"
+        },
+        "proven": {
+          "type": "boolean"
+        },
+        "text": {
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        },
+        "to_name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "from",
+        "from_name",
+        "proven",
+        "text",
+        "to",
+        "to_name"
+      ],
+      "type": "object"
+    },
+    "posture.Way": {
+      "properties": {
+        "controls": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "label": {
+          "type": "string"
+        },
+        "start": {
+          "type": "string"
+        },
+        "steps": {
+          "items": {
+            "$ref": "#/$defs/posture.Step"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "target": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "controls",
+        "label",
+        "start",
+        "steps",
+        "target"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/coverage.paths.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/posture.Map"
+    },
+    {
+      "type": "null"
+    },
+    {
+      "properties": {
+        "complete": {
+          "type": "boolean"
+        },
+        "critical_systems_not_in_graph": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "nodes": {
+          "type": "integer"
+        },
+        "paths": {
+          "items": {
+            "$ref": "#/$defs/dome.Path"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "steps": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "complete",
+        "nodes",
+        "paths",
+        "steps"
+      ],
+      "type": "object"
+    }
+  ],
+  "description": "Find attack paths to critical systems and label them from stored proof",
+  "title": "kestiro coverage paths --json",
+  "x-kestiro-output": "document"
+}

@@ -1,0 +1,29 @@
+rule: mass-assignment
+kind: logic
+-- src/orders.js --
+const express = require('express')
+const jwt = require('jsonwebtoken')
+const { Order } = require('./models')
+
+const app = express()
+app.use(express.json())
+
+function requireAuth(req, res, next) {
+  try {
+    req.user = jwt.verify((req.headers.authorization || '').replace('Bearer ', ''), process.env.JWT_SECRET)
+    next()
+  } catch {
+    res.sendStatus(401)
+  }
+}
+
+app.patch('/orders/:id', requireAuth, async (req, res) => {
+  const order = await Order.findOne({ where: { id: req.params.id, userId: req.user.id } })
+  if (!order) return res.sendStatus(404)
++|  if (!['cancelled'].includes(req.body.status) || order.status !== 'open') return res.sendStatus(400)
+  order.status = req.body.status
+  await order.save()
+  res.json(order)
+})
+
+module.exports = app

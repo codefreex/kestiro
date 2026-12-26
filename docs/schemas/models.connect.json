@@ -1,0 +1,71 @@
+{
+  "$id": "https://kestiro.io/schemas/cli/models.connect.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "properties": {
+        "endpoint": {
+          "type": "string"
+        },
+        "key_stored": {
+          "type": "boolean"
+        },
+        "organization": {
+          "type": "string"
+        },
+        "provider": {
+          "type": "string"
+        },
+        "routes": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "routing": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "endpoint",
+        "key_stored",
+        "organization",
+        "provider",
+        "routes",
+        "routing"
+      ],
+      "type": "object"
+    },
+    {
+      "properties": {
+        "endpoint": {
+          "type": "string"
+        },
+        "key_stored": {
+          "type": "boolean"
+        },
+        "provider": {
+          "type": "string"
+        },
+        "stored_in": {
+          "type": "string"
+        },
+        "warning": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "endpoint",
+        "key_stored",
+        "provider"
+      ],
+      "type": "object"
+    }
+  ],
+  "description": "Store your key for a provider, or add an OpenAI-compatible server",
+  "title": "kestiro models connect --json",
+  "x-kestiro-output": "document"
+}

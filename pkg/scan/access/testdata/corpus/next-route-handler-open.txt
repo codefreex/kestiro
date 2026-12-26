@@ -1,0 +1,51 @@
+rule: missing-sign-in
+kind: access
+-- app/api/projects/route.ts --
+import { NextResponse } from 'next/server';
+import { getServerSession } from 'next-auth';
+import { authOptions } from '@/lib/auth';
+import { prisma } from '@/lib/prisma';
+
+export async function GET() {
+  const session = await getServerSession(authOptions);
+  if (!session?.user) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+  const projects = await prisma.project.findMany({ where: { ownerId: session.user.id } });
+  return NextResponse.json(projects);
+}
+-- app/api/projects/[id]/route.ts --
+import { NextResponse } from 'next/server';
+import { getServerSession } from 'next-auth';
+import { authOptions } from '@/lib/auth';
+import { prisma } from '@/lib/prisma';
+
+export async function GET(_req: Request, { params }: { params: { id: string } }) {
+  const session = await getServerSession(authOptions);
+  if (!session?.user) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+  const project = await prisma.project.findFirst({ where: { id: params.id, ownerId: session.user.id } });
+  return project ? NextResponse.json(project) : NextResponse.json({ error: 'Not found' }, { status: 404 });
+}
+
+export async function DELETE(_req: Request, { params }: { params: { id: string } }) {
+-|  await prisma.project.delete({ where: { id: params.id } });
+-|  return new NextResponse(null, { status: 204 });
++|  const session = await getServerSession(authOptions);
++|  if (!session?.user) {
++|    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
++|  }
++|  const { count } = await prisma.project.deleteMany({ where: { id: params.id, ownerId: session.user.id } });
++|  return new NextResponse(null, { status: count ? 204 : 404 });
+}
+-- lib/auth.ts --
+import GithubProvider from 'next-auth/providers/github';
+
+export const authOptions = {
+  providers: [GithubProvider({ clientId: process.env.GITHUB_ID!, clientSecret: process.env.GITHUB_SECRET! })],
+};
+-- lib/prisma.ts --
+import { PrismaClient } from '@prisma/client';
+
+export const prisma = new PrismaClient();

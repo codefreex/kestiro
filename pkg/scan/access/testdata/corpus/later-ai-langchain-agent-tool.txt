@@ -1,0 +1,31 @@
+rule: model-output-used
+kind: ai
+-- agent.py --
+import sqlite3
+from fastapi import FastAPI
+from langchain_openai import ChatOpenAI
+from langchain_core.prompts import ChatPromptTemplate
+from pydantic import BaseModel
+
+app = FastAPI()
+llm = ChatOpenAI(model="gpt-4o-mini", temperature=0)
+prompt = ChatPromptTemplate.from_messages([
+    ("system", "You answer questions about sales. Tables: sales(region, month, total)."),
+    ("human", "{question}"),
+])
+
+class Ask(BaseModel):
+    question: str
+
++|class Filter(BaseModel):
++|    region: str
++|    month: str
++|
+@app.post("/ask")
+def ask(body: Ask):
+    conn = sqlite3.connect("file:sales.db?mode=ro", uri=True)
+-|    answer = (prompt | llm).invoke({"question": body.question})
+-|    rows = conn.execute(answer.content).fetchall()
++|    picked = (prompt | llm.with_structured_output(Filter)).invoke({"question": body.question})
++|    rows = conn.execute("SELECT region, month, total FROM sales WHERE region = ? AND month = ?", (picked.region, picked.month)).fetchall()
+    return {"rows": rows}

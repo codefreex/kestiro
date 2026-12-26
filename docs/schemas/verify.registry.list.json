@@ -1,0 +1,57 @@
+{
+  "$defs": {
+    "verify.Registry": {
+      "properties": {
+        "git": {
+          "type": "boolean"
+        },
+        "host": {
+          "type": "string"
+        },
+        "private": {
+          "type": "boolean"
+        },
+        "projects": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "stored": {
+          "type": "boolean"
+        },
+        "token_env": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        },
+        "user": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "host"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/verify.registry.list.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Show the registries you allowed",
+  "items": {
+    "$ref": "#/$defs/verify.Registry"
+  },
+  "title": "kestiro verify registry list --json",
+  "type": [
+    "array",
+    "null"
+  ],
+  "x-kestiro-output": "document"
+}

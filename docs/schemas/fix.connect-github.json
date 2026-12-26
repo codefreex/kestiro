@@ -1,0 +1,14 @@
+{
+  "$id": "https://kestiro.io/schemas/cli/fix.connect-github.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": {
+    "type": "string"
+  },
+  "description": "Save a GitHub token for opening pull requests",
+  "title": "kestiro fix connect-github --json",
+  "type": [
+    "object",
+    "null"
+  ],
+  "x-kestiro-output": "document"
+}

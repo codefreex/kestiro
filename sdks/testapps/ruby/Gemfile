@@ -1,0 +1,7 @@
+source "https://rubygems.org"
+
+gem "kestiro-protect", path: "/sdk"
+gem "pg"
+gem "puma"
+gem "rails", "~> 8.0", require: false
+gem "sinatra", "~> 4.0", require: false

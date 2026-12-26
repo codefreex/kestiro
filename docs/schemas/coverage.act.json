@@ -1,0 +1,142 @@
+{
+  "$defs": {
+    "dome.Decision": {
+      "properties": {
+        "automatic": {
+          "type": "boolean"
+        },
+        "effective": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "needs_time_limit": {
+          "type": "boolean"
+        },
+        "reasons": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "refused": {
+          "type": "string"
+        },
+        "requested": {
+          "type": "string"
+        },
+        "time_limit_ns": {
+          "description": "nanoseconds",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "automatic",
+        "effective",
+        "kind",
+        "needs_time_limit",
+        "reasons",
+        "requested"
+      ],
+      "type": "object"
+    },
+    "dome.Record": {
+      "properties": {
+        "adapter": {
+          "type": "string"
+        },
+        "approved_by": {
+          "type": "string"
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "detail": {
+          "type": "string"
+        },
+        "dry_run": {
+          "type": "boolean"
+        },
+        "expires_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "level": {
+          "type": "string"
+        },
+        "plan": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string"
+        },
+        "target": {
+          "type": "string"
+        },
+        "undone_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "vendor_ref": {
+          "type": "string"
+        },
+        "verified_at": {
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "adapter",
+        "created_at",
+        "dry_run",
+        "id",
+        "kind",
+        "level",
+        "plan",
+        "reason",
+        "state",
+        "target"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/coverage.act.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Carry out a response action (a dry run unless --live)",
+  "properties": {
+    "action": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/dome.Record"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "decision": {
+      "$ref": "#/$defs/dome.Decision"
+    }
+  },
+  "required": [
+    "action",
+    "decision"
+  ],
+  "title": "kestiro coverage act --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

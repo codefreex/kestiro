@@ -1,0 +1,96 @@
+{
+  "$defs": {
+    "strategies.Goal": {
+      "properties": {
+        "category": {
+          "type": "string"
+        },
+        "expect": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "needs_secret": {
+          "type": "boolean"
+        },
+        "title": {
+          "type": "string"
+        },
+        "tool": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "category",
+        "expect",
+        "id",
+        "title"
+      ],
+      "type": "object"
+    },
+    "strategies.Strategy": {
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "family": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "description",
+        "family",
+        "id",
+        "title"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/model-test.strategies.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "List the attack goals and strategies a campaign can use",
+  "properties": {
+    "default": {
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "goals": {
+      "items": {
+        "$ref": "#/$defs/strategies.Goal"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "strategies": {
+      "items": {
+        "$ref": "#/$defs/strategies.Strategy"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "default",
+    "goals",
+    "strategies"
+  ],
+  "title": "kestiro model-test strategies --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

@@ -1,0 +1,226 @@
+{
+  "$defs": {
+    "extensions.Extension": {
+      "properties": {
+        "approved_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "approved_by": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "files": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "installed_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "manifest": {
+          "$ref": "#/$defs/extensions.Manifest"
+        },
+        "source": {
+          "$ref": "#/$defs/extensions.Source"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "enabled",
+        "files",
+        "id",
+        "installed_at",
+        "manifest",
+        "source",
+        "updated_at"
+      ],
+      "type": "object"
+    },
+    "extensions.Manifest": {
+      "properties": {
+        "credentials": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "description": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "licence": {
+          "type": "string"
+        },
+        "mcp_servers": {
+          "items": {
+            "$ref": "#/$defs/extensions.Server"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "network": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "sandbox": {
+          "$ref": "#/$defs/extensions.Sandbox"
+        },
+        "tools": {
+          "items": {
+            "$ref": "#/$defs/extensions.Tool"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "mcp_servers",
+        "name",
+        "tools",
+        "version"
+      ],
+      "type": "object"
+    },
+    "extensions.Sandbox": {
+      "properties": {
+        "filesystem": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "extensions.Server": {
+      "properties": {
+        "args": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "command": {
+          "type": "string"
+        },
+        "env": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "headers": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "extensions.Source": {
+      "properties": {
+        "commit": {
+          "type": "string"
+        },
+        "git": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "subdir": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "type": "object"
+    },
+    "extensions.Tool": {
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "input_schema": {
+          "additionalProperties": {},
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "server": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "server"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/extensions.add.json",
+  "$ref": "#/$defs/extensions.Extension",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Install an extension from a pinned commit or a folder (off and unreviewed)",
+  "title": "kestiro extensions add --json",
+  "x-kestiro-output": "document"
+}

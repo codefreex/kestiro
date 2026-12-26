@@ -1,0 +1,180 @@
+{
+  "$defs": {
+    "hunt.Found": {
+      "properties": {
+        "file": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "line": {
+          "type": "integer"
+        },
+        "new": {
+          "type": "boolean"
+        },
+        "project": {
+          "type": "string"
+        },
+        "project_id": {
+          "type": "string"
+        },
+        "snippet": {
+          "type": "string"
+        },
+        "uid": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "file",
+        "id",
+        "label",
+        "line",
+        "new",
+        "project",
+        "project_id",
+        "snippet",
+        "uid"
+      ],
+      "type": "object"
+    },
+    "hunt.ProjectResult": {
+      "properties": {
+        "files_searched": {
+          "type": "integer"
+        },
+        "found": {
+          "type": "integer"
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "new": {
+          "type": "integer"
+        },
+        "problem": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "files_searched",
+        "found",
+        "id",
+        "name",
+        "new"
+      ],
+      "type": "object"
+    },
+    "hunt.Result": {
+      "properties": {
+        "found": {
+          "items": {
+            "$ref": "#/$defs/hunt.Found"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "new": {
+          "type": "integer"
+        },
+        "projects": {
+          "items": {
+            "$ref": "#/$defs/hunt.ProjectResult"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "rule": {
+          "$ref": "#/$defs/hunt.Rule"
+        }
+      },
+      "required": [
+        "found",
+        "new",
+        "projects",
+        "rule"
+      ],
+      "type": "object"
+    },
+    "hunt.Rule": {
+      "properties": {
+        "advice": {
+          "type": "string"
+        },
+        "call": {
+          "type": "string"
+        },
+        "check": {
+          "type": "string"
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "created_by": {
+          "type": "string"
+        },
+        "cwe": {
+          "type": "string"
+        },
+        "from_id": {
+          "type": "string"
+        },
+        "from_project": {
+          "type": "string"
+        },
+        "from_uid": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "language": {
+          "type": "string"
+        },
+        "severity": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "created_at",
+        "id",
+        "kind",
+        "severity",
+        "title"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/hunt.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/hunt.Result"
+    },
+    {
+      "type": "null"
+    }
+  ],
+  "description": "Search all your projects for one flaw",
+  "title": "kestiro hunt --json",
+  "x-kestiro-output": "document"
+}

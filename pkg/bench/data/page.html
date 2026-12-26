@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kestiro benchmark results, version {{.Version}}</title>
+<style>
+:root{--bg:#0d1220;--card:#141b2d;--line:#26304a;--ink:#e9edf7;--dim:#a3aec7;--main:#9a7bff;--other:#4a5878;--bad:#ff9d86}
+@media (prefers-color-scheme:light){:root{--bg:#f7f6f2;--card:#fff;--line:#dcd9cf;--ink:#171a24;--dim:#565d70;--main:#6a3df5;--other:#a9b0c2;--bad:#a83216}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Instrument Sans",system-ui,sans-serif}
+main{max-width:1080px;margin:0 auto;padding:40px 20px 80px}
+h1,h2{font-family:"Schibsted Grotesk","Instrument Sans",system-ui,sans-serif;line-height:1.2}
+h1{font-size:clamp(28px,5vw,42px);margin:0 0 8px}h2{font-size:22px;margin:0 0 4px}
+p{margin:0 0 12px}.dim{color:var(--dim);font-size:14px}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px;margin-top:22px}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px;margin:12px 0}
+th,td{text-align:left;padding:8px 14px 8px 0;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--dim);font-weight:500}td.n{font-variant-numeric:tabular-nums;white-space:nowrap}
+.bars{list-style:none;padding:0;margin:14px 0}.bars li{display:grid;grid-template-columns:minmax(120px,260px) 1fr 84px;gap:12px;align-items:center;margin:7px 0;font-size:14px}
+.bar{height:12px;background:var(--line);border-radius:6px;overflow:hidden}.bar i{display:block;height:100%;background:var(--other)}
+.kestiro .bar i{background:var(--main)}.kestiro b{color:var(--main)}.bars b{font-weight:600}.bars span{text-align:right;font-variant-numeric:tabular-nums}
+.bad{color:var(--bad)}a{color:inherit}code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:13px;overflow-wrap:anywhere}
+@media (max-width:600px){.bars li{grid-template-columns:1fr 84px}.bars .bar{grid-column:1/-1;order:3}section{padding:16px}}
+</style>
+</head>
+<body>
+<main>
+<h1>Benchmark results</h1>
+<p class="dim">Version {{.Version}}, made on {{date .MadeAt}} from signed results. Every number can be checked: <code>kestiro bench page --check</code></p>
+{{range .Suites}}
+<section>
+<h2>{{.Title}}</h2>
+<p class="dim">{{if .Setup}}{{upper .Setup}}. {{end}}Configuration <code>{{short .PinHash}}</code></p>
+<ul class="bars">
+{{range .Systems}}{{$m := main .Metrics}}<li{{if eq .Kind "kestiro"}} class="kestiro"{{end}}><b>{{.Label}}</b><div class="bar" aria-hidden="true"><i style="width:{{width $m}}%"></i></div><span>{{$m.Text}}</span></li>
+{{end}}</ul>
+<div class="scroll" tabindex="0" role="region" aria-label="All numbers of {{.Title}}"><table>
+<thead><tr><th scope="col">System</th>{{with index .Systems 0}}{{range .Metrics}}<th scope="col">{{.Name}}</th>{{end}}{{end}}<th scope="col">Files</th></tr></thead>
+<tbody>{{range .Systems}}<tr><th scope="row">{{.Label}}{{if .Note}}<br><span class="dim">{{.Note}}</span>{{end}}</th>{{range .Metrics}}<td class="n">{{.Text}}</td>{{end}}<td><a href="{{$.Results}}/{{.Folder}}/">{{short .Digest}}</a></td></tr>
+{{end}}</tbody></table></div>
+{{range .Withheld}}<p class="dim">Measured but not shown: {{.Name}}. {{.Why}}</p>{{end}}
+{{range .Notes}}<p class="dim">{{.}}</p>{{end}}
+{{if gt (len .History) 1}}<h3>History</h3>
+<div class="scroll" tabindex="0" role="region" aria-label="History of {{.Title}}"><table><thead><tr><th scope="col">Date</th><th scope="col">Kestiro</th><th scope="col">{{(index .History 0).Main.Name}}</th><th scope="col">Worse than before</th></tr></thead>
+<tbody>{{range .History}}<tr><td>{{date .Date}}</td><td>{{.Kestiro}}</td><td class="n">{{.Main.Text}}</td><td>{{if .Worse}}<span class="bad">{{join .Worse}}</span>{{else}}No{{end}}</td></tr>
+{{end}}</tbody></table></div>{{end}}
+</section>
+{{end}}
+{{if .NotRun}}<section>
+<h2>Not run</h2>
+<div class="scroll" tabindex="0" role="region" aria-label="Suites that were not run"><table><thead><tr><th scope="col">Suite</th><th scope="col">What it measures</th><th scope="col">What is missing</th></tr></thead>
+<tbody>{{range .NotRun}}<tr><th scope="row">{{.Title}}</th><td>{{.Measures}}</td><td>{{upper .Needs}}</td></tr>
+{{end}}</tbody></table></div>
+</section>{{end}}
+{{if .Withdrawn}}<section><h2>Withdrawn results</h2><ul>{{range .Withdrawn}}<li><code>{{short .Digest}}</code>, {{.Date}}: {{.Reason}}</li>{{end}}</ul></section>{{end}}
+</main>
+</body>
+</html>

@@ -1,0 +1,28 @@
+rule: negative-amount
+kind: logic
+-- index.js --
+const Koa = require('koa');
+const Router = require('@koa/router');
+const bodyParser = require('koa-bodyparser');
+const jwt = require('koa-jwt');
+const knex = require('knex')({ client: 'pg', connection: process.env.DATABASE_URL });
+
+const app = new Koa();
+const router = new Router({ prefix: '/points' });
+
+router.post('/send', async (ctx) => {
+  const { to, points } = ctx.request.body;
++|  if (!Number.isInteger(points) || points <= 0) ctx.throw(400, 'Send at least one point');
+  await knex.transaction(async (trx) => {
+    const me = await trx('members').where({ id: ctx.state.user.id }).forUpdate().first();
+    if (me.points < points) ctx.throw(400, 'Not enough points');
+    await trx('members').where({ id: ctx.state.user.id }).decrement('points', points);
+    await trx('members').where({ handle: to }).increment('points', points);
+  });
+  ctx.status = 204;
+});
+
+app.use(bodyParser());
+app.use(jwt({ secret: process.env.JWT_SECRET }));
+app.use(router.routes());
+app.listen(3000);

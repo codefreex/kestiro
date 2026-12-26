@@ -1,0 +1,53 @@
+rule: open-document-store
+kind: ai
+-- rag.py --
+-|from fastapi import FastAPI, UploadFile
++|from fastapi import Depends, FastAPI, HTTPException, UploadFile
+from langchain_chroma import Chroma
+from langchain_openai import ChatOpenAI, OpenAIEmbeddings
+from langchain_text_splitters import RecursiveCharacterTextSplitter
++|
++|from auth import current_user
+
+app = FastAPI()
+store = Chroma(collection_name="handbook", embedding_function=OpenAIEmbeddings(), persist_directory="./chroma")
+llm = ChatOpenAI(model="gpt-4o-mini")
+splitter = RecursiveCharacterTextSplitter(chunk_size=800)
+
+
++|def editor(user=Depends(current_user)):
++|    if user.role != "editor":
++|        raise HTTPException(403)
++|    return user
++|
++|
+@app.post("/documents")
+-|async def add_document(file: UploadFile):
++|async def add_document(file: UploadFile, user=Depends(editor)):
+    text = (await file.read()).decode()
+-|    store.add_texts(splitter.split_text(text), metadatas=[{"source": file.filename}])
++|    store.add_texts(splitter.split_text(text), metadatas=[{"source": file.filename, "added_by": user.id}])
+    return {"ok": True}
+
+
+@app.get("/ask")
+-|def ask(q: str):
++|def ask(q: str, user=Depends(current_user)):
+    docs = store.similarity_search(q, k=4)
+    context = "\n\n".join(d.page_content for d in docs)
+    answer = llm.invoke(f"Answer from this handbook:\n{context}\n\nQuestion: {q}")
+    return {"answer": answer.content}
+-- auth.py -- safe
+from fastapi import Depends, HTTPException
+from fastapi.security import HTTPBearer
+
+from tokens import verify
+
+bearer = HTTPBearer()
+
+
+def current_user(credentials=Depends(bearer)):
+    user = verify(credentials.credentials)
+    if user is None:
+        raise HTTPException(401)
+    return user

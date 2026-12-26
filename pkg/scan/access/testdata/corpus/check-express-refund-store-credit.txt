@@ -1,0 +1,32 @@
+rule: price-from-request
+kind: logic
+-- src/refunds.js --
+const express = require('express')
+const { Order } = require('./db')
+const { signedIn } = require('./session')
+const router = express.Router()
+
+router.post('/orders/:id/refund', signedIn, async (req, res) => {
+  const order = await Order.findOne({ where: { id: req.params.id, customerId: req.user.id, status: 'paid' } })
+  if (!order) return res.sendStatus(404)
+  const taken = await Order.update({ status: 'refunded' }, { where: { id: order.id, status: 'paid' } })
+  if (taken[0] !== 1) return res.sendStatus(409)
+-|  await req.user.increment('storeCredit', { by: req.body.amount })
++|  await req.user.increment('storeCredit', { by: order.total })
+  res.sendStatus(204)
+})
+module.exports = router
+-- src/session.js --
+const passport = require('passport')
+exports.signedIn = passport.authenticate('bearer', { session: false })
+-- src/db.js --
+const { DataTypes, Sequelize } = require('sequelize')
+const sequelize = new Sequelize(process.env.DATABASE_URL)
+exports.Order = sequelize.define('Order', { customerId: DataTypes.INTEGER, total: DataTypes.INTEGER, status: DataTypes.STRING })
+exports.User = sequelize.define('User', { email: DataTypes.STRING, storeCredit: DataTypes.INTEGER })
+-- src/app.js --
+const express = require('express')
+const app = express()
+app.use(express.json())
+app.use(require('./refunds'))
+app.listen(3000)

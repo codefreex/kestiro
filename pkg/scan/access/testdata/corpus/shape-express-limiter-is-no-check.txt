@@ -1,0 +1,42 @@
+rule: missing-sign-in
+kind: access
+-- app.js --
+const express = require('express');
+const rateLimit = require('express-rate-limit');
+const { requireAuth } = require('./auth');
+const { Invoice, Member } = require('./models');
+
+const app = express();
+app.use(express.json());
+const authLimiter = rateLimit({ windowMs: 60000, max: 20 });
+
+app.get('/invoices', requireAuth, async (req, res) => {
+  res.json(await Invoice.findAll({ where: { memberId: req.user.id } }));
+});
+
+app.put('/members/me', requireAuth, async (req, res) => {
+  await Member.update({ phone: req.body.phone }, { where: { id: req.user.id } });
+  res.sendStatus(204);
+});
+
+-|app.get('/invoices/:id', authLimiter, async (req, res) => {
+-|  const invoice = await Invoice.findByPk(req.params.id);
++|app.get('/invoices/:id', authLimiter, requireAuth, async (req, res) => {
++|  const invoice = await Invoice.findOne({ where: { id: req.params.id, memberId: req.user.id } });
+  if (!invoice) return res.sendStatus(404);
+  res.json(invoice);
+});
+
+app.listen(3000);
+-- auth.js --
+const jwt = require('jsonwebtoken');
+
+exports.requireAuth = (req, res, next) => {
+  const token = (req.headers.authorization || '').replace('Bearer ', '');
+  try {
+    req.user = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
+    next();
+  } catch (e) {
+    res.sendStatus(401);
+  }
+};

@@ -1,0 +1,124 @@
+{
+  "$defs": {
+    "gateway.RestoreResult": {
+      "properties": {
+        "exact": {
+          "type": "boolean"
+        },
+        "kept_copy": {
+          "type": "string"
+        },
+        "merged": {
+          "type": "boolean"
+        },
+        "path": {
+          "type": "string"
+        },
+        "problem": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "exact",
+        "path"
+      ],
+      "type": "object"
+    },
+    "gateway.RouteReport": {
+      "properties": {
+        "config": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "routed": {
+          "type": "boolean"
+        },
+        "server": {
+          "type": "string"
+        },
+        "transport": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "config",
+        "routed",
+        "server",
+        "transport"
+      ],
+      "type": "object"
+    },
+    "gateway.RunResult": {
+      "properties": {
+        "exit_code": {
+          "type": "integer"
+        },
+        "merged_config": {
+          "type": "string"
+        },
+        "recovered": {
+          "items": {
+            "$ref": "#/$defs/gateway.RestoreResult"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "restored": {
+          "items": {
+            "$ref": "#/$defs/gateway.RestoreResult"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "routes": {
+          "items": {
+            "$ref": "#/$defs/gateway.RouteReport"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "session_id": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "exit_code",
+        "restored",
+        "routes",
+        "session_id",
+        "url"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/guard.run.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "items": {
+        "$ref": "#/$defs/gateway.RestoreResult"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    {
+      "$ref": "#/$defs/gateway.RunResult"
+    }
+  ],
+  "description": "Start an agent with every tool call checked and recorded by Guard",
+  "title": "kestiro guard run --json",
+  "x-kestiro-output": "document"
+}

@@ -1,0 +1,7 @@
+{
+  "$id": "https://kestiro.io/schemas/cli/completion.powershell.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Generate the autocompletion script for powershell. Prints a shell script.",
+  "title": "kestiro completion powershell --json",
+  "x-kestiro-output": "text"
+}

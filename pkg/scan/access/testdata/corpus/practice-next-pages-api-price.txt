@@ -1,0 +1,39 @@
+rule: price-from-request
+kind: logic
+-- pages/api/checkout.js --
+import Stripe from 'stripe';
+import { getSession } from 'next-auth/react';
+import { products } from '../../data/products';
+
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
+
+export default async function handler(req, res) {
+  if (req.method !== 'POST') return res.status(405).end();
+  const session = await getSession({ req });
+  if (!session) return res.status(401).end();
+  const line_items = req.body.items.map((item) => {
++|    const product = products.find((p) => p.id === item.id);
+    return {
+      quantity: item.quantity,
+      price_data: {
+        currency: 'eur',
+-|        unit_amount: item.price * 100,
+-|        product_data: { name: item.name },
++|        unit_amount: product.price * 100,
++|        product_data: { name: product.name },
+      },
+    };
+  });
+  const checkout = await stripe.checkout.sessions.create({
+    mode: 'payment',
+    line_items,
+    success_url: 'https://shop.example.com/thanks',
+    cancel_url: 'https://shop.example.com/cart',
+  });
+  res.json({ id: checkout.id });
+}
+-- data/products.js --
+export const products = [
+  { id: 'mug', name: 'Mug', price: 12 },
+  { id: 'cap', name: 'Cap', price: 19 },
+];

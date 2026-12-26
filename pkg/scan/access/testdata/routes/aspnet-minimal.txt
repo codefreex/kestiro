@@ -1,0 +1,43 @@
+want: GET /health open
+want: GET /todos signed in, owner
+want: DELETE /todos/{id} signed in, owner
+want: DELETE /users/{id} signed in, role
+-- Program.cs --
+using System.Security.Claims;
+using Microsoft.EntityFrameworkCore;
+
+var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddDbContext<AppDb>();
+builder.Services.AddAuthentication().AddJwtBearer();
+builder.Services.AddAuthorization(o => o.AddPolicy("staff", p => p.RequireRole("Admin")));
+var app = builder.Build();
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapGet("/health", () => "ok");
+
+var todos = app.MapGroup("/todos").RequireAuthorization();
+todos.MapGet("/", async (ClaimsPrincipal user, AppDb db) =>
+{
+    var me = user.FindFirstValue(ClaimTypes.NameIdentifier);
+    return Results.Ok(await db.Todos.Where(t => t.OwnerId == me).ToListAsync());
+});
+todos.MapDelete("/{id}", async (int id, ClaimsPrincipal user, AppDb db) =>
+{
+    var todo = await db.Todos.FindAsync(id);
+    if (todo is null || todo.OwnerId != user.FindFirstValue(ClaimTypes.NameIdentifier)) return Results.NotFound();
+    db.Todos.Remove(todo);
+    await db.SaveChangesAsync();
+    return Results.NoContent();
+});
+app.MapDelete("/users/{id}", async (int id, AppDb db) =>
+{
+    db.Users.Remove(await db.Users.FindAsync(id));
+    await db.SaveChangesAsync();
+    return Results.NoContent();
+}).RequireAuthorization("staff");
+app.Run();
+
+public class Todo { public int Id { get; set; } public string OwnerId { get; set; } public string Text { get; set; } }
+public class User { public int Id { get; set; } public string Email { get; set; } }
+public class AppDb : DbContext { public DbSet<Todo> Todos { get; set; } public DbSet<User> Users { get; set; } }

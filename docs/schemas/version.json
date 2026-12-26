@@ -1,0 +1,14 @@
+{
+  "$id": "https://kestiro.io/schemas/cli/version.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": {
+    "type": "string"
+  },
+  "description": "Show version, commit and build date",
+  "title": "kestiro version --json",
+  "type": [
+    "object",
+    "null"
+  ],
+  "x-kestiro-output": "document"
+}

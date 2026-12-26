@@ -1,0 +1,20 @@
+{
+  "$id": "https://kestiro.io/schemas/cli/recover.tasks.done.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Mark a task done",
+  "properties": {
+    "status": {
+      "type": "string"
+    },
+    "task": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "status",
+    "task"
+  ],
+  "title": "kestiro recover tasks done --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

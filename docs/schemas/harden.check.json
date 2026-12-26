@@ -1,0 +1,148 @@
+{
+  "$defs": {
+    "harden.Check": {
+      "properties": {
+        "area": {
+          "type": "string"
+        },
+        "auto_fix": {
+          "type": "boolean"
+        },
+        "by_name": {
+          "type": "string"
+        },
+        "current": {
+          "type": "string"
+        },
+        "detail": {
+          "type": "string"
+        },
+        "expected": {
+          "type": "string"
+        },
+        "fix": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "items": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "references": {
+          "items": {
+            "$ref": "#/$defs/harden.Reference"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "severity": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "auto_fix",
+        "id",
+        "severity",
+        "status",
+        "title"
+      ],
+      "type": "object"
+    },
+    "harden.Reference": {
+      "properties": {
+        "benchmark": {
+          "type": "string"
+        },
+        "item": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "benchmark",
+        "item"
+      ],
+      "type": "object"
+    },
+    "harden.Report": {
+      "properties": {
+        "checked_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "checks": {
+          "items": {
+            "$ref": "#/$defs/harden.Check"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "elevated": {
+          "type": "boolean"
+        },
+        "failed": {
+          "type": "integer"
+        },
+        "hostname": {
+          "type": "string"
+        },
+        "not_used": {
+          "type": "integer"
+        },
+        "note": {
+          "type": "string"
+        },
+        "os": {
+          "type": "string"
+        },
+        "passed": {
+          "type": "integer"
+        },
+        "rating": {
+          "type": "string"
+        },
+        "score": {
+          "type": "integer"
+        },
+        "unknown": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "checked_at",
+        "checks",
+        "elevated",
+        "failed",
+        "not_used",
+        "os",
+        "passed",
+        "rating",
+        "score",
+        "unknown"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/harden.check.json",
+  "$ref": "#/$defs/harden.Report",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Check this machine against the baseline (changes nothing)",
+  "title": "kestiro harden check --json",
+  "x-kestiro-output": "document"
+}

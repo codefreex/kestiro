@@ -1,0 +1,81 @@
+{
+  "$defs": {
+    "canary.Canary": {
+      "properties": {
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "created_file": {
+          "type": "boolean"
+        },
+        "details": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "last_triggered_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "listener_url": {
+          "type": "string"
+        },
+        "location": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "removed_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "route": {
+          "type": "string"
+        },
+        "triggers": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "created_at",
+        "id",
+        "kind",
+        "name",
+        "triggers"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/tripwire.remove.json",
+  "$ref": "#/$defs/canary.Canary",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Remove a tripwire and take it out of the file it was planted in",
+  "title": "kestiro tripwire remove --json",
+  "x-kestiro-output": "document"
+}

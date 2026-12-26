@@ -1,0 +1,41 @@
+rule: other-users-record
+kind: logic
+-- app/Models/Report.php --
+<?php
+namespace App\Models;
+use Illuminate\Database\Eloquent\Model;
+class Report extends Model
+{
+    protected $fillable = ['title', 'body'];
+    public function user() { return $this->belongsTo(User::class); }
+}
+-- app/Http/Controllers/ReportController.php --
+<?php
+namespace App\Http\Controllers;
+use App\Models\Report;
+use Illuminate\Http\Request;
+class ReportController extends Controller
+{
+    public function index(Request $request)
+    {
+        return $request->user()->reports()->latest()->paginate();
+    }
+    public function store(Request $request)
+    {
+        $data = $request->validate(['title' => 'required|string|max:200', 'body' => 'required|string']);
+        return $request->user()->reports()->create($data);
+    }
+    public function update(Request $request, Report $report)
+    {
++|        abort_unless($report->user_id === $request->user()->id, 403);
+        $report->update($request->validate(['title' => 'required|string|max:200', 'body' => 'required|string']));
+        return $report;
+    }
+}
+-- routes/api.php --
+<?php
+use App\Http\Controllers\ReportController;
+use Illuminate\Support\Facades\Route;
+Route::middleware('auth:sanctum')->group(function () {
+    Route::apiResource('reports', ReportController::class)->only(['index', 'store', 'update']);
+});

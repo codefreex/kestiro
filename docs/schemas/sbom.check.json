@@ -1,0 +1,90 @@
+{
+  "$defs": {
+    "cli.sbomProblem": {
+      "properties": {
+        "file": {
+          "type": "string"
+        },
+        "fix": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "package": {
+          "type": "string"
+        },
+        "severity": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "package",
+        "severity",
+        "title",
+        "type",
+        "version"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/sbom.check.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Check dependencies for vulnerabilities, malicious packages and license problems",
+  "properties": {
+    "checked": {
+      "type": "integer"
+    },
+    "not_checked": {
+      "type": "integer"
+    },
+    "notes": {
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "packages": {
+      "type": "integer"
+    },
+    "problems": {
+      "items": {
+        "$ref": "#/$defs/cli.sbomProblem"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "project_license": {
+      "type": "string"
+    },
+    "proprietary": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "checked",
+    "not_checked",
+    "notes",
+    "packages",
+    "problems",
+    "project_license",
+    "proprietary"
+  ],
+  "title": "kestiro sbom check --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

@@ -1,0 +1,42 @@
+{
+  "$defs": {
+    "shield.Rule": {
+      "properties": {
+        "category": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "monitor_only": {
+          "type": "boolean"
+        },
+        "severity": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "category",
+        "id",
+        "severity",
+        "title"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/runtime.rules.builtin.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "List the built-in detection rules",
+  "items": {
+    "$ref": "#/$defs/shield.Rule"
+  },
+  "title": "kestiro runtime rules builtin --json",
+  "type": [
+    "array",
+    "null"
+  ],
+  "x-kestiro-output": "document"
+}

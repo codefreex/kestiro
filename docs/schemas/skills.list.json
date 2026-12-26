@@ -1,0 +1,137 @@
+{
+  "$defs": {
+    "skills.Meta": {
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "licence": {
+          "type": "string"
+        },
+        "min_level": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "tools": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "description",
+        "name",
+        "version"
+      ],
+      "type": "object"
+    },
+    "skills.Skill": {
+      "properties": {
+        "builtin": {
+          "type": "boolean"
+        },
+        "changed_by": {
+          "type": "string"
+        },
+        "digest": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "files": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "installed_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "meta": {
+          "$ref": "#/$defs/skills.Meta"
+        },
+        "min_level": {
+          "type": "integer"
+        },
+        "source": {
+          "$ref": "#/$defs/skills.Source"
+        }
+      },
+      "required": [
+        "builtin",
+        "enabled",
+        "files",
+        "id",
+        "installed_at",
+        "meta",
+        "min_level",
+        "source"
+      ],
+      "type": "object"
+    },
+    "skills.Source": {
+      "properties": {
+        "commit": {
+          "type": "string"
+        },
+        "git": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "registry": {
+          "type": "string"
+        },
+        "signed_by": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "subdir": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/skills.list.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "List skills",
+  "items": {
+    "$ref": "#/$defs/skills.Skill"
+  },
+  "title": "kestiro skills list --json",
+  "type": [
+    "array",
+    "null"
+  ],
+  "x-kestiro-output": "document"
+}

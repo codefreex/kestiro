@@ -1,0 +1,30 @@
+{
+  "$id": "https://kestiro.io/schemas/cli/guard.hooks.policy.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Print the rules the hooks apply",
+  "properties": {
+    "mode": {
+      "type": "string"
+    },
+    "policy": {
+      "type": "string"
+    },
+    "protected_branches": {
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "mode",
+    "policy",
+    "protected_branches"
+  ],
+  "title": "kestiro guard hooks policy --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

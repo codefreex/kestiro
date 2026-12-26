@@ -1,0 +1,25 @@
+rule: session-without-proof
+kind: access
+-- app/api/start/route.ts --
+import jwt from 'jsonwebtoken'
+import { NextResponse } from 'next/server'
+
+export async function POST(request: Request) {
+  const body = await request.json()
+-|  const token = jwt.sign({ email: body.email }, process.env.TOKEN_KEY!, { expiresIn: '1h' })
++|  const token = jwt.sign({ website: body.website, visit: crypto.randomUUID() }, process.env.TOKEN_KEY!, { expiresIn: '1h' })
+  return NextResponse.json({ token })
+}
+-- app/api/notes/route.ts --
+import jwt from 'jsonwebtoken'
+import { NextResponse } from 'next/server'
+import { prisma } from '../../../lib/prisma'
+
+export async function GET(request: Request) {
+  const header = request.headers.get('authorization') ?? ''
+  const caller = jwt.verify(header.replace('Bearer ', ''), process.env.TOKEN_KEY!) as { email: string }
+  return NextResponse.json(await prisma.note.findMany({ where: { ownerEmail: caller.email } }))
+}
+-- lib/prisma.ts --
+import { PrismaClient } from '@prisma/client'
+export const prisma = new PrismaClient()

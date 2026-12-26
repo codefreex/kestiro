@@ -1,0 +1,48 @@
+{
+  "$defs": {
+    "deliver.UpgradeOutcome": {
+      "properties": {
+        "action": {
+          "type": "string"
+        },
+        "finding_id": {
+          "type": "string"
+        },
+        "fix_id": {
+          "type": "string"
+        },
+        "package": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "action",
+        "finding_id",
+        "package",
+        "text"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/fix.upgrades.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Propose safe versions of vulnerable packages, as far as your automation level allows",
+  "items": {
+    "$ref": "#/$defs/deliver.UpgradeOutcome"
+  },
+  "title": "kestiro fix upgrades --json",
+  "type": [
+    "array",
+    "null"
+  ],
+  "x-kestiro-output": "document"
+}

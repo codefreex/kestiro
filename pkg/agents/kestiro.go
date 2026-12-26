@@ -1,0 +1,124 @@
+// Kestiro Copyright 2026. Licensed under the Apache License, Version 2.0.
+
+package agents
+
+import (
+	"encoding/json"
+	"regexp"
+	"strings"
+)
+
+// The files and commands Kestiro itself installs into coding agents. They
+// live here, next to discovery, so the audit can tell Kestiro's own hooks
+// from look-alikes: a hook only counts as Kestiro's when it is exactly what
+// Kestiro writes, not when it merely mentions "kestiro guard hook".
+
+// exactHook matches a hook command exactly as Kestiro writes it: the
+// program (quoted path or bare name, ending in kestiro or kst), then
+// "guard hook --agent <id>" and nothing else. PowerShell's call operator
+// (& "...") is allowed. Inside the quotes, characters that a shell would
+// expand ($, backtick, %) are not, so nothing else can run.
+var exactHook = regexp.MustCompile("(?i)^\\s*(?:&\\s*)?(?:\"(?:[^\"$`%]*[/\\\\])?(?:kestiro|kst)(?:\\.exe)?\"|(?:[^\\s\"'$`%|;&<>()]*[/\\\\])?(?:kestiro|kst)(?:\\.exe)?)\\s+guard\\s+hook\\s+--agent\\s+[a-z0-9-]+\\s*$")
+
+// IsExactKestiroHook reports whether cmd is a hook command exactly as
+// Kestiro installs it. Use it to decide whether a hook can be trusted
+// without checking it; IsKestiroHook is looser and finds Kestiro's entries
+// to update or remove.
+func IsExactKestiroHook(cmd string) bool { return exactHook.MatchString(cmd) }
+
+// OpenCodePlugin is the opencode plugin Kestiro installs, running exe.
+func OpenCodePlugin(exe string) []byte {
+	exeJSON, _ := json.Marshal(exe)
+	return []byte(strings.ReplaceAll(openCodePluginTemplate+openCodePluginAfter+openCodePluginEnd, "__KESTIRO__", string(exeJSON)))
+}
+
+// openCodePluginV1 is what earlier versions installed (no results). It is
+// still Kestiro's own until the hooks are installed again.
+func openCodePluginV1(exe string) string {
+	exeJSON, _ := json.Marshal(exe)
+	return strings.ReplaceAll(openCodePluginTemplate+openCodePluginEnd, "__KESTIRO__", string(exeJSON))
+}
+
+var pluginExe = regexp.MustCompile(`(?m)^const KESTIRO = ("(?:[^"\\]|\\.)*");$`)
+
+// IsOpenCodePlugin reports whether raw is exactly the plugin Kestiro
+// installs (for any program path), byte for byte.
+func IsOpenCodePlugin(raw []byte) bool {
+	text := strings.ReplaceAll(string(raw), "\r\n", "\n") // a checkout may turn line ends into CRLF
+	m := pluginExe.FindStringSubmatch(text)
+	if m == nil {
+		return false
+	}
+	var exe string
+	if json.Unmarshal([]byte(m[1]), &exe) != nil {
+		return false
+	}
+	return string(OpenCodePlugin(exe)) == text || openCodePluginV1(exe) == text
+}
+
+// openCodePluginTemplate is the opencode plugin Kestiro installs. It asks
+// `kestiro guard hook --agent opencode` before each tool runs and stops the
+// tool when the answer is deny. If Kestiro cannot be started at all, tools
+// that change things are stopped and reads go ahead.
+const openCodePluginTemplate = `// Kestiro Guard for opencode. Installed by: kestiro guard hooks install
+// Remove with: kestiro guard hooks uninstall --agent opencode
+// Runs: kestiro guard hook --agent opencode
+import { spawnSync } from "node:child_process";
+
+const KESTIRO = __KESTIRO__;
+const READS = new Set(["read", "glob", "grep", "list", "webfetch", "todoread"]);
+
+export const KestiroGuard = async ({ directory }) => ({
+  "tool.execute.before": async (input, output) => {
+    const payload = JSON.stringify({
+      tool: input.tool,
+      sessionID: input.sessionID,
+      callID: input.callID,
+      args: output.args,
+      cwd: directory,
+    });
+    const r = spawnSync(KESTIRO, ["guard", "hook", "--agent", "opencode"], {
+      input: payload,
+      encoding: "utf8",
+      timeout: 30000,
+    });
+    let answer = null;
+    if (!r.error && r.status === 0) {
+      try {
+        answer = JSON.parse(r.stdout || "");
+      } catch {
+        answer = null;
+      }
+    }
+    // No clear answer (Kestiro missing, crashed, timed out or printed
+    // something else): reads go ahead, everything else is stopped.
+    if (!answer || typeof answer.decision !== "string") {
+      if (READS.has(input.tool)) return;
+      throw new Error("Kestiro Guard could not check this action, so it was stopped.");
+    }
+    if (answer.decision !== "allow") {
+      throw new Error(answer.reason || "Kestiro Guard blocked this action.");
+    }
+  },
+`
+
+// openCodePluginAfter tells Kestiro what a tool returned, for the session
+// history. It never stops anything.
+const openCodePluginAfter = `  "tool.execute.after": async (input, output) => {
+    spawnSync(KESTIRO, ["guard", "hook", "--agent", "opencode"], {
+      input: JSON.stringify({
+        event: "after",
+        tool: input.tool,
+        sessionID: input.sessionID,
+        callID: input.callID,
+        args: input.args,
+        cwd: directory,
+        result: { title: output?.title, output: String(output?.output ?? "").slice(0, 200000) },
+      }),
+      timeout: 10000,
+    });
+  },
+`
+
+const openCodePluginEnd = `});
+`

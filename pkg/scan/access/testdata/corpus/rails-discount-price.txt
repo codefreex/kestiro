@@ -1,0 +1,51 @@
+rule: price-from-request
+kind: logic
+-- app/controllers/orders_controller.rb --
+class OrdersController < ApplicationController
+  before_action :authenticate_user!
+
+  def create
+    product = Product.find(params[:product_id])
+-|    order = current_user.orders.new(product: product, quantity: params[:quantity].to_i)
+-|    order.price = params[:price]
++|    quantity = params[:quantity].to_i.clamp(1, 100)
++|    order = current_user.orders.new(product: product, quantity: quantity)
++|    order.price = product.price * quantity
+    order.save!
+    redirect_to order
+  end
+end
+-- app/controllers/application_controller.rb --
+class ApplicationController < ActionController::Base
+end
+-- app/models/order.rb --
+class Order < ApplicationRecord
+  belongs_to :user
+  belongs_to :product
+end
+-- app/models/product.rb --
+class Product < ApplicationRecord
+  has_many :orders
+end
+-- app/models/user.rb --
+class User < ApplicationRecord
+  has_many :orders
+end
+-- db/schema.rb --
+ActiveRecord::Schema[7.1].define(version: 2025_01_01_000000) do
+  create_table "products", force: :cascade do |t|
+    t.string "name"
+    t.decimal "price"
+  end
+
+  create_table "orders", force: :cascade do |t|
+    t.integer "user_id"
+    t.integer "product_id"
+    t.integer "quantity"
+    t.decimal "price"
+  end
+end
+-- config/routes.rb --
+Rails.application.routes.draw do
+  resources :orders, only: %i[create]
+end

@@ -1,0 +1,331 @@
+{
+  "$defs": {
+    "registry.File": {
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "size": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "path",
+        "sha256",
+        "size"
+      ],
+      "type": "object"
+    },
+    "registry.FileChange": {
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "state"
+      ],
+      "type": "object"
+    },
+    "registry.Installed": {
+      "properties": {
+        "item": {
+          "$ref": "#/$defs/registry.Item"
+        },
+        "signed_by": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "skill": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/skills.Skill"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "item",
+        "signed_by"
+      ],
+      "type": "object"
+    },
+    "registry.Item": {
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "digest": {
+          "type": "string"
+        },
+        "files": {
+          "items": {
+            "$ref": "#/$defs/registry.File"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "licence": {
+          "type": "string"
+        },
+        "min_level": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "tools": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "description",
+        "digest",
+        "files",
+        "id",
+        "kind",
+        "name",
+        "path",
+        "version"
+      ],
+      "type": "object"
+    },
+    "registry.Review": {
+      "properties": {
+        "blocked": {
+          "type": "string"
+        },
+        "changes": {
+          "items": {
+            "$ref": "#/$defs/registry.FileChange"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "installed": {
+          "type": "string"
+        },
+        "item": {
+          "$ref": "#/$defs/registry.Item"
+        },
+        "new_tools": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "same": {
+          "type": "boolean"
+        },
+        "scripts": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "signed_by": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "changes",
+        "item",
+        "new_tools",
+        "same",
+        "scripts",
+        "signed_by",
+        "text"
+      ],
+      "type": "object"
+    },
+    "skills.Meta": {
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "licence": {
+          "type": "string"
+        },
+        "min_level": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "tools": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "description",
+        "name",
+        "version"
+      ],
+      "type": "object"
+    },
+    "skills.Skill": {
+      "properties": {
+        "builtin": {
+          "type": "boolean"
+        },
+        "changed_by": {
+          "type": "string"
+        },
+        "digest": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "files": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "installed_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "meta": {
+          "$ref": "#/$defs/skills.Meta"
+        },
+        "min_level": {
+          "type": "integer"
+        },
+        "source": {
+          "$ref": "#/$defs/skills.Source"
+        }
+      },
+      "required": [
+        "builtin",
+        "enabled",
+        "files",
+        "id",
+        "installed_at",
+        "meta",
+        "min_level",
+        "source"
+      ],
+      "type": "object"
+    },
+    "skills.Source": {
+      "properties": {
+        "commit": {
+          "type": "string"
+        },
+        "git": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "registry": {
+          "type": "string"
+        },
+        "signed_by": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "subdir": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/skills.install.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/registry.Review"
+    },
+    {
+      "type": "null"
+    },
+    {
+      "$ref": "#/$defs/registry.Installed"
+    }
+  ],
+  "description": "Install a skill or a Guard policy from a signed registry",
+  "title": "kestiro skills install --json",
+  "x-kestiro-output": "document"
+}

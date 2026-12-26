@@ -1,0 +1,95 @@
+{
+  "$defs": {
+    "validate.Technique": {
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "list": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "list",
+        "name"
+      ],
+      "type": "object"
+    },
+    "validate.Test": {
+      "properties": {
+        "area": {
+          "type": "string"
+        },
+        "area_name": {
+          "type": "string"
+        },
+        "clean_up": {
+          "type": "string"
+        },
+        "does": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "needs": {
+          "type": "string"
+        },
+        "normal": {
+          "type": "boolean"
+        },
+        "techniques": {
+          "items": {
+            "$ref": "#/$defs/validate.Technique"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "title": {
+          "type": "string"
+        },
+        "touches": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "area",
+        "area_name",
+        "clean_up",
+        "does",
+        "id",
+        "normal",
+        "techniques",
+        "title",
+        "touches"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/coverage.test.list.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "List the protection tests and what each one does",
+  "properties": {
+    "tests": {
+      "items": {
+        "$ref": "#/$defs/validate.Test"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "tests"
+  ],
+  "title": "kestiro coverage test list --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

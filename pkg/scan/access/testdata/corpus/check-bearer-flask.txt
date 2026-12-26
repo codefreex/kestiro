@@ -1,0 +1,32 @@
+rule: other-users-record
+kind: access
+-- app.py --
+from functools import wraps
+import jwt, os
+from flask import Flask, request, jsonify, g, abort
+from models import Note, db
+app = Flask(__name__)
+def token_required(f):
+    @wraps(f)
+    def inner(*args, **kwargs):
+        header = request.headers.get("Authorization", "")
+        if not header.startswith("Bearer "):
+            return jsonify(error="missing token"), 401
+        try:
+            data = jwt.decode(header.split(" ")[1], os.environ["K"], algorithms=["HS256"])
+        except jwt.InvalidTokenError:
+            return jsonify(error="bad token"), 401
+        g.user_id = data["sub"]
+        return f(*args, **kwargs)
+    return inner
+
+@app.get("/notes")
+@token_required
+def notes():
+    return jsonify([n.text for n in Note.query.filter_by(user_id=g.user_id)])
+
+@app.get("/notes/<int:nid>")
+@token_required
+def note(nid):
+-|    return jsonify(text=Note.query.get_or_404(nid).text)
++|    return jsonify(text=Note.query.filter_by(id=nid, user_id=g.user_id).first_or_404().text)

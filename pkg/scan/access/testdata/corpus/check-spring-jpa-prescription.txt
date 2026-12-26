@@ -1,0 +1,77 @@
+rule: other-users-record
+kind: logic
+-- src/main/java/com/acme/clinic/Prescription.java --
+package com.acme.clinic;
+import jakarta.persistence.*;
+@Entity
+public class Prescription {
+  @Id @GeneratedValue private Long id;
+  @ManyToOne private Patient patient;
+  private String medicine;
+  private String dose;
+  public Long getId() { return id; }
+  public Patient getPatient() { return patient; }
+  public String getMedicine() { return medicine; }
+}
+-- src/main/java/com/acme/clinic/Patient.java --
+package com.acme.clinic;
+import jakarta.persistence.*;
+@Entity
+public class Patient {
+  @Id @GeneratedValue private Long id;
+  private String username;
+  public Long getId() { return id; }
+  public String getUsername() { return username; }
+}
+-- src/main/java/com/acme/clinic/PrescriptionRepository.java --
+package com.acme.clinic;
+import java.util.*;
+import org.springframework.data.jpa.repository.JpaRepository;
+public interface PrescriptionRepository extends JpaRepository<Prescription, Long> {
+  List<Prescription> findByPatientUsername(String username);
+  Optional<Prescription> findByIdAndPatientUsername(Long id, String username);
+}
+-- src/main/java/com/acme/clinic/PrescriptionController.java --
+package com.acme.clinic;
+import java.security.Principal;
+import java.util.List;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
+@RestController
+@RequestMapping("/api/prescriptions")
+@RequiredArgsConstructor
+public class PrescriptionController {
+  private final PrescriptionRepository repository;
+
+  @GetMapping
+  public List<Prescription> mine(Principal principal) {
+    return repository.findByPatientUsername(principal.getName());
+  }
+
+  @GetMapping("/{id}")
+  public Prescription one(@PathVariable Long id, Principal principal) {
+-|    return repository.findById(id)
++|    return repository.findByIdAndPatientUsername(id, principal.getName())
+        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+  }
+}
+-- src/main/java/com/acme/clinic/SecurityConfig.java --
+package com.acme.clinic;
+import org.springframework.context.annotation.*;
+import org.springframework.security.config.Customizer;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.web.SecurityFilterChain;
+@Configuration
+public class SecurityConfig {
+  @Bean
+  SecurityFilterChain api(HttpSecurity http) throws Exception {
+    return http.csrf(c -> c.disable())
+      .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+      .authorizeHttpRequests(a -> a.anyRequest().authenticated())
+      .oauth2ResourceServer(o -> o.jwt(Customizer.withDefaults()))
+      .build();
+  }
+}

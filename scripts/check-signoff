@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# Kestiro Copyright 2026
+# SPDX-License-Identifier: Apache-2.0
+#
+# Checks that every commit after <base> up to <head> is signed off by its
+# author (see CONTRIBUTING.md):
+#
+#   scripts/check-signoff <base> [head]
+#
+# Merge commits are skipped: they bring in commits that are checked themselves.
+# Exit code 0: all signed off; 1: some are not; 2: the check could not run.
+set -euo pipefail
+case "${1:-}" in ""|-*) sed -n 5,11p "$0" >&2; exit 2 ;; esac
+base="$(git rev-parse --verify --quiet "$1^{commit}")" || { echo "there is no commit $1" >&2; exit 2; }
+head="$(git rev-parse --verify --quiet "${2:-HEAD}^{commit}")" || { echo "there is no commit ${2:-HEAD}" >&2; exit 2; }
+git merge-base "$base" "$head" >/dev/null || { echo "the two commits have no history in common; fetch the whole history first" >&2; exit 2; }
+
+lower() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
+list="$(git rev-list --reverse --no-merges "$base..$head")"
+checked=0 missing=0
+for c in $list; do
+  checked=$((checked + 1))
+  author="$(lower "$(git show -s --no-show-signature --format=%ae "$c")")"
+  # Only a line of the last paragraph counts, as git writes it.
+  signed="$(lower "$(git show -s --no-show-signature --format='%(trailers:key=Signed-off-by,valueonly,unfold)' "$c")")"
+  ok=0
+  while IFS= read -r line; do
+    name="${line%%<*}"
+    case "$line" in *"<$author>") [ -z "${name//[[:space:]]/}" ] || ok=1 ;; esac
+  done <<<"$signed"
+  if [ "$ok" = 0 ]; then
+    missing=$((missing + 1))
+    # A commit title is text from somebody else: no control characters.
+    title="$(git show -s --no-show-signature --format=%s "$c" | LC_ALL=C tr -d '\000-\037\177' | cut -c1-80)"
+    printf 'not signed off by its author: %s %s\n' "${c:0:12}" "$title"
+  fi
+done
+if [ "$missing" != 0 ]; then
+  cat <<'H'
+
+Add "Signed-off-by: Your Name <your email>" to these commits, with the email
+address of the commit's author:
+
+    git rebase --signoff origin/main
+    git push --force-with-lease
+
+What it means is in CONTRIBUTING.md.
+H
+  exit 1
+fi
+echo "All $checked commits are signed off."

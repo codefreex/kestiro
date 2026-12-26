@@ -1,0 +1,96 @@
+package main
+
+import (
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+
+	"github.com/go-chi/render"
+	"github.com/gorilla/schema"
+)
+
+type input struct {
+	ProductID int64 `json:"product_id"`
+	Quantity  int64 `json:"quantity"`
+}
+
+type app struct{ db *sql.DB }
+
+func readJSON(w http.ResponseWriter, r *http.Request, dst any) error {
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+	dec := json.NewDecoder(r.Body)
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(dst); err != nil {
+		return err
+	}
+	if err := dec.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
+		return errors.New("one value only")
+	}
+	return nil
+}
+
+func (a *app) helper(w http.ResponseWriter, r *http.Request) {
+	var x input
+	if err := readJSON(w, r, &x); err != nil {
+		return
+	}
+	a.db.Exec("INSERT INTO orders (product_id, quantity) VALUES ($1, $2)", x.ProductID, x.Quantity)
+}
+
+func (a *app) inline(w http.ResponseWriter, r *http.Request) {
+	var x struct {
+		ProductID int64 `json:"product_id"`
+		Quantity  int64 `json:"quantity"`
+	}
+	json.NewDecoder(r.Body).Decode(&x)
+	a.db.Exec("INSERT INTO orders (product_id, quantity) VALUES ($1, $2)", x.ProductID, x.Quantity)
+}
+
+func (a *app) unmarshal(w http.ResponseWriter, r *http.Request) {
+	b, _ := io.ReadAll(r.Body)
+	var x input
+	json.Unmarshal(b, &x)
+	a.db.Exec("INSERT INTO orders (product_id, quantity) VALUES ($1, $2)", x.ProductID, x.Quantity)
+}
+
+func (a *app) chi(w http.ResponseWriter, r *http.Request) {
+	x := &input{}
+	render.DecodeJSON(r.Body, x)
+	a.db.Exec("INSERT INTO orders (product_id, quantity) VALUES ($1, $2)", x.ProductID, x.Quantity)
+}
+
+func (a *app) form(w http.ResponseWriter, r *http.Request) {
+	r.ParseForm()
+	x := new(input)
+	schema.NewDecoder().Decode(x, r.PostForm)
+	a.db.Exec("INSERT INTO orders (product_id, quantity) VALUES ($1, $2)", x.ProductID, x.Quantity)
+}
+
+func (a *app) formvalue(w http.ResponseWriter, r *http.Request) {
+	a.db.Exec("INSERT INTO orders (product_id, quantity) VALUES ($1, $2)", r.FormValue("p"), r.PostFormValue("quantity"))
+}
+
+func (a *app) asmap(w http.ResponseWriter, r *http.Request) {
+	var x map[string]any
+	json.NewDecoder(r.Body).Decode(&x)
+	a.db.Exec("INSERT INTO orders (product_id, quantity) VALUES ($1, $2)", x["product_id"], x["quantity"])
+}
+
+func (a *app) nothing(w http.ResponseWriter, r *http.Request) {
+	var x input
+	a.db.Exec("INSERT INTO orders (product_id, quantity) VALUES ($1, $2)", x.ProductID, x.Quantity)
+}
+
+func main() {
+	a := &app{}
+	http.HandleFunc("/helper", a.helper)
+	http.HandleFunc("/inline", a.inline)
+	http.HandleFunc("/unmarshal", a.unmarshal)
+	http.HandleFunc("/chi", a.chi)
+	http.HandleFunc("/form", a.form)
+	http.HandleFunc("/formvalue", a.formvalue)
+	http.HandleFunc("/map", a.asmap)
+	http.HandleFunc("/nothing", a.nothing)
+}

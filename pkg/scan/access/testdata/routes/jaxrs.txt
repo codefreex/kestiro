@@ -1,0 +1,54 @@
+want: GET /tickets signed in, owner
+want: DELETE /tickets/{id} signed in, role
+want: GET /tickets/status open
+-- src/main/java/desk/TicketResource.java --
+package desk;
+
+import jakarta.annotation.security.PermitAll;
+import jakarta.annotation.security.RolesAllowed;
+import jakarta.inject.Inject;
+import jakarta.persistence.EntityManager;
+import jakarta.ws.rs.DELETE;
+import jakarta.ws.rs.GET;
+import jakarta.ws.rs.Path;
+import jakarta.ws.rs.PathParam;
+import jakarta.ws.rs.core.Context;
+import jakarta.ws.rs.core.SecurityContext;
+import java.util.List;
+
+@Path("/tickets")
+@RolesAllowed({"user", "admin"})
+public class TicketResource {
+  @Inject EntityManager em;
+
+  @GET
+  public List<Ticket> mine(@Context SecurityContext who) {
+    return em.createQuery("select t from Ticket t where t.owner = :owner", Ticket.class)
+        .setParameter("owner", who.getUserPrincipal().getName())
+        .getResultList();
+  }
+
+  @DELETE
+  @Path("/{id}")
+  @RolesAllowed("admin")
+  public void remove(@PathParam("id") long id) {
+    em.remove(em.find(Ticket.class, id));
+  }
+
+  @GET
+  @Path("/status")
+  @PermitAll
+  public String status() { return "ok"; }
+}
+-- src/main/java/desk/Ticket.java --
+package desk;
+
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
+
+@Entity
+public class Ticket {
+  @Id public long id;
+  public String owner;
+  public String text;
+}

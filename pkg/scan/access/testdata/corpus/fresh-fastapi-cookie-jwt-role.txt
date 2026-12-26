@@ -1,0 +1,33 @@
+rule: claimed-identity
+kind: access
+-- main.py --
+import os
+from typing import Optional
+
+import jwt
+from fastapi import Cookie, FastAPI, HTTPException, Request
+from fastapi.responses import HTMLResponse
+from fastapi.templating import Jinja2Templates
+
+from storage import tickets_of, every_ticket
+
+app = FastAPI()
+templates = Jinja2Templates(directory="templates")
+KEY = os.environ["APP_KEY"]
+
+
+def read(token: str) -> dict:
+-|    return jwt.decode(token, options={"verify_signature": False})
++|    return jwt.decode(token, KEY, algorithms=["HS256"])
+
+
+@app.get("/tickets", response_class=HTMLResponse)
+async def tickets(request: Request, access: Optional[str] = Cookie(None)):
+    if access is None:
+        raise HTTPException(status_code=401)
+    try:
+        person = read(access)
+    except jwt.InvalidTokenError:
+        raise HTTPException(status_code=401)
+    rows = every_ticket() if person["role"] == "agent" else tickets_of(person["sub"])
+    return templates.TemplateResponse("tickets.html", {"request": request, "rows": rows})

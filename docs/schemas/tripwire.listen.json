@@ -1,0 +1,139 @@
+{
+  "$defs": {
+    "canary.Canary": {
+      "properties": {
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "created_file": {
+          "type": "boolean"
+        },
+        "details": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "last_triggered_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "listener_url": {
+          "type": "string"
+        },
+        "location": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "removed_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "route": {
+          "type": "string"
+        },
+        "triggers": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "created_at",
+        "id",
+        "kind",
+        "name",
+        "triggers"
+      ],
+      "type": "object"
+    },
+    "canary.Trigger": {
+      "properties": {
+        "at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "canary_id": {
+          "type": "string"
+        },
+        "client_ip": {
+          "type": "string"
+        },
+        "detail": {
+          "additionalProperties": {},
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "how": {
+          "type": "string"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "method": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        },
+        "user_agent": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "at",
+        "canary_id",
+        "id",
+        "source"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/tripwire.listen.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Run the listener that tripwires call when touched. One JSON document per line, while the command runs.",
+  "properties": {
+    "touch": {
+      "$ref": "#/$defs/canary.Trigger"
+    },
+    "tripwire": {
+      "$ref": "#/$defs/canary.Canary"
+    }
+  },
+  "required": [
+    "touch",
+    "tripwire"
+  ],
+  "title": "kestiro tripwire listen --json",
+  "type": "object",
+  "x-kestiro-output": "lines"
+}

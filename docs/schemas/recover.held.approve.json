@@ -1,0 +1,20 @@
+{
+  "$id": "https://kestiro.io/schemas/cli/recover.held.approve.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Allow one held schema change or truncate to run once",
+  "properties": {
+    "approved": {
+      "type": "boolean"
+    },
+    "code": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "approved",
+    "code"
+  ],
+  "title": "kestiro recover held approve --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

@@ -1,0 +1,46 @@
+rule: race-on-balance
+kind: logic
+-- WithdrawController.cs --
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+
+[ApiController]
+[Authorize]
+[Route("withdraw")]
+public class WithdrawController(CasinoContext db, IPayouts payouts) : ControllerBase
+{
+    [HttpPost]
+    public async Task<IActionResult> Withdraw([FromBody] WithdrawRequest request)
+    {
+        if (request.Amount <= 0) return BadRequest();
+        var id = User.FindFirstValue(ClaimTypes.NameIdentifier);
++|        var changed = await db.Players
++|            .Where(p => p.Id == id && p.Balance >= request.Amount)
++|            .ExecuteUpdateAsync(s => s.SetProperty(p => p.Balance, p => p.Balance - request.Amount));
++|        if (changed == 0) return BadRequest("Not enough");
+        var player = await db.Players.SingleAsync(p => p.Id == id);
+-|        if (player.Balance < request.Amount) return BadRequest("Not enough");
+        await payouts.Send(player.Iban, request.Amount);
+-|        player.Balance -= request.Amount;
+-|        await db.SaveChangesAsync();
+        return Ok(player.Balance);
+    }
+}
+
+public record WithdrawRequest(decimal Amount);
+-- CasinoContext.cs --
+using Microsoft.EntityFrameworkCore;
+
+public class Player
+{
+    public string Id { get; set; } = "";
+    public string Iban { get; set; } = "";
+    public decimal Balance { get; set; }
+}
+
+public class CasinoContext : DbContext
+{
+    public DbSet<Player> Players { get; set; }
+}

@@ -1,0 +1,62 @@
+{
+  "$defs": {
+    "bench.Difference": {
+      "properties": {
+        "metric": {
+          "type": "string"
+        },
+        "points_now": {
+          "type": "number"
+        },
+        "published_points": {
+          "type": "number"
+        },
+        "system": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "metric",
+        "points_now",
+        "published_points",
+        "system"
+      ],
+      "type": "object"
+    },
+    "cli.benchReproduceOut": {
+      "properties": {
+        "differences": {
+          "items": {
+            "$ref": "#/$defs/bench.Difference"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "result_folder": {
+          "type": "string"
+        },
+        "same": {
+          "type": "boolean"
+        },
+        "suite": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "differences",
+        "result_folder",
+        "same",
+        "suite"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/bench.reproduce.json",
+  "$ref": "#/$defs/cli.benchReproduceOut",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Repeat a published result on this computer and compare the numbers",
+  "title": "kestiro bench reproduce --json",
+  "x-kestiro-output": "document"
+}

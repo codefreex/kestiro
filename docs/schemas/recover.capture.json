@@ -1,0 +1,111 @@
+{
+  "$defs": {
+    "rewind.CaptureReport": {
+      "properties": {
+        "engine": {
+          "type": "string"
+        },
+        "hold_schema_changes": {
+          "type": "string"
+        },
+        "method": {
+          "type": "string"
+        },
+        "method_note": {
+          "type": "string"
+        },
+        "notes": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "retention": {
+          "description": "nanoseconds",
+          "type": "integer"
+        },
+        "schema_changes_held": {
+          "type": "boolean"
+        },
+        "skipped": {
+          "items": {
+            "$ref": "#/$defs/rewind.SkippedTable"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "source": {
+          "type": "string"
+        },
+        "tables": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "engine",
+        "hold_schema_changes",
+        "method",
+        "method_note",
+        "retention",
+        "schema_changes_held",
+        "source",
+        "tables"
+      ],
+      "type": "object"
+    },
+    "rewind.SkippedTable": {
+      "properties": {
+        "reason": {
+          "type": "string"
+        },
+        "table": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "reason",
+        "table"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/recover.capture.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "properties": {
+        "source": {
+          "type": "string"
+        },
+        "stopped": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "source",
+        "stopped"
+      ],
+      "type": "object"
+    },
+    {
+      "$ref": "#/$defs/rewind.CaptureReport"
+    },
+    {
+      "type": "null"
+    }
+  ],
+  "description": "Start recording a database's change history",
+  "title": "kestiro recover capture --json",
+  "x-kestiro-output": "document"
+}

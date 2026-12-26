@@ -1,0 +1,44 @@
+rule: missing-role-check
+kind: access
+-- staff/views.py --
+from django.contrib.auth.decorators import login_required, user_passes_test
+from django.contrib.auth.models import User
+from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_POST
+
+
+def is_manager(user):
+    return user.is_staff
+
+
+@login_required
+@user_passes_test(is_manager)
+def user_list(request):
+    return render(request, "staff/users.html", {"users": User.objects.all()})
+
+
+@login_required
+@user_passes_test(is_manager)
+def user_edit(request, pk):
+    return render(request, "staff/edit.html", {"account": get_object_or_404(User, pk=pk)})
+
+
+@login_required
++|@user_passes_test(is_manager)
+@require_POST
+def user_promote(request, pk):
+    account = get_object_or_404(User, pk=pk)
+    account.is_staff = True
+    account.save()
+    return redirect("staff:users")
+-- staff/urls.py --
+from django.urls import path
+
+from . import views
+
+app_name = "staff"
+urlpatterns = [
+    path("users/", views.user_list, name="users"),
+    path("users/<int:pk>/", views.user_edit, name="edit"),
+    path("users/<int:pk>/promote/", views.user_promote, name="promote"),
+]

@@ -1,0 +1,60 @@
+{
+  "$defs": {
+    "resilience.Run": {
+      "properties": {
+        "by": {
+          "type": "string"
+        },
+        "finished_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "item_id": {
+          "type": "string"
+        },
+        "result": {},
+        "started_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "what": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "by",
+        "finished_at",
+        "id",
+        "item_id",
+        "result",
+        "started_at",
+        "status",
+        "summary",
+        "what"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/backups.tested.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/resilience.Run"
+    },
+    {
+      "type": "null"
+    }
+  ],
+  "description": "Write down a restore that you did yourself",
+  "title": "kestiro backups tested --json",
+  "x-kestiro-output": "document"
+}

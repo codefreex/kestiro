@@ -1,0 +1,62 @@
+rule: other-users-record
+kind: access
+-- parcels/views.py --
+from functools import wraps
+
+import jwt
+import requests
+from django.conf import settings
+from rest_framework import status
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from .models import Parcel, Person
+
+
+def signed_in(func):
+    @wraps(func)
+    def inner(*args, **kwargs):
+        request = args[1]
+        header = request.META.get("HTTP_AUTHORIZATION", "")
+        if not header.startswith("Bearer "):
+            return Response({"message": "Sign in first"}, status=status.HTTP_401_UNAUTHORIZED)
+        token = header[7:]
+        answer = requests.post(settings.IDENTITY_URL + "/verify", json={"token": token}, timeout=3)
+        if answer.status_code == status.HTTP_200_OK:
+            claims = jwt.decode(token, options={"verify_signature": False})
+            kwargs["person"] = Person.objects.get(email=claims["sub"])
+            return func(*args, **kwargs)
+        return Response({"message": "Sign in first"}, status=status.HTTP_401_UNAUTHORIZED)
+    return inner
+
+
+class ParcelView(APIView):
+    @signed_in
+    def get(self, request, parcel_id=None, person=None):
+        parcel = Parcel.objects.get(id=parcel_id)
++|        if parcel.person != person:
++|            return Response({"message": "Not yours"}, status=status.HTTP_403_FORBIDDEN)
+        return Response({"street": parcel.street, "phone": parcel.phone})
+
+    @signed_in
+    def delete(self, request, parcel_id=None, person=None):
+        Parcel.objects.filter(id=parcel_id, person=person).delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+-- parcels/models.py --
+from django.db import models
+
+
+class Person(models.Model):
+    email = models.CharField(max_length=100, unique=True)
+
+
+class Parcel(models.Model):
+    person = models.ForeignKey(Person, on_delete=models.CASCADE)
+    street = models.CharField(max_length=100)
+    phone = models.CharField(max_length=30)
+-- parcels/urls.py --
+from django.urls import path
+
+from .views import ParcelView
+
+urlpatterns = [path("parcels/<int:parcel_id>", ParcelView.as_view())]

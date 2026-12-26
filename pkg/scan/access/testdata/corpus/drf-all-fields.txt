@@ -1,0 +1,40 @@
+rule: mass-assignment
+kind: logic
+-- accounts/models.py --
+from django.contrib.auth.models import AbstractUser
+from django.db import models
+
+
+class Member(AbstractUser):
+    nickname = models.CharField(max_length=40)
+    credit = models.IntegerField(default=0)
+-- accounts/serializers.py --
+from rest_framework import serializers
+
+from .models import Member
+
+
+class MemberSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Member
+-|        fields = "__all__"
++|        fields = ["id", "username", "nickname", "credit"]
++|        read_only_fields = ["credit"]
+-- accounts/views.py --
+from rest_framework import generics, permissions
+
+from .serializers import MemberSerializer
+
+
+class MyAccount(generics.RetrieveUpdateAPIView):
+    serializer_class = MemberSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_object(self):
+        return self.request.user
+-- accounts/urls.py --
+from django.urls import path
+
+from .views import MyAccount
+
+urlpatterns = [path("me/", MyAccount.as_view())]

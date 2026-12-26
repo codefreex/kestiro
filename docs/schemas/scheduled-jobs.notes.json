@@ -1,0 +1,39 @@
+{
+  "$defs": {
+    "watchers.Note": {
+      "properties": {
+        "at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "run_id": {
+          "type": "string"
+        },
+        "seq": {
+          "type": "integer"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "at",
+        "seq",
+        "text"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/scheduled-jobs.notes.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Show the job's memory: notes from its runs",
+  "items": {
+    "$ref": "#/$defs/watchers.Note"
+  },
+  "title": "kestiro scheduled-jobs notes --json",
+  "type": [
+    "array",
+    "null"
+  ],
+  "x-kestiro-output": "document"
+}

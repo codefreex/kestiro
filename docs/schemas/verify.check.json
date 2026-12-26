@@ -1,0 +1,178 @@
+{
+  "$defs": {
+    "sandbox.PackagesInfo": {
+      "properties": {
+        "base_image": {
+          "type": "string"
+        },
+        "blocked": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "downloaded_bytes": {
+          "type": "integer"
+        },
+        "installed_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "isolation": {
+          "type": "string"
+        },
+        "key": {
+          "type": "string"
+        },
+        "registries": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "reused": {
+          "type": "boolean"
+        },
+        "seconds": {
+          "type": "number"
+        },
+        "system_packages": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "warning": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "base_image",
+        "installed_at",
+        "key",
+        "reused"
+      ],
+      "type": "object"
+    },
+    "verify.CheckResult": {
+      "properties": {
+        "command": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "dir": {
+          "type": "string"
+        },
+        "exit_code": {
+          "type": "integer"
+        },
+        "image": {
+          "type": "string"
+        },
+        "isolation": {
+          "type": "string"
+        },
+        "language": {
+          "type": "string"
+        },
+        "limit": {
+          "type": "string"
+        },
+        "manager": {
+          "type": "string"
+        },
+        "network": {
+          "type": "string"
+        },
+        "no_tests": {
+          "type": "boolean"
+        },
+        "note": {
+          "type": "string"
+        },
+        "notes": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "output": {
+          "type": "string"
+        },
+        "packages": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/sandbox.PackagesInfo"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "passed": {
+          "type": "boolean"
+        },
+        "project": {
+          "type": "string"
+        },
+        "runner": {
+          "type": "string"
+        },
+        "seconds": {
+          "type": "number"
+        },
+        "timed_out": {
+          "type": "boolean"
+        },
+        "version": {
+          "type": "string"
+        },
+        "version_from": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "exit_code",
+        "image",
+        "isolation",
+        "language",
+        "network",
+        "passed",
+        "project",
+        "runner",
+        "seconds"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/verify.check.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/verify.CheckResult"
+    },
+    {
+      "type": "null"
+    }
+  ],
+  "description": "Check that this project's packages install and its tests run",
+  "title": "kestiro verify check --json",
+  "x-kestiro-output": "document"
+}

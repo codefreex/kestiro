@@ -1,0 +1,137 @@
+want: POST /admin/api/login open
+want: GET /admin/api/me signed in
+want: GET /admin/api/customers signed in, role
+want: DELETE /admin/api/customers/{id} signed in, role
+-- go.mod --
+module example.com/app
+
+go 1.22
+-- perm/perm.go --
+package perm
+
+type Permission string
+
+const (
+	CustomersRead  Permission = "customers.read"
+	CustomersWrite Permission = "customers.write"
+)
+
+type Role string
+
+var grants = map[Role][]Permission{"support": {CustomersRead}, "owner": {CustomersRead, CustomersWrite}}
+
+func (r Role) Can(p Permission) bool {
+	for _, g := range grants[r] {
+		if g == p {
+			return true
+		}
+	}
+	return false
+}
+-- main.go --
+package main
+
+import (
+	"crypto/sha256"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"net/http"
+
+	"example.com/app/perm"
+	"github.com/go-chi/chi/v5"
+)
+
+type Staff struct {
+	ID   string
+	Role perm.Role
+}
+
+type handler func(w http.ResponseWriter, r *http.Request, st *Staff) error
+
+type route struct {
+	Method  string
+	Pattern string
+	Perm    perm.Permission
+	Public  bool
+	H       handler
+}
+
+type server struct{ db *sql.DB }
+
+func (s *server) routes() []route {
+	P := func(m, p string, need perm.Permission, h handler) route {
+		return route{Method: m, Pattern: p, Perm: need, H: h}
+	}
+	const G, D = http.MethodGet, http.MethodDelete
+	return []route{
+		{Method: http.MethodPost, Pattern: "/login", Public: true, H: s.login},
+		P(G, "/me", "", s.me),
+		P(G, "/customers", perm.CustomersRead, s.customers),
+		P(D, "/customers/{id}", perm.CustomersWrite, s.remove),
+	}
+}
+
+func (s *server) staff(r *http.Request) (*Staff, error) {
+	c, err := r.Cookie("staff_session")
+	if err != nil {
+		return nil, errors.New("sign in")
+	}
+	sum := sha256.Sum256([]byte(c.Value))
+	st := &Staff{}
+	if err := s.db.QueryRow("SELECT s.id, s.role FROM staff_sessions x JOIN staff s ON s.id = x.staff_id WHERE x.token_hash = $1", sum[:]).Scan(&st.ID, &st.Role); err != nil {
+		return nil, errors.New("sign in")
+	}
+	return st, nil
+}
+
+func (s *server) wrap(rt route) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var st *Staff
+		if !rt.Public {
+			var err error
+			st, err = s.staff(r)
+			if err != nil {
+				http.Error(w, err.Error(), http.StatusUnauthorized)
+				return
+			}
+			if rt.Perm != "" && !st.Role.Can(rt.Perm) {
+				http.Error(w, "your role cannot do this", http.StatusForbidden)
+				return
+			}
+		}
+		if err := rt.H(w, r, st); err != nil {
+			http.Error(w, "failed", http.StatusInternalServerError)
+		}
+	})
+}
+
+func (s *server) login(w http.ResponseWriter, r *http.Request, _ *Staff) error { return nil }
+
+func (s *server) me(w http.ResponseWriter, r *http.Request, st *Staff) error {
+	return json.NewEncoder(w).Encode(st)
+}
+
+func (s *server) customers(w http.ResponseWriter, r *http.Request, _ *Staff) error {
+	rows, err := s.db.Query("SELECT id, name FROM customers")
+	if err != nil {
+		return err
+	}
+	return json.NewEncoder(w).Encode(rows)
+}
+
+func (s *server) remove(w http.ResponseWriter, r *http.Request, _ *Staff) error {
+	_, err := s.db.Exec("DELETE FROM customers WHERE id = $1", chi.URLParam(r, "id"))
+	return err
+}
+
+func main() {
+	s := &server{}
+	r := chi.NewRouter()
+	r.Route("/admin/api", func(api chi.Router) {
+		for _, rt := range s.routes() {
+			api.Method(rt.Method, rt.Pattern, s.wrap(rt))
+		}
+	})
+	http.ListenAndServe(":8000", r)
+}

@@ -1,0 +1,43 @@
+{
+  "$defs": {
+    "hooks.Alert": {
+      "properties": {
+        "agent": {
+          "type": "string"
+        },
+        "at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "outcome": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "agent",
+        "at",
+        "kind",
+        "message"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/guard.hooks.alerts.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Show problems the hooks ran into (Guard unavailable, unreadable input)",
+  "items": {
+    "$ref": "#/$defs/hooks.Alert"
+  },
+  "title": "kestiro guard hooks alerts --json",
+  "type": [
+    "array",
+    "null"
+  ],
+  "x-kestiro-output": "document"
+}

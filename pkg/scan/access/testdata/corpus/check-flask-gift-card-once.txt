@@ -1,0 +1,45 @@
+rule: race-on-balance
+kind: logic
+-- app.py --
+from flask import Flask, abort, jsonify, request
+from flask_login import LoginManager, current_user, login_required
+from flask_wtf.csrf import CSRFProtect
+from models import GiftCard, User, db
+
+app = Flask(__name__)
+app.config.from_object("config")
+db.init_app(app)
+CSRFProtect(app)
+login_manager = LoginManager(app)
+
+@login_manager.user_loader
+def load_user(user_id):
+    return db.session.get(User, int(user_id))
+
+@app.post("/gift-cards/redeem")
+@login_required
+def redeem():
+-|    card = GiftCard.query.filter_by(code=request.form["code"]).first()
++|    card = GiftCard.query.filter_by(code=request.form["code"]).with_for_update().first()
+    if card is None or card.redeemed_at is not None:
+        abort(400)
+    current_user.credit = User.credit + card.value
+    card.redeemed_at = db.func.now()
+    card.redeemed_by = current_user.id
+    db.session.commit()
+    return jsonify(ok=True)
+-- models.py --
+from flask_login import UserMixin
+from flask_sqlalchemy import SQLAlchemy
+db = SQLAlchemy()
+
+class User(UserMixin, db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    credit = db.Column(db.Integer, default=0)
+
+class GiftCard(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    code = db.Column(db.String(32), unique=True)
+    value = db.Column(db.Integer)
+    redeemed_at = db.Column(db.DateTime)
+    redeemed_by = db.Column(db.Integer)

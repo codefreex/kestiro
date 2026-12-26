@@ -1,0 +1,76 @@
+{
+  "$defs": {
+    "validate.Revert": {
+      "properties": {
+        "at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "from": {
+          "type": "string"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "layer": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "stopped": {
+          "type": "integer"
+        },
+        "to": {
+          "type": "string"
+        },
+        "wrong": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "at",
+        "from",
+        "id",
+        "layer",
+        "name",
+        "reason",
+        "stopped",
+        "to",
+        "wrong"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/runtime.wrong-alarms.mark.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Mark a record as a wrong alarm",
+  "properties": {
+    "layer": {
+      "type": "string"
+    },
+    "revert": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/validate.Revert"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "layer",
+    "revert"
+  ],
+  "title": "kestiro runtime wrong-alarms mark --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

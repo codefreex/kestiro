@@ -1,0 +1,56 @@
+rule: other-users-record
+kind: access
+-- config/routes.rb --
+Rails.application.routes.draw do
+  namespace :api do
+    resources :journals, only: %i[index update]
+  end
+end
+-- app/models/journal.rb --
+class Journal < ApplicationRecord
+  belongs_to :user
+  validates :body, presence: true
+end
+-- app/models/user.rb --
+class User < ApplicationRecord
+  has_many :journals, dependent: :destroy
+  has_secure_token :api_token
+end
+-- app/controllers/api/base_controller.rb --
+module Api
+  class BaseController < ActionController::API
+    include ActionController::HttpAuthentication::Token::ControllerMethods
+    before_action :require_user
+
+    private
+
+    def require_user
+      @user = authenticate_with_http_token { |token, _options| User.find_by(api_token: token) }
+      render json: { error: "unauthorized" }, status: :unauthorized unless @user
+    end
+  end
+end
+-- app/controllers/api/journals_controller.rb --
+module Api
+  class JournalsController < BaseController
+    def index
+      render json: @user.journals.order(created_at: :desc)
+    end
+
+    def update
+-|      journal = Journal.find(params[:id])
++|      journal = @user.journals.find(params[:id])
+      if journal.update(journal_params)
+        render json: journal
+      else
+        render json: { errors: journal.errors }, status: :unprocessable_entity
+      end
+    end
+
+    private
+
+    def journal_params
+      params.require(:journal).permit(:title, :body)
+    end
+  end
+end

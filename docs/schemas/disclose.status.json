@@ -1,0 +1,493 @@
+{
+  "$defs": {
+    "desk.Acceptance": {
+      "properties": {
+        "accepted": {
+          "type": "integer"
+        },
+        "counted": {
+          "type": "integer"
+        },
+        "enough": {
+          "type": "boolean"
+        },
+        "platform": {
+          "type": "string"
+        },
+        "rate": {
+          "type": "number"
+        },
+        "since": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "accepted",
+        "counted",
+        "enough",
+        "rate",
+        "since"
+      ],
+      "type": "object"
+    },
+    "desk.Cap": {
+      "properties": {
+        "earned": {
+          "type": "integer"
+        },
+        "limit": {
+          "type": "integer"
+        },
+        "next": {
+          "type": "string"
+        },
+        "platform": {
+          "type": "string"
+        },
+        "unclear": {
+          "type": "integer"
+        },
+        "used": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "earned",
+        "limit",
+        "platform",
+        "used"
+      ],
+      "type": "object"
+    },
+    "desk.Due": {
+      "properties": {
+        "at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "days": {
+          "type": "integer"
+        },
+        "report": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "at",
+        "days",
+        "report",
+        "title"
+      ],
+      "type": "object"
+    },
+    "desk.Ledger": {
+      "properties": {
+        "cves": {
+          "type": "integer"
+        },
+        "findings": {
+          "items": {
+            "$ref": "#/$defs/desk.Page"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "fixed": {
+          "type": "integer"
+        },
+        "fixes_sent": {
+          "type": "integer"
+        },
+        "median_days_to_fix": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "projects": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "cves",
+        "findings",
+        "fixed",
+        "fixes_sent",
+        "projects"
+      ],
+      "type": "object"
+    },
+    "desk.Overview": {
+      "properties": {
+        "acceptance": {
+          "$ref": "#/$defs/desk.Acceptance"
+        },
+        "ledger": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/desk.Ledger"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "median_review_seconds": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "next": {
+          "items": {
+            "$ref": "#/$defs/desk.Due"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "on": {
+          "type": "boolean"
+        },
+        "pauses": {
+          "items": {
+            "$ref": "#/$defs/desk.Pause"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "platforms": {
+          "items": {
+            "$ref": "#/$defs/desk.PlatformLine"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "programmes": {
+          "type": "integer"
+        },
+        "programmes_changed": {
+          "type": "integer"
+        },
+        "reports": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "stopped": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "acceptance",
+        "ledger",
+        "next",
+        "on",
+        "pauses",
+        "platforms",
+        "programmes",
+        "programmes_changed",
+        "reports"
+      ],
+      "type": "object"
+    },
+    "desk.Package": {
+      "properties": {
+        "ecosystem": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "ecosystem",
+        "name"
+      ],
+      "type": "object"
+    },
+    "desk.Page": {
+      "properties": {
+        "commit": {
+          "type": "string"
+        },
+        "credit": {
+          "type": "string"
+        },
+        "cve": {
+          "type": "string"
+        },
+        "cvss": {
+          "type": "string"
+        },
+        "cvss_score": {
+          "type": "number"
+        },
+        "cwe": {
+          "type": "string"
+        },
+        "days_to_fix": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "file": {
+          "type": "string"
+        },
+        "fix": {
+          "type": "string"
+        },
+        "fix_url": {
+          "type": "string"
+        },
+        "fixed_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "fixed_in": {
+          "type": "string"
+        },
+        "impact": {
+          "type": "string"
+        },
+        "package": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/desk.Package"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "project": {
+          "type": "string"
+        },
+        "proof_key": {
+          "type": "string"
+        },
+        "published_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "reported_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "repository": {
+          "type": "string"
+        },
+        "severity": {
+          "type": "string"
+        },
+        "slug": {
+          "type": "string"
+        },
+        "steps": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "we_sent_a_fix": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "credit",
+        "cvss",
+        "cvss_score",
+        "file",
+        "fix",
+        "impact",
+        "project",
+        "proof_key",
+        "published_at",
+        "reported_at",
+        "severity",
+        "slug",
+        "steps",
+        "summary",
+        "title",
+        "we_sent_a_fix"
+      ],
+      "type": "object"
+    },
+    "desk.Pause": {
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "lift_reason": {
+          "type": "string"
+        },
+        "liftable_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "lifted_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "lifted_by": {
+          "type": "string"
+        },
+        "paused_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "paused_by": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "scope": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "liftable_at",
+        "paused_at",
+        "paused_by",
+        "reason",
+        "scope"
+      ],
+      "type": "object"
+    },
+    "desk.PlatformLine": {
+      "properties": {
+        "acceptance": {
+          "$ref": "#/$defs/desk.Acceptance"
+        },
+        "bounty": {
+          "type": "boolean"
+        },
+        "cap": {
+          "$ref": "#/$defs/desk.Cap"
+        },
+        "channel": {
+          "type": "string"
+        },
+        "connected": {
+          "type": "boolean"
+        },
+        "id": {
+          "type": "string"
+        },
+        "import": {
+          "type": "string"
+        },
+        "import_note": {
+          "type": "string"
+        },
+        "key_help": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "needs_key": {
+          "type": "boolean"
+        },
+        "outcomes_read": {
+          "type": "boolean"
+        },
+        "paused": {
+          "type": "string"
+        },
+        "sent": {
+          "type": "integer"
+        },
+        "severity_scale": {
+          "type": "string"
+        },
+        "submit_note": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "acceptance",
+        "bounty",
+        "cap",
+        "channel",
+        "connected",
+        "id",
+        "import",
+        "import_note",
+        "name",
+        "needs_key",
+        "outcomes_read",
+        "sent",
+        "severity_scale",
+        "submit_note"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/disclose.status.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/desk.Overview"
+    },
+    {
+      "type": "null"
+    }
+  ],
+  "description": "Show reports, disclosure dates, limits and pauses",
+  "title": "kestiro disclose status --json",
+  "x-kestiro-output": "document"
+}

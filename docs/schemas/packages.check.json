@@ -1,0 +1,109 @@
+{
+  "$defs": {
+    "pkgfw.Decision": {
+      "properties": {
+        "ecosystem": {
+          "type": "string"
+        },
+        "has_install_script": {
+          "type": "boolean"
+        },
+        "missing": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string"
+        },
+        "published_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reasons": {
+          "items": {
+            "$ref": "#/$defs/pkgfw.Reason"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "verdict": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "ecosystem",
+        "name",
+        "verdict"
+      ],
+      "type": "object"
+    },
+    "pkgfw.Reason": {
+      "properties": {
+        "advisory": {
+          "type": "string"
+        },
+        "blocks": {
+          "type": "boolean"
+        },
+        "code": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "blocks",
+        "code",
+        "text"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/packages.check.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Check packages or a lockfile against the firewall rules",
+  "properties": {
+    "blocked": {
+      "type": "integer"
+    },
+    "decisions": {
+      "items": {
+        "$ref": "#/$defs/pkgfw.Decision"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "full_list": {
+      "type": "boolean"
+    },
+    "warnings": {
+      "type": "integer"
+    }
+  },
+  "required": [
+    "blocked",
+    "decisions",
+    "full_list",
+    "warnings"
+  ],
+  "title": "kestiro packages check --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

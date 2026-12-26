@@ -1,0 +1,161 @@
+{
+  "$defs": {
+    "posture.CopyText": {
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "label",
+        "text"
+      ],
+      "type": "object"
+    },
+    "posture.Setup": {
+      "properties": {
+        "external_id": {
+          "type": "string"
+        },
+        "fields": {
+          "items": {
+            "$ref": "#/$defs/posture.SetupField"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "label": {
+          "type": "string"
+        },
+        "limits": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "permissions": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "prove": {
+          "type": "string"
+        },
+        "provider": {
+          "type": "string"
+        },
+        "reads": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "secret": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/posture.SetupField"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "steps": {
+          "items": {
+            "$ref": "#/$defs/posture.SetupStep"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "summary": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "fields",
+        "label",
+        "limits",
+        "permissions",
+        "provider",
+        "reads",
+        "steps",
+        "summary"
+      ],
+      "type": "object"
+    },
+    "posture.SetupField": {
+      "properties": {
+        "example": {
+          "type": "string"
+        },
+        "help": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "required": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "example",
+        "help",
+        "label",
+        "name",
+        "required"
+      ],
+      "type": "object"
+    },
+    "posture.SetupStep": {
+      "properties": {
+        "copy": {
+          "items": {
+            "$ref": "#/$defs/posture.CopyText"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "text": {
+          "type": "string"
+        },
+        "where": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "copy",
+        "text"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/accounts.setup.json",
+  "$ref": "#/$defs/posture.Setup",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Show how to give Kestiro read-only access",
+  "title": "kestiro accounts setup --json",
+  "x-kestiro-output": "document"
+}

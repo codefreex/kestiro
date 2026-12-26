@@ -1,0 +1,284 @@
+openapi: 3.1.0
+info:
+  title: Kestiro local API, after a fix is made (fragment)
+  version: "0.1.0"
+  summary: Endpoints that the fix package (w1-fix) adds to the local API.
+  description: |
+    A fragment of `docs/api/local-api.openapi.yaml`, following all of its conventions (see the
+    description of `missions.openapi.yaml` in this folder for the list). Handlers are registered in
+    `mountFixes` (`cli/internal/api/fixes_service.go`).
+
+    A person opens a pull request, takes a fix back, changes the rules and starts a check of the
+    deployed system, always from the console page. Automatic merging is off until a person turns it
+    on, and merges a fix only when every condition of the rules is met. Checks after a deploy run only
+    against a target that the customer registered and proved they own.
+  license:
+    name: Apache-2.0
+    identifier: Apache-2.0
+x-kestiro-fragment:
+  work_package: w1-fix
+  mount: mountFixes
+  path_prefixes: [/fixes, /projects, /deploy-checks]
+servers:
+  - url: http://127.0.0.1:7420/api/v1
+security:
+  - session: []
+    sessionSecret: []
+tags:
+  - name: fixes
+
+paths:
+  /fixes/{fix_id}/proposal:
+    get:
+      tags: [fixes]
+      operationId: getFixProposal
+      x-kestiro-status: implemented
+      summary: "Where the pull request of this fix would go, and what is missing, before a person says yes."
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/FixId"
+      responses:
+        "200":
+          description: The plan. problem says why it cannot be opened now.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FixProposal" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /fixes/{fix_id}/refresh:
+    post:
+      tags: [fixes]
+      operationId: refreshFix
+      x-kestiro-status: implemented
+      summary: "Read the state and the checks of the pull request from the code host now."
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/FixId"
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      responses:
+        "200":
+          description: The fix.
+          content:
+            application/json:
+              schema: { $ref: "../local-api.openapi.yaml#/components/schemas/Fix" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        "409": { $ref: "../local-api.openapi.yaml#/components/responses/Conflict" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /fixes/{fix_id}/undo:
+    post:
+      tags: [fixes]
+      operationId: undoFix
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: "Take a fix back."
+      description: |
+        Deletes the local branch, closes the open pull request, or opens a pull request that reverts a
+        merged fix. That one puts back only what the fix changed; a person merges it.
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/FixId"
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      responses:
+        "200":
+          description: The fix.
+          content:
+            application/json:
+              schema: { $ref: "../local-api.openapi.yaml#/components/schemas/Fix" }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        "409": { $ref: "../local-api.openapi.yaml#/components/responses/Conflict" }
+        "422": { $ref: "../local-api.openapi.yaml#/components/responses/Invalid" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /projects/{project_id}/fix-rules:
+    get:
+      tags: [fixes]
+      operationId: getFixRules
+      x-kestiro-status: implemented
+      summary: "What Kestiro may do with the fixes of this project by itself."
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/ProjectId"
+      responses:
+        "200":
+          description: The rules, with their history.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FixRules" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+    put:
+      tags: [fixes]
+      operationId: putFixRules
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: "Change the rules. Fields that are left out stay."
+      description: |
+        A change that allows more is refused with 409 until `confirmed` is true; `errors` then says what it
+        allows, one entry each.
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/ProjectId"
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FixRulesInput" }
+      responses:
+        "200":
+          description: The rules. pending is set when a second person has to approve the change.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FixRules" }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        "409": { $ref: "../local-api.openapi.yaml#/components/responses/Conflict" }
+        "422": { $ref: "../local-api.openapi.yaml#/components/responses/Invalid" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /deploy-checks:
+    get:
+      tags: [fixes]
+      operationId: listDeployChecks
+      x-kestiro-status: implemented
+      summary: "What the checks after each deploy showed, newest first."
+      parameters:
+        - { name: project, in: query, schema: { type: string } }
+        - { name: finding, in: query, schema: { type: string } }
+        - $ref: "../local-api.openapi.yaml#/components/parameters/Cursor"
+        - $ref: "../local-api.openapi.yaml#/components/parameters/Limit"
+      responses:
+        "200":
+          description: A page of results.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DeployCheckPage" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+    post:
+      tags: [fixes]
+      operationId: startDeployCheck
+      x-kestiro-status: implemented
+      x-kestiro-person-only: true
+      summary: "Run the proofs again on what was deployed."
+      description: |
+        Findings of live tests are checked on the running system, findings in code, packages and settings in
+        the deployed commit. A finding is marked fixed in production only when the same check ran and did not
+        show the flaw; a flaw that is still there opens the finding again.
+      parameters:
+        - $ref: "../local-api.openapi.yaml#/components/parameters/RequestHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DeployCheckRequest" }
+      responses:
+        "202":
+          description: The checks run in the background.
+          content:
+            application/json:
+              schema: { $ref: "../local-api.openapi.yaml#/components/schemas/Job" }
+        "403": { $ref: "../local-api.openapi.yaml#/components/responses/Forbidden" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        "422": { $ref: "../local-api.openapi.yaml#/components/responses/Invalid" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+
+components:
+  schemas:
+    FixProposal:
+      type: object
+      required: [host_name, request, repo, branch, onto, title, draft]
+      properties:
+        host: { type: string, enum: [github, gitlab, bitbucket, azure_devops] }
+        host_name: { type: string }
+        request: { type: string, description: "What the host calls it: pull request or merge request." }
+        repo: { type: string }
+        web_url: { type: string }
+        account: { type: string, description: "Where the token comes from; never the token." }
+        branch: { type: string }
+        onto: { type: string }
+        title: { type: string }
+        draft: { type: boolean }
+        problem: { type: string }
+        connect: { type: string, description: "The connector to set up, when that is what is missing." }
+    FixRuleValues:
+      type: object
+      required: [auto_merge, environment, allow_production, kinds, min_review, two_person, max_open_pull_requests]
+      properties:
+        auto_merge: { type: boolean }
+        environment: { type: string, enum: [lab, staging, production], description: "Where the main branch is deployed to." }
+        allow_production: { type: boolean }
+        kinds: { type: array, items: { type: string, enum: [patch_upgrades, upgrades, settings, code] } }
+        min_review: { type: number, minimum: 0, maximum: 1 }
+        two_person: { type: boolean, description: "Another person approves a change that allows more." }
+        max_open_pull_requests: { type: integer, minimum: 1 }
+    FixRules:
+      allOf:
+        - $ref: "#/components/schemas/FixRuleValues"
+        - type: object
+          required: [project_id, text, lowest_review, history]
+          properties:
+            project_id: { type: string }
+            updated_at: { type: string, format: date-time }
+            updated_by: { type: string }
+            text: { type: string, description: "The rules as one sentence." }
+            lowest_review: { type: number }
+            pending:
+              allOf:
+                - $ref: "#/components/schemas/FixRuleValues"
+                - type: object
+                  required: [text, approval_id, by, at]
+                  properties:
+                    text: { type: string }
+                    approval_id: { type: string }
+                    by: { type: string }
+                    at: { type: string, format: date-time }
+            history: { type: array, items: { type: object, required: [at, actor, kind, text], properties: { at: { type: string, format: date-time }, actor: { type: string }, kind: { type: string }, text: { type: string } } } }
+    FixRulesInput:
+      type: object
+      properties:
+        auto_merge: { type: boolean }
+        environment: { type: string, enum: [lab, staging, production], description: "Where the main branch is deployed to." }
+        allow_production: { type: boolean }
+        kinds: { type: array, items: { type: string, enum: [patch_upgrades, upgrades, settings, code] } }
+        min_review: { type: number, minimum: 0, maximum: 1 }
+        two_person: { type: boolean, description: "Another person approves a change that allows more." }
+        max_open_pull_requests: { type: integer, minimum: 1 }
+        confirmed: { type: boolean, description: "The person saw what the change allows more." }
+    DeployCheck:
+      type: object
+      required: [id, project_id, finding_uid, finding_id, finding_title, method, state, label, detail, finding_status, by, at]
+      properties:
+        id: { type: string }
+        project_id: { type: string }
+        finding_uid: { type: string }
+        finding_id: { type: string }
+        finding_title: { type: string }
+        fix_id: { type: string }
+        method: { type: string, enum: [live, version] }
+        target: { type: string }
+        environment: { type: string }
+        commit: { type: string }
+        state: { type: string, enum: [fixed, still_there, could_not_check] }
+        label: { type: string, description: "For example: Fixed in production." }
+        detail: { type: string }
+        has_fix: { type: boolean, description: "Whether the deployed version contains the merged fix; left out when unknown." }
+        reopened: { type: boolean }
+        finding_status: { type: string }
+        requests: { type: integer, description: "Requests sent to the target." }
+        proof: { type: string }
+        proof_key: { type: string }
+        by: { type: string }
+        at: { type: string, format: date-time }
+    DeployCheckPage:
+      allOf:
+        - $ref: "../local-api.openapi.yaml#/components/schemas/PageMeta"
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: "#/components/schemas/DeployCheck" } }
+    DeployCheckRequest:
+      type: object
+      required: [project_id]
+      properties:
+        project_id: { type: string }
+        target: { type: string, description: "Address of the deployed system. It must be registered and verified." }
+        environment: { type: string, enum: [lab, staging, production] }
+        i_own_this_production_system: { type: boolean }
+        commit: { type: string, description: "The commit that was deployed." }
+        findings: { type: array, items: { type: string }, description: "Findings to check; without them, every finding with a merged fix and every flaw seen on this target." }
+        at_most: { type: integer, minimum: 1 }

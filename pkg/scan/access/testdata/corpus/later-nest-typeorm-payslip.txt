@@ -1,0 +1,66 @@
+rule: other-users-record
+kind: access
+-- src/payslips/payslip.entity.ts --
+import { Column, Entity, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
+import { Employee } from '../employees/employee.entity';
+
+@Entity()
+export class Payslip {
+  @PrimaryGeneratedColumn('uuid') id: string;
+  @ManyToOne(() => Employee) employee: Employee;
+  @Column() employeeId: string;
+  @Column('decimal') net: string;
+  @Column() month: string;
+}
+-- src/employees/employee.entity.ts --
+import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
+
+@Entity()
+export class Employee {
+  @PrimaryGeneratedColumn('uuid') id: string;
+  @Column() email: string;
+}
+-- src/payslips/payslips.service.ts --
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { Payslip } from './payslip.entity';
+
+@Injectable()
+export class PayslipsService {
+  constructor(@InjectRepository(Payslip) private readonly payslips: Repository<Payslip>) {}
+
+  forEmployee(employeeId: string) {
+    return this.payslips.find({ where: { employeeId }, order: { month: 'DESC' } });
+  }
+
+-|  async one(id: string) {
+-|    const payslip = await this.payslips.findOneBy({ id });
++|  async one(id: string, employeeId: string) {
++|    const payslip = await this.payslips.findOneBy({ id, employeeId });
+    if (!payslip) throw new NotFoundException();
+    return payslip;
+  }
+}
+-- src/payslips/payslips.controller.ts --
+import { Controller, Get, Param, ParseUUIDPipe, Req, UseGuards } from '@nestjs/common';
+import { AuthGuard } from '@nestjs/passport';
+import { PayslipsService } from './payslips.service';
+
+@UseGuards(AuthGuard('jwt'))
+@Controller('payslips')
+export class PayslipsController {
+  constructor(private readonly payslips: PayslipsService) {}
+
+  @Get()
+  mine(@Req() req) {
+    return this.payslips.forEmployee(req.user.employeeId);
+  }
+
+  @Get(':id')
+-|  one(@Param('id', ParseUUIDPipe) id: string) {
+-|    return this.payslips.one(id);
++|  one(@Param('id', ParseUUIDPipe) id: string, @Req() req) {
++|    return this.payslips.one(id, req.user.employeeId);
+  }
+}

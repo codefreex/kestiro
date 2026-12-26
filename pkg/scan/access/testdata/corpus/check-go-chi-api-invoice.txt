@@ -1,0 +1,148 @@
+rule: other-users-record
+kind: access
+-- cmd/api/main.go --
+package main
+
+import (
+	"database/sql"
+	"log"
+	"net/http"
+	"os"
+
+	"example.com/billing/internal/api"
+	"example.com/billing/internal/store"
+	_ "github.com/lib/pq"
+)
+
+func main() {
+	db, err := sql.Open("postgres", os.Getenv("DATABASE_URL"))
+	if err != nil {
+		log.Fatal(err)
+	}
+	srv := api.NewServer(store.New(db), []byte(os.Getenv("JWT_SECRET")))
+	log.Fatal(http.ListenAndServe(":8080", srv.Routes()))
+}
+-- internal/api/server.go --
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"strings"
+
+	"example.com/billing/internal/store"
+	"github.com/go-chi/chi/v5"
+	"github.com/golang-jwt/jwt/v5"
+)
+
+type Server struct {
+	store  *store.Store
+	secret []byte
+}
+
+type contextKey int
+
+const userIDKey contextKey = iota
+
+func NewServer(s *store.Store, secret []byte) *Server { return &Server{store: s, secret: secret} }
+
+func (s *Server) Routes() http.Handler {
+	r := chi.NewRouter()
+	r.Route("/v1", func(r chi.Router) {
+		r.Use(s.authenticate)
+		r.Get("/invoices", s.listInvoices)
+		r.Get("/invoices/{invoiceID}", s.getInvoice)
+	})
+	return r
+}
+
+func (s *Server) authenticate(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		scheme, raw, ok := strings.Cut(r.Header.Get("Authorization"), " ")
+		if !ok || !strings.EqualFold(scheme, "bearer") {
+			http.Error(w, "missing token", http.StatusUnauthorized)
+			return
+		}
+		claims := jwt.RegisteredClaims{}
+		_, err := jwt.ParseWithClaims(raw, &claims, func(t *jwt.Token) (interface{}, error) { return s.secret, nil }, jwt.WithValidMethods([]string{"HS256"}))
+		if err != nil {
+			http.Error(w, "bad token", http.StatusUnauthorized)
+			return
+		}
+		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), userIDKey, claims.Subject)))
+	})
+}
+
+func (s *Server) listInvoices(w http.ResponseWriter, r *http.Request) {
+	list, err := s.store.InvoicesOf(r.Context(), r.Context().Value(userIDKey).(string))
+	if err != nil {
+		http.Error(w, "error", http.StatusInternalServerError)
+		return
+	}
+	writeJSON(w, list)
+}
+
+func (s *Server) getInvoice(w http.ResponseWriter, r *http.Request) {
+-|	inv, err := s.store.Invoice(r.Context(), chi.URLParam(r, "invoiceID"))
++|	inv, err := s.store.Invoice(r.Context(), chi.URLParam(r, "invoiceID"), r.Context().Value(userIDKey).(string))
+	if errors.Is(err, store.ErrNotFound) {
+		http.Error(w, "not found", http.StatusNotFound)
+		return
+	}
+	writeJSON(w, inv)
+}
+
+func writeJSON(w http.ResponseWriter, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(v)
+}
+-- internal/store/store.go --
+package store
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+)
+
+var ErrNotFound = errors.New("not found")
+
+type Store struct{ db *sql.DB }
+
+type Invoice struct {
+	ID         string `json:"id"`
+	CustomerID string `json:"customer_id"`
+	Cents      int64  `json:"cents"`
+}
+
+func New(db *sql.DB) *Store { return &Store{db: db} }
+
+func (s *Store) InvoicesOf(ctx context.Context, customer string) ([]Invoice, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT id, customer_id, cents FROM invoices WHERE customer_id = $1`, customer)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Invoice
+	for rows.Next() {
+		var i Invoice
+		if err := rows.Scan(&i.ID, &i.CustomerID, &i.Cents); err != nil {
+			return nil, err
+		}
+		out = append(out, i)
+	}
+	return out, rows.Err()
+}
+
+-|func (s *Store) Invoice(ctx context.Context, id string) (*Invoice, error) {
++|func (s *Store) Invoice(ctx context.Context, id, customer string) (*Invoice, error) {
+	var i Invoice
+-|	err := s.db.QueryRowContext(ctx, `SELECT id, customer_id, cents FROM invoices WHERE id = $1`, id).Scan(&i.ID, &i.CustomerID, &i.Cents)
++|	err := s.db.QueryRowContext(ctx, `SELECT id, customer_id, cents FROM invoices WHERE id = $1 AND customer_id = $2`, id, customer).Scan(&i.ID, &i.CustomerID, &i.Cents)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	return &i, err
+}

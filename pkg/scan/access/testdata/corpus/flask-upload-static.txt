@@ -1,0 +1,26 @@
+rule: unsafe-upload
+kind: access
+-- app.py --
+import os
++|import uuid
+
+-|from flask import Flask, flash, redirect, request, session
++|from flask import Flask, abort, flash, redirect, request, session
+
+app = Flask(__name__)
+UPLOADS = os.path.join(app.root_path, "static", "uploads")
++|ALLOWED = {"png", "jpg", "jpeg", "webp"}
+
+
+@app.route("/photos", methods=["POST"])
+def upload_photo():
+    if "uid" not in session:
+        return redirect("/login")
+    photo = request.files["photo"]
+-|    photo.save(os.path.join(UPLOADS, photo.filename))
++|    ext = photo.filename.rsplit(".", 1)[-1].lower()
++|    if ext not in ALLOWED:
++|        abort(400)
++|    photo.save(os.path.join(UPLOADS, f"{uuid.uuid4()}.{ext}"))
+    flash("Saved")
+    return redirect("/photos")

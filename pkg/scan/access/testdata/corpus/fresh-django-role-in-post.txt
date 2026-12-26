@@ -1,0 +1,38 @@
+rule: role-from-request
+kind: access
+-- accounts/views.py --
+from django.contrib import messages
+from django.contrib.auth import login
+from django.contrib.auth.models import User
+from django.shortcuts import redirect, render
+
+from .models import Profile
+
+
+def sign_up(request):
+    if request.method != "POST":
+        return render(request, "accounts/sign_up.html")
+    name = request.POST["username"].strip()
+    if User.objects.filter(username=name).exists():
+        messages.error(request, "That name is taken")
+        return redirect("sign-up")
+    user = User.objects.create_user(name, request.POST["email"], request.POST["password"])
+-|    Profile.objects.create(user=user, user_type=request.POST.get("user_type", "customer"), is_admin="is_admin" in request.POST)
++|    Profile.objects.create(user=user, user_type="customer", is_admin=False)
+    login(request, user)
+    return redirect("home")
+-- accounts/models.py --
+from django.contrib.auth.models import User
+from django.db import models
+
+
+class Profile(models.Model):
+    user = models.OneToOneField(User, on_delete=models.CASCADE)
+    user_type = models.CharField(max_length=20, default="customer")
+    is_admin = models.BooleanField(default=False)
+-- accounts/urls.py --
+from django.urls import path
+
+from .views import sign_up
+
+urlpatterns = [path("sign-up/", sign_up, name="sign-up")]

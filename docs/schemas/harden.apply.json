@@ -1,0 +1,276 @@
+{
+  "$defs": {
+    "harden.Batch": {
+      "properties": {
+        "changes": {
+          "items": {
+            "$ref": "#/$defs/harden.Change"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "confirm_by": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "confirmed_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "hostname": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "session": {
+          "type": "string"
+        },
+        "undone_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "up_at": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "changes",
+        "created_at",
+        "hostname",
+        "id"
+      ],
+      "type": "object"
+    },
+    "harden.Change": {
+      "properties": {
+        "check_id": {
+          "type": "string"
+        },
+        "commands": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "detail": {
+          "type": "string"
+        },
+        "diff": {
+          "type": "string"
+        },
+        "files": {
+          "items": {
+            "$ref": "#/$defs/harden.FileChange"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "needs_confirm": {
+          "type": "boolean"
+        },
+        "running": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "settings": {
+          "items": {
+            "$ref": "#/$defs/harden.Setting"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "status": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "tool_files": {
+          "items": {
+            "$ref": "#/$defs/harden.FileChange"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "warning": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "check_id",
+        "commands",
+        "diff",
+        "files",
+        "id",
+        "status",
+        "title"
+      ],
+      "type": "object"
+    },
+    "harden.FileChange": {
+      "properties": {
+        "after_sha256": {
+          "type": "string"
+        },
+        "backup": {
+          "type": "string"
+        },
+        "before_sha256": {
+          "type": "string"
+        },
+        "existed": {
+          "type": "boolean"
+        },
+        "mode": {
+          "type": "integer"
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "after_sha256",
+        "before_sha256",
+        "existed",
+        "mode",
+        "path"
+      ],
+      "type": "object"
+    },
+    "harden.Plan": {
+      "properties": {
+        "changes": {
+          "items": {
+            "$ref": "#/$defs/harden.Change"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "skipped": {
+          "items": {
+            "$ref": "#/$defs/harden.Skip"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "changes"
+      ],
+      "type": "object"
+    },
+    "harden.Setting": {
+      "properties": {
+        "after": {
+          "type": "string"
+        },
+        "before": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "after",
+        "before",
+        "id"
+      ],
+      "type": "object"
+    },
+    "harden.Skip": {
+      "properties": {
+        "check_id": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "check_id",
+        "reason",
+        "title"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/harden.apply.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "properties": {
+        "applied": {
+          "type": "boolean"
+        },
+        "plan": {
+          "$ref": "#/$defs/harden.Plan"
+        }
+      },
+      "required": [
+        "applied",
+        "plan"
+      ],
+      "type": "object"
+    },
+    {
+      "properties": {
+        "applied": {
+          "type": "boolean"
+        },
+        "batch": {
+          "$ref": "#/$defs/harden.Batch"
+        },
+        "skipped": {
+          "items": {
+            "$ref": "#/$defs/harden.Skip"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "applied",
+        "batch",
+        "skipped"
+      ],
+      "type": "object"
+    }
+  ],
+  "description": "Fix unsafe settings, with undo (preview unless --yes)",
+  "title": "kestiro harden apply --json",
+  "x-kestiro-output": "document"
+}

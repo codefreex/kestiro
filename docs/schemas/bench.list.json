@@ -1,0 +1,60 @@
+{
+  "$defs": {
+    "bench.Suite": {
+      "properties": {
+        "measures": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "needs": {
+          "type": "string"
+        },
+        "runnable_in_this_build": {
+          "type": "boolean"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "measures",
+        "name",
+        "runnable_in_this_build",
+        "title"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/bench.list.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "List suites and whether this build can run them",
+  "properties": {
+    "baselines": {
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "suites": {
+      "items": {
+        "$ref": "#/$defs/bench.Suite"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "baselines",
+    "suites"
+  ],
+  "title": "kestiro bench list --json",
+  "type": "object",
+  "x-kestiro-output": "document"
+}

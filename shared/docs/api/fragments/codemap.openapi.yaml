@@ -1,0 +1,194 @@
+openapi: 3.1.0
+info:
+  title: Kestiro local API, code map (fragment)
+  version: "0.1.0"
+  summary: Read-only endpoints behind the console's code visuals (redesign WP3, customer name "Code map").
+  description: |
+    A fragment of `docs/api/local-api.openapi.yaml`, following all of its conventions (see the
+    description of `missions.openapi.yaml` in this folder for the list). Handlers are registered in
+    `mountCodemap` (`cli/internal/api/routes_codemap.go`). `x-kestiro-status` is `planned` until then,
+    `implemented` after; `cli/internal/api/fragments_test.go` checks both.
+
+    The code map lists every file of a project folder (the same list a scan reads) with the open
+    findings in each, so the console can draw where problems sit and how serious they are. The flow
+    endpoint works out how untrusted input reaches a finding by analysing the finding's file as it is
+    now; the findings store keeps only a hash of each data flow. Both only read.
+  license:
+    name: Apache-2.0
+    identifier: Apache-2.0
+x-kestiro-fragment:
+  work_package: WP3-design
+  mount: mountCodemap
+  path_prefixes: ["/projects/{project_id}/codemap", "/findings/{finding_id}/flow", "/projects/{project_id}/files"]
+servers:
+  - url: http://127.0.0.1:7420/api/v1
+security:
+  - session: []
+    sessionSecret: []
+tags:
+  - name: code-map
+
+paths:
+  /projects/{project_id}/codemap:
+    parameters:
+      - $ref: "../local-api.openapi.yaml#/components/parameters/ProjectId"
+    get:
+      tags: [code-map]
+      operationId: getCodeMap
+      x-kestiro-status: implemented
+      summary: Every file of the project with the open findings in each.
+      description: |
+        Findings with status `open` or `fixing` count. Files with open findings are always listed;
+        past 50,000 files the rest are cut (`inventory: truncated`). A file a finding names that is no
+        longer in the folder is listed with `missing: true`.
+      parameters:
+        - name: scope
+          in: query
+          description: "`all` (default) lists every file; `findings` lists only files with open findings and skips reading the folder."
+          schema: { type: string, enum: [all, findings] }
+      responses:
+        "200":
+          description: The code map.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CodeMap" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        "422": { $ref: "../local-api.openapi.yaml#/components/responses/Invalid" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /projects/{project_id}/files:
+    parameters:
+      - $ref: "../local-api.openapi.yaml#/components/parameters/ProjectId"
+    get:
+      tags: [code-map]
+      operationId: searchProjectFiles
+      x-kestiro-status: implemented
+      summary: Files of the project whose path matches a search (for the thread composer's @ menu).
+      description: |
+        The same file list a scan reads, filtered by `q` (case-insensitive, on the path). A file name
+        that starts with `q` comes first, then a file name that contains it, then a path that contains
+        it; build output and tests come after other files. Only paths are served, never contents.
+      parameters:
+        - name: q
+          in: query
+          description: Part of a path; empty lists the first files.
+          schema: { type: string, maxLength: 200 }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        "200":
+          description: Matching files, best first.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectFiles" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        "422": { $ref: "../local-api.openapi.yaml#/components/responses/Invalid" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+  /findings/{finding_id}/flow:
+    parameters:
+      - $ref: "../local-api.openapi.yaml#/components/parameters/FindingId"
+    get:
+      tags: [code-map]
+      operationId: getFindingFlow
+      x-kestiro-status: implemented
+      summary: How untrusted input reaches the finding, worked out from the current code.
+      responses:
+        "200":
+          description: The data flow, or why there is none.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FindingFlow" }
+        "404": { $ref: "../local-api.openapi.yaml#/components/responses/NotFound" }
+        "422": { $ref: "../local-api.openapi.yaml#/components/responses/Invalid" }
+        default: { $ref: "../local-api.openapi.yaml#/components/responses/Problem" }
+
+components:
+  schemas:
+    CodeMap:
+      type: object
+      required: [project_id, project_name, inventory, files_with_findings, open_findings, findings_without_file, files, generated_at]
+      properties:
+        project_id: { type: string }
+        project_name: { type: string }
+        inventory:
+          type: string
+          enum: [complete, truncated, skipped, unavailable]
+          description: Whether files without findings are listed.
+        files_total: { type: integer, description: Files in the project folder, when it was read. }
+        files_with_findings: { type: integer }
+        open_findings: { type: integer }
+        findings_without_file: { type: integer }
+        files:
+          type: array
+          items: { $ref: "#/components/schemas/CodeMapFile" }
+        last_scan_at: { type: string, format: date-time }
+        generated_at: { type: string, format: date-time }
+    CodeMapFile:
+      type: object
+      required: [path]
+      properties:
+        path: { type: string, description: Forward-slash path from the project root. }
+        bytes: { type: integer, format: int64 }
+        lang: { type: string }
+        test: { type: boolean }
+        generated: { type: boolean, description: Build output or a bundle. }
+        missing: { type: boolean, description: Named by a finding but no longer in the folder. }
+        findings: { $ref: "#/components/schemas/CodeMapCounts" }
+    CodeMapCounts:
+      type: object
+      required: [critical, high, medium, low, info, verified, likely, lead, verified_critical, verified_high]
+      properties:
+        critical: { type: integer }
+        high: { type: integer }
+        medium: { type: integer }
+        low: { type: integer }
+        info: { type: integer }
+        verified: { type: integer }
+        likely: { type: integer }
+        lead: { type: integer }
+        verified_critical: { type: integer }
+        verified_high: { type: integer }
+    FindingFlow:
+      type: object
+      required: [finding_uid, finding_id, status, steps, checked_at]
+      properties:
+        finding_uid: { type: string }
+        finding_id: { type: string }
+        status:
+          type: string
+          enum: [traced, single_place, not_found, unsupported, unreadable]
+        steps:
+          type: array
+          items: { $ref: "#/components/schemas/CodeFlowStep" }
+        checked_at: { type: string, format: date-time }
+    CodeFlowStep:
+      allOf:
+        - $ref: "../local-api.openapi.yaml#/components/schemas/DataFlowStep"
+        - type: object
+          properties:
+            excerpt: { $ref: "#/components/schemas/CodeExcerpt" }
+    CodeExcerpt:
+      type: object
+      required: [start_line, text]
+      properties:
+        start_line: { type: integer }
+        text: { type: string, description: A few lines around the step; values that look like secrets are masked. }
+    ProjectFiles:
+      type: object
+      required: [items, total, inventory]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/ProjectFile" }
+        total: { type: integer, description: Files that matched before the limit. }
+        inventory:
+          type: string
+          enum: [complete, unavailable]
+          description: "`unavailable` when the project folder could not be read."
+    ProjectFile:
+      type: object
+      required: [path]
+      properties:
+        path: { type: string, description: Forward-slash path from the project root. }
+        lang: { type: string }
+        test: { type: boolean }

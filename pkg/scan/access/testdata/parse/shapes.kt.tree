@@ -1,0 +1,12 @@
+class Orders < Base,Api @RestController() @RequestMapping("/orders")
+  field repo:Repo @$private()
+  fn one(id:Long @PathVariable(), principal:Principal)Order @GetMapping("/{id}")
+     (o = (repo.findById(id).orElse(null) ?: $throw(NotFound())))
+    if (o.owner != principal.name)
+      return null
+     (((o.kind == "a") || (o.kind == "b")) ? println("x #"{o.id}) : (true ? <fn ();   block>() : ?))
+    return o.also(<fn (it);   return (it.seen = true)>)
+  fn short(x:Int)
+    return (x + 1)
+fn routes()
+   routing(<fn (it);   return get("/x", <fn (it);   return call.respond("ok")>)>)
