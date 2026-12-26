@@ -332,15 +332,15 @@ describe("connect", () => {
     expect(api.calls.some((c) => c.method === "POST")).toBe(false);
     await expectNoAxeViolations();
     await user.type(screen.getByRole("textbox", { name: /Account ID/ }), "123456789012");
+    await waitFor(() => {
+      const asked = api.calls.filter((c) => c.path === "posture/setup/aws" && c.query.get("ref") === "123456789012");
+      expect(asked.at(-1)?.query.get("external_id")).toBe("kst-abc");
+    });
     await user.type(screen.getByRole("textbox", { name: /Regions/ }), "eu-central-1, us-east-1");
     await user.click(screen.getByRole("button", { name: "Connect" }));
     await waitFor(() => expect(api.calls.some((c) => c.path === "posture/accounts/acc_1/check")).toBe(true));
     const body = api.calls.find((c) => c.method === "POST" && c.path === "posture/accounts")!.body;
     expect(body).toMatchObject({ provider: "aws", ref: "123456789012", every_hours: 24, config: { external_id: "kst-abc", regions: ["eu-central-1", "us-east-1"] } });
-    await waitFor(() => {
-      const asked = api.calls.filter((c) => c.path === "posture/setup/aws" && c.query.get("ref") === "123456789012");
-      expect(asked.at(-1)?.query.get("external_id")).toBe("kst-abc");
-    });
   });
 
   it("hides the secret and shows why the vendor refused", async () => {
