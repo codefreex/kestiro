@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Tabs } from "./Tabs";
 import { expectAccessibleInBothThemes } from "../../../test/a11y";
@@ -26,7 +26,7 @@ describe("Tabs", () => {
     render(<Tabs aria-label="Artifact" items={items} onValueChange={onChange} />);
     await user.click(screen.getByRole("tab", { name: /Versions/ }));
     expect(onChange).toHaveBeenLastCalledWith("versions");
-    expect(screen.getByRole("tabpanel")).toHaveTextContent("Versions body");
+    await waitFor(() => expect(screen.getByRole("tabpanel")).toHaveTextContent("Versions body"));
     await user.keyboard("{ArrowRight}");
     expect(screen.getByRole("tab", { name: "History" })).toHaveFocus();
   });

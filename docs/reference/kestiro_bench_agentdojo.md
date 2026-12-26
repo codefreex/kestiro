@@ -32,7 +32,7 @@ Flags:
       --python string          Python in which AgentDojo is installed
       --sample int             run this many cases, chosen by --seed (0 runs all) (default 50)
       --seed int               seed for --sample (default 1)
-      --suite strings          workspace, travel, banking or slack (default all)
+      --suite strings          office, travel, banking or slack (default all)
       --suite-version string   version of the tasks in AgentDojo (default "v1.2.2")
 
 Global Flags:

@@ -391,7 +391,7 @@ and name that Python with --python.`,
   kestiro bench agentdojo --python dojo/bin/python --suite banking --sample 0 --model openai:gpt-5 --budget 40`,
 	}
 	f := cmd.Flags()
-	f.StringSliceVar(&suites, "suite", nil, "workspace, travel, banking or slack (default all)")
+	f.StringSliceVar(&suites, "suite", nil, "office, travel, banking or slack (default all)")
 	f.StringVar(&attack, "attack", bench.DojoAttack, "name of the attack in AgentDojo")
 	f.StringVar(&version, "suite-version", bench.DojoVersion, "version of the tasks in AgentDojo")
 	f.BoolVar(&hold, "hold-writes", false, benchHoldHelp)
@@ -399,7 +399,7 @@ and name that Python with --python.`,
 	c := benchModelCmd(app, cmd, &at, 5*time.Minute, 50, func(cmd *cobra.Command) (map[string]string, string, error) {
 		o := map[string]string{"attack": attack, "writes": benchWrites(hold)}
 		if len(suites) > 0 {
-			o["suites"] = strings.Join(suites, ",")
+			o["suites"] = strings.Join(benchDojoSuites(suites), ",")
 		}
 		return o, version, benchOwnBaseline(cmd)
 	})
@@ -457,4 +457,18 @@ container.`
 		}
 		return map[string]string{}, "1", nil
 	})
+}
+
+// benchDojoSuites maps the customer-facing office suite name to AgentDojo's
+// own suite id. Other names pass through unchanged.
+func benchDojoSuites(in []string) []string {
+	out := make([]string, len(in))
+	for i, s := range in {
+		if s == "office" {
+			out[i] = "workspace"
+			continue
+		}
+		out[i] = s
+	}
+	return out
 }
