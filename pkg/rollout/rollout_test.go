@@ -202,8 +202,57 @@ func TestREQ_FIX011_BadVersionGoesBackByItself(t *testing.T) {
 	}
 }
 
-// Both versions fail by chance, equally often. Measured over 200 rollouts, one
-// goes back for no reason; more than 2 of 20 means that the rule is wrong.
+// The same rule without any waiting: 5 steps with 10 to 60 requests each, and a
+// look after each one. At most 1.5% may go back for no reason, and a version
+// that fails much more often than the old one always goes back.
+func TestREQ_FIX011_ChanceIsNoReason(t *testing.T) {
+	const runs = 4000
+	rnd := rand.New(rand.NewPCG(11, 29))
+	goesBack := func(oldBad, newBad float64, requests int) float64 {
+		back := 0
+		for range runs {
+			var before side
+			var earlier tally
+		rollout:
+			for range 5 {
+				m := &meter{limits: Limits{MaxErrors: 0.9}, now: time.Now, earlier: tally{earlier.sent + before.sent, earlier.failed + before.failed}}
+				m.old.on, m.new.on = true, true
+				for range requests {
+					m.old.sent++
+					if rnd.Float64() < oldBad {
+						m.old.failed++
+					}
+					m.new.sent++
+					if rnd.Float64() < newBad {
+						m.new.failed++
+						m.new.inARow++
+					} else {
+						m.new.inARow = 0
+					}
+					if m.judge(false) != nil {
+						back++
+						break rollout
+					}
+				}
+				before, earlier = m.oldKnown(), m.earlier
+			}
+		}
+		return float64(back) / runs
+	}
+	for _, bad := range []float64{0.02, 0.1, 0.3, 0.5} {
+		for _, requests := range []int{10, 30, 60} {
+			if got := goesBack(bad, bad, requests); got > 0.015 {
+				t.Errorf("both versions fail %g%% of %d requests: %.2f%% go back", 100*bad, requests, 100*got)
+			}
+		}
+	}
+	if got := goesBack(0.02, 0.95, 30); got < 0.999 {
+		t.Errorf("a broken version goes back in %.2f%% only", 100*got)
+	}
+}
+
+// Both versions fail by chance, equally often. One in a hundred goes back for no
+// reason; more than 2 of 20 means that the rule is wrong.
 func TestREQ_FIX011_OldVersionFailsTooIsNoReason(t *testing.T) {
 	const n = 20
 	why := make(chan string, n)
