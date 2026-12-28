@@ -7,6 +7,9 @@ Each agent that reaches Guard over the network (the gateway, the database proxy 
 machine) signs in with its own access token. The token names the agent, so policies, stops and sessions
 apply to it. Kestiro keeps only a fingerprint of each token: copy it when it is shown.
 
+A token works for 30 days, unless you choose another end with --expires. In its last week the list and the
+gateway's log say that it ends soon. Tokens made by older versions of Kestiro have no end.
+
 Usage:
   kestiro guard tokens [flags]
   kestiro guard tokens [command]

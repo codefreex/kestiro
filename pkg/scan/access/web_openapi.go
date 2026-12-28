@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/codefreex/kestiro/pkg/safeyaml"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -43,7 +44,7 @@ func (p *project) openAPIRoutes() {
 			Security []map[string]any                `yaml:"security"`
 			Paths    map[string]map[string]yaml.Node `yaml:"paths"`
 		}
-		if yaml.Unmarshal([]byte(t.Text), &doc) != nil {
+		if safeyaml.Unmarshal([]byte(t.Text), &doc) != nil {
 			continue
 		}
 		for _, pa := range slices.Sorted(maps.Keys(doc.Paths)) {

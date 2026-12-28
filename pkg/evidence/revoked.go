@@ -17,6 +17,8 @@ import (
 	"sync"
 	"time"
 	"unicode"
+
+	"github.com/codefreex/kestiro/pkg/core"
 )
 
 // KeyListFormat marks a published key list
@@ -157,7 +159,7 @@ func Revoke(dir string, add ...Revocation) error {
 	if err := os.WriteFile(tmp, append(b, '\n'), 0o600); err != nil {
 		return err
 	}
-	return os.Rename(tmp, filepath.Join(dir, revokedFile))
+	return core.ReplaceFile(tmp, filepath.Join(dir, revokedFile))
 }
 
 // retiredPrefix marks this computer's own earlier keys in the trusted folder;

@@ -6,6 +6,8 @@ import (
 	"regexp"
 	"regexp/syntax"
 	"strings"
+
+	"github.com/codefreex/kestiro/pkg/redact"
 )
 
 // prefilter is the literal text a pattern needs. A file that contains none
@@ -21,6 +23,9 @@ type prefilter struct {
 	lowered       []string // the needles in lower case
 	// near is used instead for finding where to look.
 	near *prefilter
+	// pieces finds where to look when no needle says it, for a pattern that
+	// holds no space.
+	pieces *redact.Pieces
 }
 
 // newPrefilter derives needles from a pattern. It returns nil when the
@@ -116,6 +121,21 @@ type textIndex struct {
 	// three marks which groups of three letters occur in lower, so most
 	// needles are ruled out without a search.
 	three *[1 << 10]uint64
+	// ends are the offsets of the line ends, counted once.
+	ends []int
+}
+
+// lineEnds are the offsets of all line ends in the text.
+func (t *textIndex) lineEnds() []int {
+	if t.ends == nil {
+		t.ends = make([]int, 0, 1+strings.Count(t.text, "\n"))
+		for i := 0; i < len(t.text); i++ {
+			if t.text[i] == '\n' {
+				t.ends = append(t.ends, i)
+			}
+		}
+	}
+	return t.ends
 }
 
 func threeAt(s string, i int) uint16 {

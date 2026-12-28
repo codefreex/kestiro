@@ -30,6 +30,7 @@ import (
 	"context"
 	"fmt"
 	"io/fs"
+	"math"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -55,6 +56,17 @@ type Options struct {
 	// Files limits the scan to these forward-slash relative paths (--diff,
 	// watch). Nil scans everything.
 	Files []string
+	// Rest are all files of the project when Files are the changed ones and
+	// what they import (--diff). Those outside Files are not checked; they
+	// are only read to follow untrusted input into the changed files, named
+	// in Changed, and out of them.
+	Rest    []File
+	Changed []string
+	// Open is a file whose text comes from an editor. The rest of the project
+	// is read from disk as context, and only findings in this file are
+	// returned. Without Root and FS the file is checked by itself. Files is
+	// not used then.
+	Open *OpenFile
 	// Library also treats the arguments of public Java methods as untrusted.
 	Library bool
 	// GitHistory also searches past commits for secrets.
@@ -98,7 +110,13 @@ type Result struct {
 	// Records are the stored records those routes use, for the model review.
 	Records []access.Record `json:"-"`
 	// Unchecked counts packages whose advisories could not be looked up.
-	Unchecked   int           `json:"packages_unchecked,omitempty"`
+	Unchecked int `json:"packages_unchecked,omitempty"`
+	// Later are those of Unchecked that were left for the next scan, because
+	// one scan asks a list only so many questions.
+	Later int `json:"packages_left_for_later,omitempty"`
+	// Open lists the files with packages that were not checked, because no
+	// exact version is written down.
+	Open        []deps.Open   `json:"dependencies_not_checked,omitempty"`
 	OutOfScope  int           `json:"out_of_scope,omitempty"`
 	Notes       []string      `json:"notes,omitempty"`
 	Duration    time.Duration `json:"duration_ns"`
@@ -107,6 +125,9 @@ type Result struct {
 	// Partial is true when the scan stopped early (for example it was
 	// cancelled). Hits found so far are still in the result.
 	Partial bool `json:"partial,omitempty"`
+	// Failed names the checks that ended with an internal error. What they
+	// would have found is missing.
+	Failed []string `json:"-"`
 }
 
 // runCtx is shared by the analyzers of one scan.
@@ -117,6 +138,8 @@ type runCtx struct {
 	src   *source
 	files []File
 	kinds map[Kind]bool
+	open  string // the only file that findings are wanted for, when not empty
+	near  []File // with a quick look at open: it and what it imports
 
 	mu         sync.Mutex
 	secretSeen map[string]bool
@@ -125,7 +148,21 @@ type runCtx struct {
 	routes     []access.Route
 	records    []access.Record
 	unchecked  int
+	later      int         // of unchecked, those left for the next scan
+	gaps       []deps.Open // files with packages that were not checked
+	failed     []string
 	tracked    map[string]bool // nil when not a git repository
+}
+
+// reports is false for a file whose findings nobody asked for.
+func (rc *runCtx) reports(rel string) bool { return rc.open == "" || rel == rc.open }
+
+// followed are the files that data is followed through.
+func (rc *runCtx) followed() []File {
+	if rc.near != nil {
+		return rc.near
+	}
+	return rc.files
 }
 
 func (rc *runCtx) noteSecret(h string) {
@@ -204,7 +241,10 @@ func inOrder(as []analyzer, o Options) []analyzer {
 // Run scans the project.
 func Run(ctx context.Context, o Options) (*Result, error) {
 	start := time.Now()
-	if o.FS == nil {
+	if o.Open != nil && !fs.ValidPath(o.Open.Path) {
+		return nil, fmt.Errorf("%s is not a file in the project", o.Open.Path)
+	}
+	if o.FS == nil && (o.Open == nil || o.Root != "") {
 		if o.Root == "" {
 			return nil, fmt.Errorf("no project folder to scan")
 		}
@@ -216,6 +256,11 @@ func Run(ctx context.Context, o Options) (*Result, error) {
 	}
 	if len(o.Kinds) == 0 {
 		o.Kinds = append([]Kind(nil), AllKinds...)
+	}
+	open := ""
+	if o.Open != nil {
+		v := newOverlay(o.FS, o.Open)
+		o.FS, o.Files, open = v, nil, v.name
 	}
 	var include map[string]bool
 	if o.Files != nil {
@@ -231,7 +276,11 @@ func Run(ctx context.Context, o Options) (*Result, error) {
 		}
 		return nil, fmt.Errorf("list project files: %w", err)
 	}
-	rc := &runCtx{ctx: ctx, opts: &o, root: o.Root, src: newSource(o.FS), files: files, kinds: map[Kind]bool{}, secretSeen: map[string]bool{}}
+	rc := &runCtx{ctx: ctx, opts: &o, root: o.Root, src: newSource(o.FS), files: files, kinds: map[Kind]bool{}, secretSeen: map[string]bool{}, open: open}
+	if open != "" && o.Open.Quick {
+		near := WithRelated(o.FS, files, []string{open})
+		rc.near = slices.DeleteFunc(slices.Clone(files), func(f File) bool { return !slices.Contains(near, f.Rel) })
+	}
 	for _, k := range o.Kinds {
 		rc.kinds[k] = true
 	}
@@ -262,6 +311,9 @@ func Run(ctx context.Context, o Options) (*Result, error) {
 			defer func() {
 				if r := recover(); r != nil {
 					rc.note("The %s checks stopped early because of an internal error: %v", a.name, r)
+					rc.mu.Lock()
+					rc.failed = append(rc.failed, a.name)
+					rc.mu.Unlock()
 				}
 			}()
 			rc.progress("Checking %s", a.name)
@@ -274,7 +326,7 @@ func Run(ctx context.Context, o Options) (*Result, error) {
 	wg.Wait()
 	interrupted := ctx.Err() != nil
 	// Git history runs after the working tree so known secrets are skipped.
-	if !interrupted && rc.kinds[KindSecrets] && o.GitHistory && o.Root != "" {
+	if !interrupted && rc.kinds[KindSecrets] && o.GitHistory && o.Root != "" && open == "" {
 		rc.progress("Searching git history for secrets")
 		hits = append(hits, gitHistorySecrets(rc)...)
 	}
@@ -286,7 +338,7 @@ func Run(ctx context.Context, o Options) (*Result, error) {
 	outOfScope := 0
 	for _, h := range hits {
 		h.finish()
-		if !rc.kinds[h.Kind] {
+		if !rc.kinds[h.Kind] || !rc.reports(h.File) {
 			continue
 		}
 		if o.Scope != nil && o.Scope.Excludes(&h) {
@@ -300,7 +352,7 @@ func Run(ctx context.Context, o Options) (*Result, error) {
 	}
 	res := &Result{
 		Hits: kept, Files: len(files), FilesSkipped: skipped, Kinds: o.Kinds, Packages: rc.packages, Routes: rc.routes, Records: rc.records,
-		Unchecked: rc.unchecked, OutOfScope: outOfScope, Notes: rc.notes, Duration: time.Since(start), FileList: files,
+		Unchecked: rc.unchecked, Later: rc.later, Open: rc.gaps, OutOfScope: outOfScope, Notes: rc.notes, Duration: time.Since(start), FileList: files, Failed: rc.failed,
 	}
 	if interrupted {
 		res.Partial = true
@@ -311,7 +363,31 @@ func Run(ctx context.Context, o Options) (*Result, error) {
 	if total := len(files) + skipped; total > 0 && skipped > 0 {
 		res.CoveragePct = float64(len(files)) * 100 / float64(total)
 	}
+	if rc.kinds[KindDeps] {
+		res.CoveragePct = lessPackages(res)
+	}
 	return res, nil
+}
+
+// lessPackages lowers the coverage by the packages that were not checked: the
+// dependencies count for one of the kinds of the scan. The packages that
+// unknown packages bring in cannot be counted, so 99 is the most then.
+func lessPackages(res *Result) float64 {
+	known, missing := map[string]bool{}, res.Unchecked+deps.Project{Open: res.Open}.Unchecked()
+	for _, p := range res.Packages {
+		if p.Version != "" {
+			known[p.Key()] = true
+		}
+	}
+	if missing == 0 && len(res.Open) == 0 {
+		return res.CoveragePct
+	}
+	share := 0.0
+	if all := len(known) + missing - res.Unchecked; all > 0 {
+		share = float64(max(all-missing, 0)) / float64(all)
+	}
+	n := float64(len(res.Kinds))
+	return math.Min(99, res.CoveragePct*(n-1+share)/n)
 }
 
 // gitTracked lists files git tracks, or nil when root is not a repository.

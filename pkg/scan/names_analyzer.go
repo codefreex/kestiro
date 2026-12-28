@@ -9,6 +9,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -98,7 +99,8 @@ func nameHits(rc *runCtx, pkgs []deps.Package) []Hit {
 			files = append(files, f.Rel)
 		}
 	}
-	list := append(deps.DiscoverDeclared(rc.src.fsys, files), installCommands(rc, files)...)
+	list := append(deps.DiscoverDeclaredContext(rc.ctx, rc.src.fsys, files), installCommands(rc, files)...)
+	list = slices.DeleteFunc(list, func(d deps.Declared) bool { return !rc.reports(d.File) })
 	reg := rc.registry()
 	if len(list) == 0 || reg == nil {
 		return nil

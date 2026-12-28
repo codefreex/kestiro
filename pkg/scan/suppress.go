@@ -14,6 +14,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"github.com/codefreex/kestiro/pkg/findings"
+	"github.com/codefreex/kestiro/pkg/safeyaml"
 )
 
 // Scope lists out-of-scope paths, rules, kinds and weaknesses (--scope).
@@ -37,6 +38,9 @@ func LoadScope(path string) (*Scope, error) {
 	b, err := os.ReadFile(path)
 	if err != nil {
 		return nil, fmt.Errorf("read scope file: %w", err)
+	}
+	if err := safeyaml.Check(b); err != nil {
+		return nil, fmt.Errorf("scope file %s: %w", path, err)
 	}
 	var sf scopeFile
 	dec := yaml.NewDecoder(bytes.NewReader(b))
@@ -118,6 +122,9 @@ func LoadSuppressions(path string, now time.Time) (*Suppressions, error) {
 	b, err := os.ReadFile(path)
 	if err != nil {
 		return nil, fmt.Errorf("read suppressions file: %w", err)
+	}
+	if err := safeyaml.Check(b); err != nil {
+		return nil, fmt.Errorf("suppressions file %s: %w", path, err)
 	}
 	var doc struct {
 		Suppressions []Suppression `yaml:"suppressions"`

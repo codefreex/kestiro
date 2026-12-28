@@ -52,7 +52,7 @@ func TestReviewActionYAMLShape(t *testing.T) {
 	if a.Runs.Using != "composite" {
 		t.Fatalf("runs.using = %q", a.Runs.Using)
 	}
-	for _, in := range []string{"version", "mode", "path", "fail-on", "diff-base", "baseline-sarif", "scope", "suppressions",
+	for _, in := range []string{"version", "mode", "path", "fail-on", "fail-on-unconfirmed", "diff-base", "baseline-sarif", "scope", "suppressions",
 		"budget", "upload-sarif", "pr-review", "pr-review-max", "automation-level", "github-token"} {
 		if _, ok := a.Inputs[in]; !ok {
 			t.Errorf("input %q is missing", in)

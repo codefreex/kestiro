@@ -6,6 +6,11 @@ export interface TimedCall {
   latency_ms: number;
 }
 
+/** A call the waterfall can show: Guard calls here, and the calls of a session in Kestiro Cloud. */
+export interface WaterfallCall extends TimedCall {
+  tool: string;
+}
+
 export interface Bar {
   seq: number;
   left: number;

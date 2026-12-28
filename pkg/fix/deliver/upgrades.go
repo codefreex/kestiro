@@ -121,7 +121,7 @@ func (s *Service) Upgrades(ctx context.Context, o UpgradeRun) ([]UpgradeOutcome,
 			done(UpgradeSkipped, "%s is not in %s any more", f.Location.Snippet, f.Location.File)
 			continue
 		}
-		u.Package, u.To = facts.Package.Name, facts.Fixed
+		u.Package, u.To = facts.Package.Name, facts.UpgradeTo
 		if facts.Fixed == "" {
 			done(UpgradeSkipped, "No version of %s with a fix is known yet", facts.Package.Name)
 			continue
@@ -130,7 +130,7 @@ func (s *Service) Upgrades(ctx context.Context, o UpgradeRun) ([]UpgradeOutcome,
 			done(UpgradeSkipped, "%s is at %s already, which has the fix. The next scan closes this", facts.Package.Name, strings.Join(facts.Clean, " and "))
 			continue
 		}
-		want := facts.Package.Name + "@" + facts.Fixed
+		want := facts.Package.Name + "@" + facts.UpgradeTo
 		if why := s.already(ctx, f, want); why != "" {
 			done(UpgradeSkipped, "%s", why)
 			continue
@@ -139,7 +139,7 @@ func (s *Service) Upgrades(ctx context.Context, o UpgradeRun) ([]UpgradeOutcome,
 			if lvl.Outcome == autonomy.OutcomeObserveOnly {
 				done(UpgradeSkipped, "The automation level is %s", lvl.Effective.Label())
 			} else {
-				done(UpgradeSuggested, "Upgrade %s to %s: kestiro fix %s", facts.Package.Name, facts.Fixed, f.ID)
+				done(UpgradeSuggested, "Upgrade %s to %s: kestiro fix %s", facts.Package.Name, facts.UpgradeTo, f.ID)
 			}
 			continue
 		}

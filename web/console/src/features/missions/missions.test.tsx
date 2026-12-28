@@ -100,7 +100,7 @@ function call(over: Partial<ToolCall> = {}): ToolCall {
 
 const locations: RunLocation[] = [
   { id: "this_computer", label: "This computer", available: true, code_goes: "Your code stays on this computer.", result: "Changes stay on a local branch." },
-  { id: "kestiro_cloud", label: "Kestiro Cloud", available: false, reason: "Link this computer to Kestiro Cloud first: kestiro cloud link.", code_goes: "A copy goes to a sandbox server.", result: "Answers come back here." },
+  { id: "kestiro_cloud", label: "Kestiro Cloud", available: false, reason: "Link this computer to Kestiro Cloud first: kestiro cloud link.", code_goes: "A copy goes to a sandbox server.", result: "The thread stays in Kestiro Cloud." },
   { id: "repository", label: "GitHub repository", available: false, reason: "This project has no repository address.", code_goes: "Kestiro Cloud clones the repository.", result: "A pull request opens only when you click Open pull request." },
 ];
 
@@ -316,6 +316,18 @@ describe("threads", () => {
     await userEvent.click(screen.getByRole("menuitem", { name: /This computer/ }));
     expect(await screen.findByTestId("where-code-goes")).toHaveTextContent("Your code stays on this computer.");
     window.localStorage.removeItem("kestiro.console.runs-on");
+  });
+
+  it("links to Kestiro Cloud, where threads on its servers are started, once this computer is linked", async () => {
+    const url = "https://app.kestiro.io/threads";
+    const linked = locations.map((l) => (l.id === "kestiro_cloud" ? { ...l, organization: "Acme", url, reason: `Threads on Kestiro's servers are started there (${url}).` } : l));
+    fakeApi(routes({ "GET threads/locations": { body: { items: linked } } }));
+    const { container } = renderApp("/computers");
+    const cloud = await screen.findByTestId("place-kestiro_cloud");
+    expect(within(cloud).getByRole("link", { name: "Open Threads in Kestiro Cloud" })).toHaveAttribute("href", url);
+    expect(within(cloud).queryByRole("button", { name: "Run new threads here" })).toBeNull();
+    expect(within(screen.getByTestId("place-repository")).queryByRole("link")).toBeNull();
+    await expectNoAxeViolations(container);
   });
 
   it("says why a thread did not start when no model is ready", async () => {

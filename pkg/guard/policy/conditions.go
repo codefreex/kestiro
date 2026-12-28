@@ -261,6 +261,11 @@ func compileKey(k string, v any) (cond, error) {
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", k, err)
 		}
+		for _, s := range vals {
+			if err := checkSite(s); err != nil {
+				return nil, fmt.Errorf("%s: %w", k, err)
+			}
+		}
 		want := k == "browser.site_in"
 		return funcCond(func(f *Facts) bool { return f.BrowserSite != "" && SiteIn(f.BrowserSite, vals) == want }), nil
 	case "env":
@@ -751,11 +756,16 @@ func stringList(v any) ([]string, error) {
 // domainOf returns the lower-case domain of an email address, URL or host.
 func domainOf(r string) string {
 	r = strings.ToLower(strings.TrimSpace(r))
-	if i := strings.LastIndex(r, "@"); i >= 0 {
-		r = r[i+1:]
-	}
+	// In an address, only what stands before the path can name the host:
+	// https://a.example/@b.example is on a.example.
 	if i := strings.Index(r, "://"); i >= 0 {
 		r = r[i+3:]
+		if j := strings.IndexAny(r, "/?#\\"); j >= 0 {
+			r = r[:j]
+		}
+	}
+	if i := strings.LastIndex(r, "@"); i >= 0 {
+		r = r[i+1:]
 	}
 	if i := strings.IndexAny(r, "/?#:>"); i >= 0 {
 		r = r[:i]

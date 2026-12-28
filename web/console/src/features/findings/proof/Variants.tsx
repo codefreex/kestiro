@@ -27,7 +27,7 @@ export function Variants({ findingId, confirmed }: VariantsProps) {
   return (
     <section className="flex flex-col gap-2" aria-labelledby="variants-title">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 id="variants-title" className="font-display text-heading-sm text-text">
+        <h3 id="variants-title" className="font-display text-subheading text-text">
           Same flaw elsewhere
         </h3>
         <Button size="sm" variant="secondary" icon={<Copy aria-hidden />} onClick={look} disabled={!confirmed || hunt.isPending} loading={hunt.isPending}>

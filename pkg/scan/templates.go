@@ -168,7 +168,7 @@ func templateAnalyzer(rc *runCtx) []Hit {
 		if rc.ctx.Err() != nil {
 			break
 		}
-		if f.Built || f.Test {
+		if f.Built || f.Test || !rc.reports(f.Rel) {
 			continue
 		}
 		forms := formsOf(f.Rel)

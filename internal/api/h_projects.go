@@ -121,7 +121,7 @@ func (s *Server) toScan(ctx context.Context, sc findings.Scan, withCounts bool) 
 	out.CoveragePct, out.BudgetUSD, out.SpentUSD = ptr(sc.CoveragePct), ptr(sc.BudgetUSD), ptr(sc.SpentUSD)
 	if sc.Status == findings.ScanPartial {
 		out.StopReason = "time"
-		if strings.Contains(strings.ToLower(sc.Note), "budget") {
+		if strings.Contains(strings.ToLower(sc.Note), "budget ran out") {
 			out.StopReason = "budget"
 		}
 	}

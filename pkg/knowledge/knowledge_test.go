@@ -196,3 +196,40 @@ func TestChunkTextOverlaps(t *testing.T) {
 		t.Fatalf("chunks = %+v", docs)
 	}
 }
+
+// A project can be opened through a link (or, on Windows, a short name such
+// as RUNNER~1). Its files keep their names inside the project.
+func TestFilesOfAProjectOpenedThroughALink(t *testing.T) {
+	x, root, ctx := setup(t)
+	link := filepath.Join(t.TempDir(), "link")
+	if err := os.Symlink(root, link); err != nil {
+		t.Skipf("this account may not make links: %v", err)
+	}
+	for _, kind := range []Kind{KindDocuments, KindCode} {
+		p := ""
+		if kind == KindDocuments {
+			p = "docs"
+		}
+		src, err := x.EnsureSource(ctx, "prj_link", kind, "", p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := x.IndexFolder(ctx, src.ID, link); err != nil {
+			t.Fatal(err)
+		}
+		hits, err := x.Search(ctx, Query{Text: "deploy", ProjectID: "prj_link", Kinds: []Kind{kind}})
+		if err != nil || len(hits) == 0 || !strings.HasPrefix(hits[0].Path, "docs/") {
+			t.Fatalf("%s: hits = %+v, %v", kind, hits, err)
+		}
+	}
+	dir, err := ResolveInside(link, "docs")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rel, err := RelInside(link, dir); err != nil || rel != "docs" {
+		t.Errorf("name inside the project: %q, %v", rel, err)
+	}
+	if rel, err := RelInside(link, t.TempDir()); !errors.Is(err, ErrOutsideProject) {
+		t.Errorf("a folder outside: %q, %v", rel, err)
+	}
+}

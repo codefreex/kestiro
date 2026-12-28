@@ -10,10 +10,12 @@ kestiro runtime receiver
 kestiro runtime apps add shop --language ruby
 ```
 
-The second command prints two settings. Set them and add the gem:
+The second command prints two settings. Set them and add the gem. It is not on RubyGems; it comes from the source of Kestiro,
+put beside your app:
 
 ```sh
-bundle add kestiro-protect --path sdks/ruby
+git clone --depth 1 https://github.com/codefreex/kestiro ../kestiro
+bundle add kestiro-protect --path ../kestiro/sdks/ruby
 export KESTIRO_APP_URL=... KESTIRO_APP_TOKEN=...
 ```
 

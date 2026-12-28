@@ -15,6 +15,7 @@ import (
 	"text/template/parse"
 	"time"
 
+	"github.com/codefreex/kestiro/pkg/safeyaml"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -67,7 +68,7 @@ func findCharts(rc *runCtx) *helmCharts {
 			continue
 		}
 		c := &helmChart{dir: strings.TrimSuffix(path.Dir(f.Rel), "."), meta: map[string]any{}, values: map[string]any{}}
-		if yaml.Unmarshal(b, &c.meta) != nil {
+		if safeyaml.Unmarshal(b, &c.meta) != nil {
 			continue
 		}
 		c.name, _ = c.meta["name"].(string)
@@ -86,7 +87,7 @@ func findCharts(rc *runCtx) *helmCharts {
 		}
 		c.valuesF = path.Join(c.dir, "values.yaml")
 		if b, err := rc.src.text(c.valuesF); err == nil {
-			_ = yaml.Unmarshal(b, &c.values)
+			_ = safeyaml.Unmarshal(b, &c.values)
 		}
 		if c.values == nil {
 			c.values = map[string]any{}

@@ -316,16 +316,18 @@ type mcpFindingSummary struct {
 	ID       string `json:"id"`
 	Severity string `json:"severity"`
 	Proof    string `json:"proof"`
-	Status   string `json:"status"`
-	Title    string `json:"title"`
-	Where    string `json:"where,omitempty"`
+	// Traced says that untrusted input was followed to the line.
+	Traced bool   `json:"traced,omitempty"`
+	Status string `json:"status"`
+	Title  string `json:"title"`
+	Where  string `json:"where,omitempty"`
 }
 
 func mcpSummaries(list []findings.Finding) []mcpFindingSummary {
 	out := make([]mcpFindingSummary, 0, len(list))
 	for i := range list {
 		f := &list[i]
-		out = append(out, mcpFindingSummary{ID: f.ID, Severity: string(f.Severity), Proof: findings.LabelShort(f.Label),
+		out = append(out, mcpFindingSummary{ID: f.ID, Severity: string(f.Severity), Proof: findings.LabelShort(f.Label), Traced: f.Traced,
 			Status: findings.StatusText(f.Status), Title: f.Title, Where: fndWhere(f)})
 	}
 	return out

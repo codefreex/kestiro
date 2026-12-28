@@ -97,8 +97,12 @@ func (m *missionsAPI) hAddSource(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, r, invalidField("path", "Choose a folder inside the project."))
 		return
 	}
-	rel := strings.TrimPrefix(strings.ReplaceAll(strings.TrimPrefix(dir, root), `\`, "/"), "/")
-	if rel == "" {
+	rel, err := knowledge.RelInside(root, dir)
+	if err != nil {
+		writeProblem(w, r, invalidField("path", "Choose a folder inside the project."))
+		return
+	}
+	if rel == "." {
 		writeProblem(w, r, invalidField("path", "The whole project is already searchable; choose a folder inside it."))
 		return
 	}

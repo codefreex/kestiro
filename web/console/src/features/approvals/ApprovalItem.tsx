@@ -23,7 +23,7 @@ function WholeAction({ a }: { a: Approval }) {
     <details className="mt-1.5">
       <summary className="w-fit cursor-pointer rounded-control font-medium text-link focus-visible:outline-2 focus-visible:outline-focus">Show all of it</summary>
       {a.not_shown ? <span className="mt-1 block text-text-2">The title leaves out {a.not_shown}.</span> : null}
-      <pre tabIndex={0} aria-label="The whole action" className="mt-1.5 max-h-72 overflow-auto rounded-control border border-border-1 bg-canvas p-2.5 font-mono text-[12px] whitespace-pre-wrap [overflow-wrap:anywhere] text-text">
+      <pre tabIndex={0} aria-label="The whole action" className="mt-1.5 max-h-72 overflow-auto rounded-control border border-border-1 bg-hover p-2.5 font-mono text-[12px] whitespace-pre-wrap [overflow-wrap:anywhere] text-text">
         {a.whole_action}
       </pre>
     </details>

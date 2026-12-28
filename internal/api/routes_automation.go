@@ -73,9 +73,12 @@ func (s *Server) mountAutomation(mux *http.ServeMux) {
 	h("GET "+v+"/scheduled-jobs/{scheduled_job_id}/notes", a.hListJobNotes)
 
 	a.jobs.Recover(context.Background())
+	// Read before the console answers its first request: a finding stored from
+	// then on starts its jobs, however late the watcher gets its turn.
+	from := a.firstFindingEvent(s.runCtx)
 	s.wg.Add(3)
 	go func() { defer s.wg.Done(); a.jobs.Run(s.runCtx, automationTick) }()
-	go func() { defer s.wg.Done(); a.watchFindingEvents(s.runCtx) }()
+	go func() { defer s.wg.Done(); a.watchFindingEvents(s.runCtx, from) }()
 	go func() { defer s.wg.Done(); <-s.runCtx.Done(); a.closeGateway() }()
 }
 
@@ -229,6 +232,7 @@ func (a *automationAPI) gateway(ctx context.Context) (*gateway.Gateway, error) {
 	if err != nil {
 		return nil, err
 	}
+	a.s.watchGuardRuntime(rt)
 	a.exts.Pins = rt.Pins
 	a.gw = gateway.New(rt, gateway.Options{ApprovalWait: -1, NoCloud: true, Logf: a.s.logf})
 	return a.gw, nil
@@ -480,9 +484,8 @@ func (a *automationAPI) firstFindingEvent(ctx context.Context) int64 {
 // watchFindingEvents fires finding_created (and, for dependency findings,
 // dependency_advisory) triggers for new findings. Findings of one scan arrive
 // together, so they start a job once per project, with all of them named in
-// the event.
-func (a *automationAPI) watchFindingEvents(ctx context.Context) {
-	last := a.firstFindingEvent(ctx)
+// the event. It reads the events after last.
+func (a *automationAPI) watchFindingEvents(ctx context.Context, last int64) {
 	marks := &notify.ChannelStore{DB: a.s.o.DB, Now: a.s.o.Now}
 	failed := false
 	t := time.NewTicker(2 * automationTick)

@@ -224,6 +224,7 @@ func readManifest(t string) joomlaManifest {
 // HasCMS says whether a folder looks like an installed WordPress, Drupal or
 // Joomla.
 func HasCMS(fsys fs.FS) string {
+	fsys = newInside(fsys)
 	for name, files := range map[string][]string{
 		"WordPress": {"wp-includes/version.php", "wp-content/plugins", "wp-content/themes", "web/app/plugins"},
 		"Drupal":    {"core/lib/Drupal.php", "web/core/lib/Drupal.php", "includes/bootstrap.inc", "sites/all/modules", "modules/contrib", "web/modules/contrib"},

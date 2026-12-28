@@ -103,7 +103,7 @@ function DeviceConfirmDialog({ ask }: { ask: DeviceAsk }) {
         )
       ) : (
         <div className="flex flex-col gap-4 pb-2">
-          <div className="rounded-control border border-border-1 bg-surface-2 px-3 py-2.5">
+          <div className="rounded-control border border-border-1 bg-card px-3 py-2.5">
             <p className="text-body font-semibold break-words text-text">{c.title}</p>
             {c.summary && !c.title.includes(c.summary) ? <p className="mt-1 text-body-sm break-words text-text-2">{c.summary}</p> : null}
           </div>

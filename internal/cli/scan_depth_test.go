@@ -183,6 +183,13 @@ func TestREQ_CMP003_ProfileInCI(t *testing.T) {
 			t.Errorf("%s: exit %d %s\n%s", p, code, errText, out)
 		}
 	}
+	// Unconfirmed findings fail the job only when that was asked for.
+	for _, p := range []string{"github", "gitlab", "bitbucket"} {
+		out, errText, code := runCLI(t, "ci", "init", "--project", dir, "--provider", p, "--fail-on", "critical", "--fail-on-unconfirmed", "--print")
+		if code != 0 || !strings.Contains(out, "kestiro scan --format sarif --fail-on critical --fail-on-unconfirmed > kestiro.sarif") {
+			t.Errorf("%s: exit %d %s\n%s", p, code, errText, out)
+		}
+	}
 	if _, errText, code := runCLI(t, "ci", "init", "--project", dir, "--provider", "github", "--profile", "nope", "--print"); code == 0 || !strings.Contains(errText, "kestiro profile list") {
 		t.Errorf("exit %d %s", code, errText)
 	}

@@ -1,10 +1,10 @@
 // Kestiro Copyright 2026
 // SPDX-License-Identifier: Apache-2.0
 
-// Package usage reads what AI models really used: from the answers of model
-// providers that pass through Guard, and from the records coding agents keep
-// of their own sessions. Guard's token and spending limits count these
-// numbers instead of what a caller says about itself.
+// Package usage reads what AI models really used from the answers of model
+// providers that pass through Guard. Guard's token and spending limits count
+// these numbers instead of what a caller says about itself. What a coding
+// agent uses does not pass through Guard and is not counted.
 package usage
 
 import (
@@ -102,6 +102,7 @@ type answer struct {
 	ModelVersion string `json:"modelVersion"`
 	Usage        *block `json:"usage"`
 	UsageMeta    *block `json:"usageMetadata"`
+	StopReason   string `json:"stopReason"` // Amazon Bedrock, which does not name the model
 	// Streams nest the first part of the answer.
 	Message *struct {
 		Model string `json:"model"`
@@ -143,6 +144,9 @@ func (a answer) read(t *Tokens) {
 	}
 	merge(a.Usage)
 	merge(a.UsageMeta)
+	if t.Model == "" && a.StopReason != "" && a.Usage != nil && a.Usage.BIn != nil {
+		t.Model = "amazon bedrock"
+	}
 }
 
 // FromAnswer reads the usage a model provider reports in its answer, plain

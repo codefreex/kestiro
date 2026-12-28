@@ -55,6 +55,9 @@ func systemHits(rc *runCtx) []Hit {
 	}
 	var hits []Hit
 	for _, set := range sets {
+		if !rc.reports(set.Packages[0].File) {
+			continue
+		}
 		hits = append(hits, systemSetHits(rc, set)...)
 	}
 	return hits

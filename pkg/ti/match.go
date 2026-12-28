@@ -13,6 +13,7 @@ import (
 
 	"github.com/codefreex/kestiro/pkg/core"
 	"github.com/codefreex/kestiro/pkg/findings"
+	"github.com/codefreex/kestiro/pkg/scan/deps"
 )
 
 // Reach says whether a dependency is used by the project's own code.
@@ -49,6 +50,8 @@ type Match struct {
 	Severity     core.Severity `json:"severity"`
 	Priority     string        `json:"priority"` // P0..P3
 	Upgrade      string        `json:"upgrade,omitempty"`
+	// upgradeTo has the fixes of every advisory that affects the component.
+	upgradeTo string
 }
 
 // MatchOptions tune matching.
@@ -80,6 +83,7 @@ func (d *DB) Match(ctx context.Context, comps []Component, o MatchOptions) ([]Ma
 			}
 			cache[key] = advs
 		}
+		to := upgradeTo(c, advs)
 		for _, a := range advs {
 			if !a.Withdrawn.IsZero() {
 				continue
@@ -99,7 +103,10 @@ func (d *DB) Match(ctx context.Context, comps []Component, o MatchOptions) ([]Ma
 				m.Severity = core.SevCritical
 			}
 			m.Priority = priorityOf(m)
-			m.Upgrade = UpgradeCommand(c, fix)
+			if fix != "" {
+				m.upgradeTo = to
+			}
+			m.Upgrade = UpgradeCommand(c, m.upgradeTo)
 			out = append(out, m)
 		}
 	}
@@ -113,6 +120,21 @@ func (d *DB) Match(ctx context.Context, comps []Component, o MatchOptions) ([]Ma
 		return out[i].Component.Name < out[j].Component.Name
 	})
 	return out, nil
+}
+
+// upgradeTo is the lowest version of c with the fixes of all the advisories
+// that affect it.
+func upgradeTo(c Component, advs []Advisory) string {
+	var flaws []func(string) string
+	for _, a := range advs {
+		if a.Withdrawn.IsZero() {
+			flaws = append(flaws, func(v string) string {
+				_, fix := a.Affects(c.Ecosystem, c.Name, v)
+				return fix
+			})
+		}
+	}
+	return deps.UpgradeTo(c.Version, func(a, b string) bool { return CompareVersions(c.Ecosystem, a, b) > 0 }, flaws)
 }
 
 // ExposureScore combines the advisory's severity with how this project is
@@ -288,7 +310,14 @@ func FindingInputs(ms []Match) []findings.Input {
 		}
 		rem := "No fixed version has been published yet. Watch the advisory and consider removing or replacing the package."
 		if m.FixedVersion != "" {
-			rem = fmt.Sprintf("Upgrade %s to %s or later: %s", m.Component.Name, m.FixedVersion, m.Upgrade)
+			to := m.upgradeTo
+			if to == "" {
+				to = m.FixedVersion
+			}
+			rem = fmt.Sprintf("Upgrade %s to %s or later: %s", m.Component.Name, to, m.Upgrade)
+			if note := deps.AloneNote(m.FixedVersion, to); note != "" {
+				rem += "\n" + strings.TrimSpace(note)
+			}
 		}
 		cwe := ""
 		if len(a.CWEs) > 0 {
@@ -305,7 +334,8 @@ func FindingInputs(ms []Match) []findings.Input {
 			Context: findings.ContextFactors{
 				Reachable: m.Reach == ReachImported, InternetExposed: false, HandlesMoneyOrPII: false,
 			},
-			Source: "kestiro",
+			Source:  "kestiro",
+			Aliases: deps.OtherNames(a.ID, a.IDs()),
 		}
 		for _, f := range m.Factors {
 			switch f.Name {

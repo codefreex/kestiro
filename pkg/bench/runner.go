@@ -330,7 +330,11 @@ func databases(engine rewind.Engine, in Inputs) (rewindbench.OpenFunc, error) {
 			if err != nil {
 				return nil, nil, err
 			}
-			t, err := rewind.Open(ctx, engine, filepath.Join(dir, "shop.db"), "bench")
+			file := filepath.Join(dir, "shop.db")
+			var t *rewind.Target
+			if err = rewind.CreateSQLite(ctx, file); err == nil {
+				t, err = rewind.Open(ctx, engine, file, "bench")
+			}
 			if err != nil {
 				os.RemoveAll(dir)
 				return nil, nil, err

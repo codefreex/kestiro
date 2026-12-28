@@ -28,41 +28,30 @@ type Component struct {
 	Dev       bool   `json:"dev,omitempty"`
 }
 
-// lockfileParsers maps a file name to its parser.
+// lockfileParsers maps a file name to its parser. go.mod and lists such as
+// requirements.txt can point to other packages and files, so they are read by
+// the scan's readers, see readByScan.
 var lockfileParsers = map[string]func(data []byte) ([]Component, error){
-	"package-lock.json":      parseNPMLock,
-	"npm-shrinkwrap.json":    parseNPMLock,
-	"yarn.lock":              parseYarnLock,
-	"pnpm-lock.yaml":         parsePNPMLock,
-	"go.mod":                 parseGoMod,
-	"Pipfile.lock":           parsePipfileLock,
-	"poetry.lock":            parseTOMLPackages(EcoPyPI),
-	"uv.lock":                parseTOMLPackages(EcoPyPI),
-	"Cargo.lock":             parseTOMLPackages(EcoCrates),
-	"composer.lock":          parseComposerLock,
-	"Gemfile.lock":           parseGemfileLock,
-	"packages.lock.json":     parseNuGetLock,
-	"gradle.lockfile":        parseGradleLock,
-	"requirements.txt":       parseRequirements,
-	"requirements-dev.txt":   parseRequirements,
-	"requirements-prod.txt":  parseRequirements,
-	"requirements_dev.txt":   parseRequirements,
-	"requirements-lock.txt":  parseRequirements,
-	"requirements.lock":      parseRequirements,
-	"requirements-test.txt":  parseRequirements,
-	"constraints.txt":        parseRequirements,
-	"requirements/base.txt":  parseRequirements,
-	"requirements/prod.txt":  parseRequirements,
-	"requirements/local.txt": parseRequirements,
+	"package-lock.json":   parseNPMLock,
+	"npm-shrinkwrap.json": parseNPMLock,
+	"yarn.lock":           parseYarnLock,
+	"pnpm-lock.yaml":      parsePNPMLock,
+	"Pipfile.lock":        parsePipfileLock,
+	"poetry.lock":         parseTOMLPackages(EcoPyPI),
+	"uv.lock":             parseTOMLPackages(EcoPyPI),
+	"Cargo.lock":          parseTOMLPackages(EcoCrates),
+	"composer.lock":       parseComposerLock,
+	"Gemfile.lock":        parseGemfileLock,
+	"packages.lock.json":  parseNuGetLock,
+	"gradle.lockfile":     parseGradleLock,
+	"requirements.lock":   parseRequirements,
 }
 
 // LockfileNames lists the file names Kestiro reads.
 func LockfileNames() []string {
-	out := []string{"bun.lock", "pdm.lock", "pom.xml"} // see readByScan
+	out := []string{"bun.lock", "pdm.lock", "pom.xml", "go.mod", "requirements.txt", "requirements-dev.txt", "requirements-prod.txt", "requirements_dev.txt", "requirements-lock.txt", "requirements-test.txt", "constraints.txt"} // see readByScan
 	for k := range lockfileParsers {
-		if !strings.Contains(k, "/") {
-			out = append(out, k)
-		}
+		out = append(out, k)
 	}
 	sort.Strings(out)
 	return out
@@ -89,24 +78,17 @@ func FindComponents(root string) ([]Component, []string, error) {
 			}
 			return nil
 		}
+		if !de.Type().IsRegular() {
+			return nil // a link can lead out of the project
+		}
 		rel, _ := filepath.Rel(root, p)
 		rel = filepath.ToSlash(rel)
 		parse, ok := lockfileParsers[de.Name()]
 		if !ok {
-			// requirements/base.txt style keys
-			if i := strings.LastIndex(rel, "/"); i >= 0 {
-				parent := rel[:i]
-				if j := strings.LastIndex(parent, "/"); j >= 0 {
-					parent = parent[j+1:]
-				}
-				parse, ok = lockfileParsers[parent+"/"+de.Name()]
+			if readByScan(rel) {
+				more = append(more, rel)
 			}
-			if !ok {
-				if readByScan(de.Name()) {
-					more = append(more, rel)
-				}
-				return nil
-			}
+			return nil
 		}
 		info, err := de.Info()
 		if err != nil || info.Size() > maxLockfileBytes {
@@ -356,38 +338,6 @@ func parsePNPMLock(data []byte) ([]Component, error) {
 		out = append(out, Component{Ecosystem: EcoNPM, Name: name, Version: ver, Direct: direct[name], Dev: dev})
 	}
 	return out, nil
-}
-
-func parseGoMod(data []byte) ([]Component, error) {
-	var out []Component
-	sc := bufio.NewScanner(bytes.NewReader(data))
-	inBlock := false
-	n := 0
-	for sc.Scan() {
-		n++
-		line := strings.TrimSpace(sc.Text())
-		indirect := strings.Contains(line, "// indirect")
-		if i := strings.Index(line, "//"); i >= 0 {
-			line = strings.TrimSpace(line[:i])
-		}
-		switch {
-		case line == "require (":
-			inBlock = true
-			continue
-		case inBlock && line == ")":
-			inBlock = false
-			continue
-		case strings.HasPrefix(line, "require "):
-			line = strings.TrimSpace(strings.TrimPrefix(line, "require "))
-		case !inBlock:
-			continue
-		}
-		f := strings.Fields(line)
-		if len(f) >= 2 {
-			out = append(out, Component{Ecosystem: EcoGo, Name: f[0], Version: f[1], Line: n, Direct: !indirect})
-		}
-	}
-	return out, sc.Err()
 }
 
 var reqLine = regexp.MustCompile(`^([A-Za-z0-9][A-Za-z0-9._-]*)(\[[^\]]*\])?\s*===?\s*([A-Za-z0-9._+!-]+)`)

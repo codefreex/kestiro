@@ -63,7 +63,11 @@ func (s *Server) dbSource(ctx context.Context, src rewind.Source) CaptureSource 
 	t, err := rewind.Open(ctx, src.Engine, src.DSN, src.Name)
 	if err != nil {
 		cs.Status = "error"
-		cs.Checks = append(cs.Checks, SourceCheck{Name: "Connection", OK: false, Message: "Kestiro could not open this database."})
+		msg := "Kestiro could not open this database."
+		if src.Engine == rewind.SQLite { // the person has to know which file is missing
+			msg += " " + redact.String(err.Error())
+		}
+		cs.Checks = append(cs.Checks, SourceCheck{Name: "Connection", OK: false, Message: msg})
 		return cs
 	}
 	defer t.Close()

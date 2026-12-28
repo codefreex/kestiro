@@ -1,6 +1,6 @@
 import * as React from "react";
 import { Badge, Button, Card, CopyButton, PageHeader, Select, cn } from "@kestiro/ui";
-import { Check, Cloud, GitBranch, Laptop } from "lucide-react";
+import { Check, Cloud, ExternalLink, GitBranch, Laptop } from "lucide-react";
 import { pageItems, useProjects, useStatus } from "../../api";
 import { QueryState } from "../../components/States";
 import { usePageTitle } from "../../components/usePageTitle";
@@ -60,9 +60,9 @@ export default function ComputersPage() {
                     <div className="flex items-center gap-2 [&_svg]:size-4 [&_svg]:text-text-2">
                       {icon[l.id]}
                       <h2 className="min-w-0 flex-1 truncate text-body font-semibold text-text">{l.id === "repository" ? placeLabel("repository", d.items) : l.label}</h2>
-                      {l.available ? <Badge tone="success">Available</Badge> : <Badge tone="outline">Not available</Badge>}
+                      <Badge tone={l.available ? "success" : "outline"}>{l.available ? "Available" : l.url ? "In Kestiro Cloud" : "Not available"}</Badge>
                     </div>
-                    {!l.available && l.reason ? <p className="text-body-sm text-medium">{l.reason}</p> : null}
+                    {!l.available && l.reason ? <p className={cn("text-body-sm", l.url ? "text-text-2" : "text-medium")}>{l.reason}</p> : null}
                     <dl className="flex flex-col gap-1.5 text-body-sm">
                       <dt className="text-label text-text-3">Where code goes</dt>
                       <dd className="text-text-2">{l.code_goes}</dd>
@@ -82,7 +82,11 @@ export default function ComputersPage() {
                       </div>
                     ) : null}
                     <div className="mt-auto">
-                      {place === l.id ? (
+                      {l.url ? (
+                        <a href={l.url} target="_blank" rel="noreferrer noopener" className="inline-flex min-h-8 items-center gap-1.5 text-body-sm text-link underline-offset-2 hover:underline">
+                          Open Threads in Kestiro Cloud <ExternalLink aria-hidden className="size-3.5" />
+                        </a>
+                      ) : place === l.id ? (
                         <span className="inline-flex items-center gap-1 text-label text-text-2">
                           <Check aria-hidden className="size-3.5" /> New threads run here
                         </span>

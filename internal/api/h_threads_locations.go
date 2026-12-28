@@ -13,9 +13,10 @@ import (
 )
 
 // Where a thread can run (ADR 0003 R9). Every place says where code goes
-// before the thread starts. A place that cannot run threads yet is listed
-// as unavailable with the reason; it is never faked and a thread asked to
-// run there is refused, never moved somewhere else.
+// before the thread starts. A thread started in this console runs on this
+// computer. Threads on Kestiro's servers are started in Kestiro Cloud, so
+// those places are listed with the way there; a thread asked to run there is
+// refused, never moved somewhere else.
 const (
 	RunsOnThisComputer = missions.RunsOnThisComputer
 	RunsOnCloud        = "kestiro_cloud"
@@ -27,8 +28,11 @@ type RunLocation struct {
 	ID        string `json:"id"`
 	Label     string `json:"label"`
 	Available bool   `json:"available"`
-	// Reason says why the place is not available and what would change it.
+	// Reason says why a thread cannot be started there from here, and where
+	// or how it can.
 	Reason string `json:"reason,omitempty"`
+	// URL is the page in Kestiro Cloud where threads there are started.
+	URL string `json:"url,omitempty"`
 	// CodeGoes says, before the thread starts, where the project's code goes.
 	CodeGoes string `json:"code_goes"`
 	// Result says what comes back and what still needs a person.
@@ -44,23 +48,32 @@ type RunRepository struct {
 	Branch string `json:"branch,omitempty"`
 }
 
-// cloudThreadsAvailable reports whether Kestiro Cloud can take threads.
-// Hosted jobs run scans, proofs and the benchmark today
-// (cloud/server/internal/hosted); none of them is an agent thread, so this
-// stays false until a hosted thread kind exists. Tests may change it.
-var cloudThreadsAvailable = func(context.Context) bool { return false }
+// cloudApp is where people use Kestiro Cloud. Any other server has its app
+// and its API at one address.
+const cloudApp = "https://app.kestiro.io"
+
+// threadsPage is the page of the linked Kestiro Cloud where threads start.
+func threadsPage(server string) string {
+	server = strings.TrimRight(withoutCredentials(server), "/")
+	if server == "" || server == cloudclient.DefaultServer {
+		server = cloudApp
+	}
+	return server + "/threads"
+}
+
+const howToLink = "Link this computer to Kestiro Cloud first: kestiro cloud link."
 
 // runLocations lists where a thread for the project can run.
 func (m *missionsAPI) runLocations(ctx context.Context, projectID string) []RunLocation {
-	linked, org := false, ""
+	linked, org, page := false, "", ""
 	if p, err := cloudclient.LoadProfile(m.s.o.Home); err == nil && p != nil && (p.MachineID != "" || p.OrgID != "") {
 		linked = true
 		org = p.OrgName
 		if p.MachineOrg != "" {
 			org = p.MachineOrg
 		}
+		page = threadsPage(p.Server)
 	}
-	hosted := linked && cloudThreadsAvailable(ctx)
 
 	local := RunLocation{
 		ID: RunsOnThisComputer, Label: "This computer", Available: true,
@@ -69,21 +82,18 @@ func (m *missionsAPI) runLocations(ctx context.Context, projectID string) []RunL
 	}
 
 	cloud := RunLocation{
-		ID: RunsOnCloud, Label: "Kestiro Cloud", Available: hosted, Organization: org,
-		CodeGoes: "A copy of the project goes to an isolated server Kestiro runs for your organization. The copy is deleted when the thread ends.",
-		Result:   "Answers and findings come back here. Changes come back as a branch you can review.",
+		ID: RunsOnCloud, Label: "Kestiro Cloud", Organization: org, URL: page, Reason: howToLink,
+		CodeGoes: "Kestiro Cloud clones your repository onto an isolated server that Kestiro runs. This computer sends no code. The copy is deleted after each answer.",
+		Result:   "The thread stays in Kestiro Cloud, with its answers, findings and drafted changes. A pull request opens only when you click Open pull request.",
 	}
-	switch {
-	case !linked:
-		cloud.Reason = "Link this computer to Kestiro Cloud first: kestiro cloud link."
-	case !hosted:
-		cloud.Reason = "Kestiro Cloud runs scans and proofs on its own isolated servers today. Threads there are not available yet."
+	if linked {
+		cloud.Reason = "This computer is linked to Kestiro Cloud. Threads on Kestiro's servers are started there (" + page + ")."
 	}
 
 	repo := RunLocation{
-		ID: RunsOnRepository, Label: "GitHub repository", Available: false, Organization: org,
-		CodeGoes: "Kestiro Cloud clones the repository onto an isolated server. Your computer sends no code.",
-		Result:   "Changes come back as a branch. A pull request opens only when you click Open pull request.",
+		ID: RunsOnRepository, Label: "GitHub repository", Organization: org, URL: page,
+		CodeGoes: "Kestiro Cloud clones the repository onto an isolated server that Kestiro runs. This computer sends no code.",
+		Result:   "The change is a draft in Kestiro Cloud. A pull request opens only when you click Open pull request.",
 	}
 	var proj struct{ url, branch string }
 	if projectID != "" {
@@ -100,15 +110,13 @@ func (m *missionsAPI) runLocations(ctx context.Context, projectID string) []RunL
 	}
 	switch {
 	case proj.url == "":
-		repo.Reason = "This project has no repository address. Add it to the project to run threads on the repository."
+		repo.Reason = "This project has no repository address. Add it to the project to see its repository here."
 	case !github:
-		repo.Reason = "Only GitHub repositories can run threads on a Kestiro server."
+		repo.Reason = "This is not a GitHub repository. Threads that work on a repository on Kestiro's servers are started in Kestiro Cloud, which says which repositories it can use."
 	case !linked:
-		repo.Reason = "Link this computer to Kestiro Cloud first: kestiro cloud link."
-	case !hosted:
-		repo.Reason = "Repository threads run on Kestiro Cloud servers, which do not take threads yet."
+		repo.Reason = howToLink
 	default:
-		repo.Available = true
+		repo.Reason = "Threads on this repository run on Kestiro's servers and are started in Kestiro Cloud (" + page + ")."
 	}
 	return []RunLocation{local, cloud, repo}
 }
@@ -167,8 +175,8 @@ func (m *missionsAPI) hLocations(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"items": m.runLocations(r.Context(), r.URL.Query().Get("project_id"))})
 }
 
-// checkRunsOn refuses a place that cannot run the thread. It returns nil
-// for this computer.
+// checkRunsOn refuses every place but this computer, with the way to start a
+// thread there. It returns nil for this computer.
 func (m *missionsAPI) checkRunsOn(ctx context.Context, runsOn, projectID string) *Problem {
 	switch runsOn {
 	case "", RunsOnThisComputer:
@@ -177,21 +185,14 @@ func (m *missionsAPI) checkRunsOn(ctx context.Context, runsOn, projectID string)
 	default:
 		return invalidField("runs_on", "Choose This computer, Kestiro Cloud or GitHub repository.")
 	}
+	reason := ""
 	for _, l := range m.runLocations(ctx, projectID) {
-		if l.ID != runsOn {
-			continue
+		if l.ID == runsOn {
+			reason = l.Reason
 		}
-		if l.Available {
-			// The engine in this process runs threads here only; a hosted
-			// run has no runner yet, so it is refused rather than run locally.
-			p := problemf("conflict", "%s cannot take threads from this computer yet. Nothing was sent.", l.Label)
-			p.Title = "This place cannot take threads"
-			return p
-		}
-		p := problemf("conflict", "%s Nothing was sent.", l.Reason)
-		p.Title = "This place cannot take threads"
-		p.Errors = []FieldError{{Field: "runs_on", Message: l.Reason}}
-		return p
 	}
-	return invalidField("runs_on", "Choose This computer, Kestiro Cloud or GitHub repository.")
+	p := problemf("conflict", "%s Nothing was sent.", reason)
+	p.Title = "This place cannot take threads from here"
+	p.Errors = []FieldError{{Field: "runs_on", Message: reason}}
+	return p
 }

@@ -22,6 +22,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"github.com/codefreex/kestiro/pkg/core"
 	"github.com/codefreex/kestiro/pkg/store"
 )
 
@@ -514,7 +515,7 @@ func writeFile(path string, b []byte) error {
 	if err := tmp.Close(); err != nil {
 		return fmt.Errorf("write %s: %w", path, err)
 	}
-	if err := os.Rename(name, path); err != nil {
+	if err := core.ReplaceFile(name, path); err != nil {
 		return fmt.Errorf("replace %s: %w", path, err)
 	}
 	_ = os.Chmod(path, 0o600)

@@ -28,6 +28,7 @@ import (
 
 	"github.com/codefreex/kestiro/pkg/core"
 	"github.com/codefreex/kestiro/pkg/safegit"
+	"github.com/codefreex/kestiro/pkg/safeyaml"
 	"github.com/codefreex/kestiro/pkg/scan"
 )
 
@@ -224,6 +225,9 @@ func (p Plan) Text() string {
 }
 
 func parse(b []byte, name string) (*Profile, error) {
+	if err := safeyaml.Check(b); err != nil {
+		return nil, core.Usage("the profile %s cannot be read: %v", name, err)
+	}
 	var p Profile
 	dec := yaml.NewDecoder(bytes.NewReader(b))
 	dec.KnownFields(true)

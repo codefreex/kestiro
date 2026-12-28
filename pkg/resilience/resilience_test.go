@@ -99,6 +99,9 @@ func (k *kit) lite(name, script string) *sql.DB {
 	if err := k.l.SaveSource(k.ctx, rewind.Source{Name: name, Engine: rewind.SQLite, DSN: p}); err != nil {
 		k.t.Fatal(err)
 	}
+	if err := rewind.CreateSQLite(k.ctx, p); err != nil {
+		k.t.Fatal(err)
+	}
 	t, err := rewind.Open(k.ctx, rewind.SQLite, p, name)
 	if err != nil {
 		k.t.Fatal(err)
@@ -155,6 +158,24 @@ func tarOf(t *testing.T, to, dir string) {
 }
 
 // ------------------------------------------------------------------ backups
+
+// The restore test runs later, from another folder, so the folder that is
+// backed up is saved with its full path.
+func TestREQ_EID010_BackedUpFolderIsSavedWithItsFullPath(t *testing.T) {
+	k := setup(t)
+	site, box := filepath.Join(k.dir, "site"), filepath.Join(k.dir, "backups")
+	write(t, filepath.Join(site, "page.html"), "<h1>Page</h1>", time.Time{})
+	write(t, filepath.Join(box, "readme.part"), "x", time.Time{})
+	t.Chdir(k.dir)
+	it := k.save(KindBackup, "Website", 0, Backup{Holds: HoldsFiles, Protects: "./site", Folder: "./backups"})
+	var b Backup
+	if err := json.Unmarshal(it.Config, &b); err != nil {
+		t.Fatal(err)
+	}
+	if !filepath.IsAbs(b.Protects) || filepath.Base(b.Protects) != "site" || !filepath.IsAbs(b.Folder) {
+		t.Fatalf("saved: %+v", b)
+	}
+}
 
 func TestREQ_EID010_FileBackupIsCheckedAndRestored(t *testing.T) {
 	k := setup(t)
@@ -310,10 +331,36 @@ func TestEID010_ManualRestoreCounts(t *testing.T) {
 
 // -------------------------------------------------------------- early signs
 
+// noise is random content that does not start like a known kind of file. By
+// chance, 1 in some thousand random files does ("MZ", "BM"), and is then not
+// counted: TestREQ_EID010_NoiseIsSeen measures that.
 func noise(n int) string {
 	b := make([]byte, n)
 	_, _ = rand.Read(b)
+	if n > 0 {
+		b[0] = 0x9d
+	}
 	return string(b)
+}
+
+func TestREQ_EID010_NoiseIsSeen(t *testing.T) {
+	const files = 20000
+	for _, size := range []int{1024, 4096} {
+		missed := 0
+		b := make([]byte, size)
+		for range files {
+			_, _ = rand.Read(b)
+			if !scrambled(b) {
+				missed++
+			}
+		}
+		if missed > files/500 {
+			t.Errorf("%d of %d encrypted files of %d bytes are not seen", missed, files, size)
+		}
+		if !scrambled([]byte(noise(size))) {
+			t.Errorf("the noise of these tests is not seen at %d bytes", size)
+		}
+	}
 }
 
 // encrypt does to harmless test files what extortion software does: the

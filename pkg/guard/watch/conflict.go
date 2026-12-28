@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"sort"
 	"strings"
 	"time"
@@ -97,7 +98,11 @@ func targets(c *engine.Call) []target {
 		if !filepath.IsAbs(p) && c.Dir != "" {
 			p = filepath.Join(c.Dir, p)
 		}
-		return []target{{"file:" + filepath.ToSlash(filepath.Clean(p)), "the file " + filepath.Base(p), digest(c.Args)}}
+		full := filepath.ToSlash(filepath.Clean(p))
+		if runtime.GOOS == "windows" {
+			full = strings.ToLower(full) // one file, however it is written
+		}
+		return []target{{"file:" + full, "the file " + filepath.Base(p), digest(c.Args)}}
 	}
 	if engine.CommandText(c) != "" {
 		return nil // what a command changes cannot be told from its text
@@ -177,7 +182,7 @@ func ago(d time.Duration) string {
 }
 
 func (w *Watch) lookConflict(c *engine.Call, set *policy.Set, f *policy.Facts, now time.Time) []engine.Notice {
-	if f.Kind != policy.KindWrite || !anyWants(set, pickConflicts, policy.DefaultConflicts) {
+	if w.db == nil || f.Kind != policy.KindWrite || !anyWants(set, pickConflicts, policy.DefaultConflicts) {
 		return nil
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
@@ -259,6 +264,9 @@ func (w *Watch) changed(c *engine.Call, d *engine.Decision, now time.Time) {
 }
 
 func (w *Watch) writeNow(f func(context.Context, *sql.Tx) error) {
+	if w.db == nil {
+		return
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	if err := w.apply(ctx, []func(context.Context, *sql.Tx) error{f}); err != nil {

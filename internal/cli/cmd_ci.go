@@ -33,6 +33,7 @@ var ciProviders = []string{ciGitHub, ciGitLab, ciBitbucket}
 type ciOptions struct {
 	Branch  string // default branch scanned on push
 	FailOn  string // severity that fails the job
+	All     bool   // Unconfirmed findings fail it too
 	Version string // Kestiro release the job installs ("latest" or x.y.z)
 	Profile string // scan profile the job uses, empty for the usual plan
 }
@@ -56,8 +57,9 @@ func newCICmd(app *App) *cobra.Command {
 
 The job installs Kestiro with the install script (which checks the release
 signature and checksum), scans every pull or merge request and every push to
-your default branch, and fails when a confirmed or likely finding is at or
-above the severity you choose.`,
+your default branch, and fails when a finding at or above the severity you
+choose is Likely, Confirmed or reached by untrusted input. The log says how
+many others there are.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return cmd.Help()
@@ -74,6 +76,7 @@ func newCIInitCmd(app *App) *cobra.Command {
 		branch    string
 		version   string
 		prof      string
+		all       bool
 		force     bool
 		print     bool
 	)
@@ -126,7 +129,7 @@ the lines to add instead.`,
 			if version != "latest" && !regexp.MustCompile(`^v?[0-9]+\.[0-9]+\.[0-9]+[0-9A-Za-z.\-+]*$`).MatchString(version) {
 				return core.Usage("--kestiro-version %q is not a release version", version)
 			}
-			opts := ciOptions{Branch: branch, FailOn: string(sev), Version: strings.TrimPrefix(version, "v")}
+			opts := ciOptions{Branch: branch, FailOn: string(sev), All: all, Version: strings.TrimPrefix(version, "v")}
 			if prof != "" {
 				p, err := profile.Load(cmd.Context(), dir, prof, "")
 				if errors.Is(err, profile.ErrNotFound) {
@@ -189,7 +192,8 @@ the lines to add instead.`,
 	}
 	f := cmd.Flags()
 	f.StringSliceVar(&providers, "provider", nil, "github, gitlab or bitbucket (default: from the git remote)")
-	f.StringVar(&failOn, "fail-on", "high", "fail the job on findings at or above this severity")
+	f.StringVar(&failOn, "fail-on", "high", "fail the job on findings at or above this severity that are Likely, Confirmed or reached by untrusted input")
+	f.BoolVar(&all, "fail-on-unconfirmed", false, "fail the job on Unconfirmed findings at that severity too")
 	f.StringVar(&branch, "branch", "", "default branch to scan on push (default: from git)")
 	f.StringVar(&prof, "profile", "", "scan profile the job uses (see kestiro profile list)")
 	f.StringVar(&version, "kestiro-version", "", "Kestiro release the job installs (default: this version, or latest for development builds)")
@@ -394,9 +398,24 @@ var tplFuncs = template.FuncMap{
 	"installList": func() string { return "- " + strings.ReplaceAll(installStep, "\n", "\n- ") },
 }
 
+// Actions of others that the GitHub workflow runs. A tag can be moved to other
+// code, so each is named by its full commit id with the version beside it. Our
+// own Action uses the same ones (integrations/github-action).
+const (
+	useCheckout    = "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1"
+	useUploadSARIF = "github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7"
+)
+
 var tplGitHub = template.Must(template.New("github").Funcs(tplFuncs).Parse(`# ` + ciMarker + `.
 # Scans every pull request and every push to {{.Branch}} with Kestiro and
 # sends the results to GitHub code scanning.
+# The job fails on findings at or above "{{.FailOn}}"{{if .All}}.
+{{- else}} that are Likely, Confirmed
+# or reached by untrusted input. The log says how many others there are; add
+# --fail-on-unconfirmed to fail on those too.
+{{- end}}
+# It also fails when a check could not run, for example because the lists of
+# known flaws did not answer. The log says which.
 name: Kestiro
 
 on:
@@ -417,16 +436,16 @@ jobs:
       KESTIRO_VERSION: "{{.Version}}"
       KESTIRO_NO_UPDATE: "1"
     steps:
-      - uses: actions/checkout@v4
+      - uses: ` + useCheckout + `
       - name: Install Kestiro (checks signature and checksum)
         run: |
 {{indent 10 install}}
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: Scan
-        run: kestiro scan --format sarif --fail-on {{.FailOn}}{{with .Profile}} --profile {{.}}{{end}} > kestiro.sarif
+        run: kestiro scan --format sarif --fail-on {{.FailOn}}{{if .All}} --fail-on-unconfirmed{{end}}{{with .Profile}} --profile {{.}}{{end}} > kestiro.sarif
       - name: Upload results to code scanning
         if: always() && hashFiles('kestiro.sarif') != ''
-        uses: github/codeql-action/upload-sarif@v3
+        uses: ` + useUploadSARIF + `
         with:
           sarif_file: kestiro.sarif
           category: kestiro
@@ -434,6 +453,13 @@ jobs:
 
 var tplGitLab = template.Must(template.New("gitlab").Funcs(tplFuncs).Parse(`# ` + ciMarker + `.
 # Scans every merge request and every push to the default branch.
+# The job fails on findings at or above "{{.FailOn}}"{{if .All}}.
+{{- else}} that are Likely, Confirmed
+# or reached by untrusted input. The log says how many others there are; add
+# --fail-on-unconfirmed to fail on those too.
+{{- end}}
+# It also fails when a check could not run, for example because the lists of
+# known flaws did not answer. The log says which.
 kestiro-scan:
   stage: test
   image: alpine:3
@@ -444,7 +470,7 @@ kestiro-scan:
     - apk add --no-cache curl openssl
 {{indent 4 installList}}
     - export PATH="$HOME/.local/bin:$PATH"
-    - kestiro scan --format sarif --fail-on {{.FailOn}}{{with .Profile}} --profile {{.}}{{end}} > kestiro.sarif
+    - kestiro scan --format sarif --fail-on {{.FailOn}}{{if .All}} --fail-on-unconfirmed{{end}}{{with .Profile}} --profile {{.}}{{end}} > kestiro.sarif
   artifacts:
     when: always
     paths:
@@ -457,6 +483,13 @@ kestiro-scan:
 
 var tplBitbucket = template.Must(template.New("bitbucket").Funcs(tplFuncs).Parse(`# ` + ciMarker + `.
 # Scans every pull request and every push to {{.Branch}}.
+# The job fails on findings at or above "{{.FailOn}}"{{if .All}}.
+{{- else}} that are Likely, Confirmed
+# or reached by untrusted input. The log says how many others there are; add
+# --fail-on-unconfirmed to fail on those too.
+{{- end}}
+# It also fails when a check could not run, for example because the lists of
+# known flaws did not answer. The log says which.
 image: alpine:3
 
 definitions:
@@ -468,7 +501,7 @@ definitions:
           - export KESTIRO_VERSION="{{.Version}}" KESTIRO_NO_UPDATE=1
 {{indent 10 installList}}
           - export PATH="$HOME/.local/bin:$PATH"
-          - kestiro scan --format sarif --fail-on {{.FailOn}}{{with .Profile}} --profile {{.}}{{end}} > kestiro.sarif
+          - kestiro scan --format sarif --fail-on {{.FailOn}}{{if .All}} --fail-on-unconfirmed{{end}}{{with .Profile}} --profile {{.}}{{end}} > kestiro.sarif
         artifacts:
           - kestiro.sarif
 

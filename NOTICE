@@ -50,6 +50,20 @@ each one is in THIRD_PARTY_LICENSES, next to this file.
 
 -- end of Go modules --
 
+These parts of other projects are inside Kestiro's own files or inside a web
+package. Their licence texts are in THIRD_PARTY_LICENSES too.
+
+-- Parts of other projects (written by scripts/notices) --
+
+  FIRST CVSS v4.0 calculator (score table)
+    BSD-2-Clause, https://github.com/FIRSTdotorg/cvss-v4-calculator
+  Simple Icons (logos of services; the logos are trademarks of their owners) 16.41.0
+    CC0-1.0, https://simpleicons.org
+  meshoptimizer (decoder, comes with three) 1.1
+    MIT, https://github.com/zeux/meshoptimizer
+
+-- end of parts of other projects --
+
 The Go standard library and runtime are Copyright The Go Authors and are
 licensed under the BSD-3-Clause licence.
 

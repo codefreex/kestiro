@@ -7,6 +7,7 @@ import (
 	"regexp/syntax"
 	"runtime"
 	"slices"
+	"sort"
 	"strings"
 	"sync"
 	"unicode"
@@ -159,26 +160,28 @@ func reach(p *syntax.Regexp) (before, after span) {
 }
 
 // back is the first position a match can start at when its needle is at i.
-func (s span) back(text string, i int) int {
+func (t *textIndex) back(s span, i int) int {
 	i = max(0, i-s.bytes-2)
-	if s.open {
-		for n := 0; n <= s.lines && i > 0; n++ {
-			i = max(0, strings.LastIndexByte(text[:i], '\n'))
+	if s.open && i > 0 {
+		ends := t.lineEnds()
+		k := sort.SearchInts(ends, i) - 1 - s.lines
+		if k < 0 {
+			return 0
 		}
+		i = ends[k]
 	}
 	return i
 }
 
-func (s span) ahead(text string, i int) int {
-	i = min(len(text), i+s.bytes+2)
-	if s.open {
-		for n := 0; n <= s.lines && i < len(text); n++ {
-			j := strings.IndexByte(text[i:], '\n')
-			if j < 0 {
-				return len(text)
-			}
-			i += j + 1
+func (t *textIndex) ahead(s span, i int) int {
+	i = min(len(t.text), i+s.bytes+2)
+	if s.open && i < len(t.text) {
+		ends := t.lineEnds()
+		k := sort.SearchInts(ends, i) + s.lines
+		if k >= len(ends) {
+			return len(t.text)
 		}
+		i = ends[k] + 1
 	}
 	return i
 }
@@ -186,11 +189,16 @@ func (s span) ahead(text string, i int) int {
 // find is re.FindAllStringSubmatchIndex on the text around the needles of
 // pf, which is what re was made into.
 func (t *textIndex) find(re *regexp.Regexp, pf *prefilter) [][]int {
+	all := func() [][]int { return re.FindAllStringSubmatchIndex(t.text, -1) }
+	if pf != nil && pf.pieces != nil {
+		pieces := pf.pieces
+		all = func() [][]int { return pieces.FindAll(t.text, 0, "") }
+	}
 	if pf != nil && pf.near != nil {
 		pf = pf.near
 	}
 	if pf == nil || len(pf.needles) == 0 || pf.before.any || pf.after.any || len(t.text) < 2048 {
-		return re.FindAllStringSubmatchIndex(t.text, -1)
+		return all()
 	}
 	hay := t.text
 	if pf.fold {
@@ -205,7 +213,7 @@ func (t *textIndex) find(re *regexp.Regexp, pf *prefilter) [][]int {
 				break
 			}
 			at += i
-			w := window{pf.before.back(t.text, at), pf.after.ahead(t.text, at+len(n))}
+			w := window{t.back(pf.before, at), t.ahead(pf.after, at+len(n))}
 			at += len(n)
 			if k := len(ws) - 1; k >= 0 && w.from <= ws[k].to && w.from >= ws[k].from {
 				ws[k].to = max(ws[k].to, w.to)
@@ -213,7 +221,7 @@ func (t *textIndex) find(re *regexp.Regexp, pf *prefilter) [][]int {
 			}
 			ws = append(ws, w)
 			if len(ws) > 4000 {
-				return re.FindAllStringSubmatchIndex(t.text, -1)
+				return all()
 			}
 		}
 	}
@@ -227,7 +235,7 @@ func (t *textIndex) find(re *regexp.Regexp, pf *prefilter) [][]int {
 		for _, loc := range re.FindAllStringSubmatchIndex(t.text[w.from:w.to], -1) {
 			if loc[0] == 0 && w.from > 0 || loc[1] == w.to-w.from && w.to < len(t.text) {
 				// It touches the edge, so what lies behind could matter.
-				return re.FindAllStringSubmatchIndex(t.text, -1)
+				return all()
 			}
 			for k := range loc {
 				if loc[k] >= 0 {

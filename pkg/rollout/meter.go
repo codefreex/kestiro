@@ -6,7 +6,6 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"math"
 	"net/http"
 	"slices"
 	"strings"
@@ -24,9 +23,15 @@ type meter struct {
 	paths  []string
 	every  time.Duration
 
+	// earlier is what the old version did in the steps before this one.
+	earlier tally
+
 	mu       sync.Mutex
 	old, new side
 }
+
+// tally counts requests.
+type tally struct{ sent, failed int }
 
 type side struct {
 	on       bool
@@ -151,8 +156,7 @@ func (m *meter) judge(final bool) *breach {
 	if n.inARow >= wrongInARow {
 		// The chance to see so many failures in a row somewhere, when the new
 		// version fails as often as the old one.
-		often := float64(o.failed+1) / float64(o.sent+2)
-		if !known || float64(n.sent)*math.Pow(often, float64(n.inARow)) < earlyLuck {
+		if !known || float64(n.sent)*rowChance(m.earlier.sent+o.sent, m.earlier.failed+o.failed, n.inARow) < earlyLuck {
 			return &breach{fmt.Sprintf("the new version fails: %s, %d times in a row", n.last, n.inARow), n.firstBad}
 		}
 	}
@@ -182,6 +186,18 @@ func (m *meter) judge(final bool) *breach {
 		}
 	}
 	return nil
+}
+
+// rowChance is the chance that the next requests all fail, after failed of sent
+// did. A few requests say little about how often a version fails, so each
+// further failure in the row counts as a sign that it fails more often. Before
+// the first request, one failure in four is expected.
+func rowChance(sent, failed, inARow int) float64 {
+	c := 1.0
+	for i := range inARow {
+		c *= (float64(failed+i) + 0.25) / float64(sent+i+1)
+	}
+	return c
 }
 
 // enough says whether there are enough answers to go on. With times, there

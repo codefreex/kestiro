@@ -11,17 +11,18 @@ import (
 	"github.com/codefreex/kestiro/pkg/store"
 )
 
-// productionNotice tells a person that production use needs a plan. It is the
-// only thing this program ever does about plans: it reads what is on this
+// productionNotice tells a person who runs this program in production that
+// Kestiro Cloud exists. The program is free for that use (Apache License 2.0)
+// and the note must never say or hint otherwise. It reads what is on this
 // computer, contacts nobody, returns nothing, and no protection depends on it
-// (FREE-FEATURES.md, GAP-035).
+// (FREE-FEATURES.md).
 func productionNotice(app *App, environment, what string) {
 	if !isProduction(environment) || linkedToOrganization() {
 		return
 	}
-	app.Infof(`Note: %s counts as production. Kestiro is free for your own work and one test system; production
-use needs a plan or a self-hosted licence: https://kestiro.io/pricing
-Everything keeps working and protection stays fully on. Already have a plan? Run: kestiro cloud login`, what)
+	app.Infof(`Note: %s runs in production, and protection is fully on. This program is free for that; no plan is required.
+If your team would like support, shared and phone approvals, single sign-on, longer history or hosted runs,
+you are welcome to look at Kestiro Cloud: https://kestiro.io/pricing (to connect it: kestiro cloud login)`, what)
 }
 
 // gatewayProductionNotice does the same for a gateway, whose agents carry

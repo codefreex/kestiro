@@ -5,7 +5,10 @@ Language server for editors (stdio, this computer only)
 ```text
 Speaks the Language Server Protocol on standard input and output.
 
-Editors such as VS Code start this command. It scans the open file with the local scanner and shows findings as diagnostics. It never contacts Kestiro Cloud and never sends source off this computer.
+Editors such as VS Code start this command. It checks the text that is in the editor, saved or not, with the
+local scanner, and shows findings as diagnostics. It uses the same checks, scope and accepted risks as
+kestiro scan. It never goes online: known flaws in packages come from what kestiro scan or kestiro coverage
+intel stored on this computer. It never sends source off this computer.
 
 Usage:
   kestiro lsp [flags]

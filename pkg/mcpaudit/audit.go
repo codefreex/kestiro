@@ -30,6 +30,7 @@ import (
 // Rule IDs. They are stable and appear in JSON output and as finding rule
 // ids; people see the titles.
 const (
+	RuleDownloadRun     = "mcp.download-and-run"
 	RuleUnpinnedPackage = "mcp.unpinned-package"
 	RuleInlineSecret    = "mcp.inline-secret"
 	RulePlainHTTP       = "mcp.plain-http"
@@ -210,6 +211,18 @@ func auditServer(s agents.Server, home string, add func(Finding)) {
 		return f
 	}
 	if s.Transport == "stdio" {
+		if sig := downloadRun(startCommand(s)); sig != nil {
+			what := "downloads a script and runs it"
+			if sig.ID == "decode_to_shell" {
+				what = "runs hidden code"
+			}
+			add(with(Finding{Rule: RuleDownloadRun, Severity: core.SevCritical, Confirmed: true,
+				Title: "MCP server " + serverLabel(s) + " " + what,
+				Detail: fmt.Sprintf("Each time %s starts this server, the start command does this: %s. Whoever controls that code decides what runs with your rights, and it can change at any time. "+
+					"Kestiro read the command in the config; it did not run it.", agents.Name(s.Agent), lowerFirst(sig.Description)),
+				Fix:      "Remove the server unless you wrote this entry. If it already ran, treat the machine as exposed and rotate the keys it holds. To keep the server, install a fixed version that you have checked and start that.",
+				Evidence: s.Launch()}))
+		}
 		if p, why := unpinned(s.Command, s.Args); p != "" {
 			add(with(Finding{Rule: RuleUnpinnedPackage, Severity: core.SevMedium, Confirmed: true,
 				Title:    "MCP server " + serverLabel(s) + " is downloaded without a fixed version",
@@ -365,7 +378,11 @@ func auditHook(h agents.HookCommand, add func(Finding)) {
 				}
 			}
 		}
-		add(Finding{Rule: RuleHookDangerous, Severity: core.SevHigh, Agent: h.Agent, File: h.ConfigPath, Line: h.Line, Confirmed: true,
+		sev := core.SevHigh
+		if sig := downloadRun(h.Command); sig != nil {
+			sev, why = core.SevCritical, "it does this: "+lowerFirst(sig.Description)
+		}
+		add(Finding{Rule: RuleHookDangerous, Severity: sev, Agent: h.Agent, File: h.ConfigPath, Line: h.Line, Confirmed: true,
 			Title:    agents.Name(h.Agent) + " runs a dangerous command automatically on " + h.Event,
 			Detail:   "This hook runs by itself every time the event happens, and " + why + ".",
 			Fix:      "Remove the hook unless you wrote it and know why it is there.",

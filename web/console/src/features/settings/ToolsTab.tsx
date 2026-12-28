@@ -185,7 +185,7 @@ export function ToolsTab() {
               if (tools.length === 0) return null;
               return (
                 <section key={p} aria-labelledby={`tools-${p}`} className="flex flex-col gap-1">
-                  <h3 id={`tools-${p}`} className="font-display text-heading-sm text-text">
+                  <h3 id={`tools-${p}`} className="font-display text-subheading text-text">
                     {purposeWords[p].title}
                   </h3>
                   <p className="text-label text-text-2">{purposeWords[p].description}</p>

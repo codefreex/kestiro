@@ -1,0 +1,9 @@
+{
+  "suite": "layers",
+  "suite_version": "v0",
+  "seed": 0,
+  "options": {
+    "server_sensor": "real"
+  },
+  "model": "none"
+}

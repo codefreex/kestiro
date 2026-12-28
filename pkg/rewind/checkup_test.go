@@ -22,7 +22,7 @@ func TestREQ_UIP011_CheckupSaysWhetherChangesAreRecorded(t *testing.T) {
 	}
 	dir := t.TempDir()
 	path, gone := filepath.Join(dir, "shop.db"), filepath.Join(dir, "gone.db")
-	tg, err := Open(ctx, SQLite, path, "shop")
+	tg, err := Open(ctx, SQLite, newFile(t, path), "shop")
 	if err != nil {
 		t.Fatal(err)
 	}

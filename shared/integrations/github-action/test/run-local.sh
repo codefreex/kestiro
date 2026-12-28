@@ -3,11 +3,14 @@
 #
 # Runs the Action's steps the way action.yml does, without GitHub: install,
 # run, review, finish. Use it to try the Action against a local release
-# folder and a local GitHub API stand-in (the Go test in
-# cli/pkg/codehost/action_test.go does exactly that).
+# folder and a local GitHub API stand-in (the Go test
+# pkg/codehost/action_test.go of the command-line program does exactly that).
 #
 #   KESTIRO_VERSION=0.1.0 KESTIRO_RELEASE_BASE_URL=http://127.0.0.1:8080 \
 #   GITHUB_WORKSPACE=/path/to/repo sh integrations/github-action/test/run-local.sh
+#
+# Run it from the top folder of the repository. The release must be signed: for
+# one you signed yourself, also set KESTIRO_PUBLIC_KEY.
 #
 # Every setting of the scripts can be given as an environment variable (see
 # the top of each script). GITHUB_OUTPUT, GITHUB_PATH and RUNNER_TEMP default

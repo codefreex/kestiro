@@ -312,7 +312,7 @@ export function DiffViewer({
   return (
     <div role="group" aria-label={`Changes to ${filePath}`} className={cn("overflow-hidden rounded-menu border border-border-1 bg-panel", className)}>
       <div className="flex min-h-[38px] flex-wrap items-center gap-2 border-b border-border-1 bg-card px-2.5 py-1 text-label">
-        <span className="min-w-0 flex-1 truncate font-mono text-[12px] text-text">{filePath}</span>
+        <span className="min-w-[min(100%,16rem)] flex-1 font-mono text-[12px] break-all text-text">{filePath}</span>
         <span className="font-mono text-[11px] text-success" aria-label={`${parsed.additions} added`}>
           +{parsed.additions}
         </span>

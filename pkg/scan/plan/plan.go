@@ -83,11 +83,6 @@ var sourceLangs = map[string]string{".go": "Go", ".py": "Python", ".js": "JavaSc
 	".ts": "TypeScript", ".tsx": "TypeScript", ".jsx": "JavaScript", ".java": "Java", ".kt": "Kotlin", ".rb": "Ruby", ".php": "PHP",
 	".cs": "C#", ".rs": "Rust", ".c": "C", ".h": "C", ".cc": "C++", ".cpp": "C++", ".hpp": "C++", ".swift": "Swift", ".scala": "Scala"}
 
-var manifests = map[string]bool{"go.mod": true, "go.sum": true, "package.json": true, "package-lock.json": true, "yarn.lock": true,
-	"pnpm-lock.yaml": true, "requirements.txt": true, "Pipfile.lock": true, "poetry.lock": true, "pyproject.toml": true, "uv.lock": true,
-	"Cargo.toml": true, "Cargo.lock": true, "Gemfile.lock": true, "composer.lock": true, "pom.xml": true, "build.gradle": true,
-	"build.gradle.kts": true, "packages.lock.json": true, "mix.lock": true, "pubspec.lock": true}
-
 var ciFiles = map[string]bool{".gitlab-ci.yml": true, "bitbucket-pipelines.yml": true, "Jenkinsfile": true, "azure-pipelines.yml": true,
 	"azure-pipelines.yaml": true, ".gitlab-ci.yaml": true, "bitbucket-pipelines.yaml": true, ".travis.yml": true, "cloudbuild.yaml": true}
 
@@ -218,8 +213,10 @@ func (s *signals) look(p, rel, name string) {
 		s.add(&s.manifests, rel)
 	}
 	switch {
-	case manifests[name] || strings.HasSuffix(lower, ".csproj") || (strings.HasPrefix(lower, "requirements") && ext == ".txt"):
-		s.add(&s.manifests, rel)
+	case deps.IsPackageFile(rel):
+		if scan.ReadsPackages(rel) {
+			s.add(&s.manifests, rel)
+		}
 		if name == "package.json" || name == "pyproject.toml" || strings.HasPrefix(lower, "requirements") {
 			b := sniff(p)
 			if w := containsAny(b, aiWords); w != "" {

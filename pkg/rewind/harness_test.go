@@ -56,12 +56,21 @@ type h struct {
 func newSQLite(t *testing.T, name string) *h {
 	t.Helper()
 	ctx := context.Background()
-	tg, err := Open(ctx, SQLite, filepath.Join(t.TempDir(), name+".db"), name)
+	tg, err := Open(ctx, SQLite, newFile(t, filepath.Join(t.TempDir(), name+".db")), name)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { tg.Close() })
 	return &h{t: t, ctx: ctx, tg: tg}
+}
+
+// newFile makes a database file, because Open never does.
+func newFile(t *testing.T, path string) string {
+	t.Helper()
+	if err := CreateSQLite(context.Background(), path); err != nil {
+		t.Fatal(err)
+	}
+	return path
 }
 
 func newPostgres(t *testing.T, name string) *h {

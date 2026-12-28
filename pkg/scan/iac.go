@@ -305,7 +305,7 @@ func configAnalyzer(rc *runCtx) []Hit {
 	overlays := findOverlays(rc)
 	hits = append(hits, overlays.hits(rc)...)
 	for _, f := range rc.files {
-		if f.Test || charts.owns(f.Rel) || overlays.used[f.Rel] {
+		if f.Test || charts.owns(f.Rel) || overlays.used[f.Rel] || !rc.reports(f.Rel) {
 			continue // checked as a part of the chart or overlay
 		}
 		check := configCheckOf(rc, f)

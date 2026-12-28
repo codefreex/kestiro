@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -224,7 +225,9 @@ Nothing is written until a person approves the plan. The undo can itself be undo
 			if dry || blocked || n == 0 {
 				if err := app.Print(out, func(w io.Writer) {
 					show(w)
-					if n == 0 && !blocked {
+					if n == 0 && !blocked && slices.ContainsFunc(plans, func(p *rewind.Plan) bool { return len(p.CannotUndo) > 0 }) {
+						fmt.Fprintln(w, "\nNothing was changed. What cannot be undone here is listed above.")
+					} else if n == 0 && !blocked {
 						fmt.Fprintln(w, "\nEverything is as it was before the session, or was changed by people since. There is nothing to undo.")
 					}
 				}); err != nil {
@@ -259,6 +262,12 @@ Nothing is written until a person approves the plan. The undo can itself be undo
 					more := ""
 					if call != "" {
 						more = " --call " + call
+					}
+					for _, c := range choose { // the approval is for this plan
+						if strings.ContainsAny(c, " \t'&|<>$;()") {
+							c = `"` + c + `"`
+						}
+						more += " --choose " + c
 					}
 					fmt.Fprintf(w, "Then run: kestiro undo --session %s%s --approval %s\n", session, more, wait.id)
 				})

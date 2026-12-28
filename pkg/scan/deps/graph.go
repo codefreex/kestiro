@@ -16,6 +16,10 @@ type Graph struct {
 	needed map[string][]string // package -> packages that depend on it
 }
 
+// SameName reports whether two names stand for one package: some registries
+// take Django and django as the same.
+func SameName(eco Ecosystem, a, b string) bool { return graphKey(eco, a) == graphKey(eco, b) }
+
 func graphKey(eco Ecosystem, name string) string {
 	switch eco {
 	case PyPI:
@@ -139,6 +143,7 @@ func (in *Installed) index(p Package) *ImportIndex {
 		in.indexed = map[string]*ImportIndex{}
 	}
 	in.indexed[k] = nil
+	in.FS = newInside(in.FS)
 	var files []string
 	for _, dir := range in.folders(p) {
 		if st, err := fs.Stat(in.FS, dir); err != nil || !st.IsDir() {

@@ -14,6 +14,7 @@ import (
 	"github.com/codefreex/kestiro/pkg/findings"
 	"github.com/codefreex/kestiro/pkg/missions"
 	"github.com/codefreex/kestiro/pkg/missions/missionstest"
+	"github.com/codefreex/kestiro/pkg/notify"
 )
 
 // scriptedJobs is a test server with the real thread engine and a scripted
@@ -206,6 +207,17 @@ func TestREQ_UIP061_AFindingWhileTheConsoleWasClosedIsNotMissed(t *testing.T) {
 	}
 	if got := a.firstFindingEvent(ctx); got != newest {
 		t.Fatalf("goes on at %d, want %d", got, newest)
+	}
+}
+
+// UIP-061: from the moment the console runs, no new finding is skipped, also
+// when the watcher gets its first turn late.
+func TestREQ_UIP061_TheWatchStartsWithTheConsole(t *testing.T) {
+	for range 5 {
+		e := newTestEnv(t)
+		if _, ok, err := (&notify.ChannelStore{DB: e.db}).Mark(context.Background(), jobFindingsMark); err != nil || !ok {
+			t.Fatalf("the console runs before the place to read findings from is known (%v)", err)
+		}
 	}
 }
 

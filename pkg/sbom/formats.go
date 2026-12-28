@@ -26,6 +26,13 @@ type CDXBom struct {
 	Components   []CDXComponent  `json:"components"`
 	Services     []CDXService    `json:"services,omitempty"`
 	Dependencies []CDXDependency `json:"dependencies,omitempty"`
+	// Compositions says that the list is not complete, when it is not.
+	Compositions []CDXComposition `json:"compositions,omitempty"`
+}
+
+type CDXComposition struct {
+	Aggregate    string   `json:"aggregate"`
+	Dependencies []string `json:"dependencies"`
 }
 
 type CDXMetadata struct {
@@ -33,7 +40,8 @@ type CDXMetadata struct {
 	Tools     struct {
 		Components []CDXComponent `json:"components"`
 	} `json:"tools"`
-	Component *CDXComponent `json:"component,omitempty"`
+	Component  *CDXComponent `json:"component,omitempty"`
+	Properties []CDXProperty `json:"properties,omitempty"`
 }
 
 type CDXComponent struct {
@@ -171,6 +179,12 @@ func (d *Doc) CycloneDX() *CDXBom {
 		direct = []string{}
 	}
 	bom.Dependencies = []CDXDependency{{Ref: rootRef, DependsOn: direct}}
+	if len(d.Open) > 0 {
+		bom.Compositions = []CDXComposition{{Aggregate: "incomplete", Dependencies: []string{rootRef}}}
+		for _, o := range d.Open {
+			bom.Metadata.Properties = append(bom.Metadata.Properties, CDXProperty{Name: "kestiro:not-complete", Value: o.String()})
+		}
+	}
 	return bom
 }
 
@@ -194,6 +208,7 @@ type SPDXDoc struct {
 	Name              string             `json:"name"`
 	DocumentNamespace string             `json:"documentNamespace"`
 	CreationInfo      SPDXCreation       `json:"creationInfo"`
+	Comment           string             `json:"comment,omitempty"`
 	Packages          []SPDXPackage      `json:"packages"`
 	Relationships     []SPDXRelationship `json:"relationships"`
 }
@@ -270,6 +285,15 @@ func (d *Doc) SPDX() *SPDXDoc {
 	doc.Packages = append(doc.Packages, SPDXPackage{SPDXID: rootID, Name: d.Project, VersionInfo: d.ProjectVersion, DownloadLocation: "NOASSERTION",
 		LicenseConcluded: "NOASSERTION", LicenseDeclared: spdxLicense(d.ProjectLicense), CopyrightText: "NOASSERTION", PrimaryPackagePurpose: "APPLICATION"})
 	doc.Relationships = append(doc.Relationships, SPDXRelationship{SPDXElementID: "SPDXRef-DOCUMENT", RelationshipType: "DESCRIBES", RelatedSPDXElement: rootID})
+	if len(d.Open) > 0 {
+		// This relationship is how SPDX says that there are more.
+		doc.Relationships = append(doc.Relationships, SPDXRelationship{SPDXElementID: rootID, RelationshipType: "DEPENDS_ON", RelatedSPDXElement: "NOASSERTION"})
+		say := []string{"This list is not complete."}
+		for _, o := range d.Open {
+			say = append(say, o.String())
+		}
+		doc.Comment = strings.Join(say, " ")
+	}
 	ids := map[string]bool{rootID: true}
 	for _, p := range d.Packages {
 		id := spdxID("Package", p.PURL())

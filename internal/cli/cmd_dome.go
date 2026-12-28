@@ -1111,7 +1111,8 @@ func newIntelCheckCmd(app *App) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "check",
 		Short: "Match advisories to this project's dependencies",
-		Long: `Reads the project's lockfiles (` + strings.Join(ti.LockfileNames(), ", ") + `),
+		Long: `Reads the project's lockfiles (` + strings.Join(ti.LockfileNames(), ", ") + `)
+and, without a lockfile, the exact versions in manifests such as package.json and build.gradle,
 updates advisories from the enabled sources (unless --no-sync or --offline),
 and lists every dependency with a known flaw, ranked by how exposed you are.
 "Used by your code" means an import of the package was found, not that the

@@ -681,3 +681,92 @@ func TestREQ_REC001_ConsoleRecoversTheRestOfASession(t *testing.T) {
 		t.Fatalf("%+v", s)
 	}
 }
+
+// A database file that is gone is named with its full path, and looking at
+// it does not put an empty database in its place.
+func TestREQ_REC002_ConsoleNamesAMissingDatabaseFile(t *testing.T) {
+	e := newTestEnv(t)
+	e.seedCapture()
+	local, err := rewind.OpenLocal(context.Background(), e.db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gone := filepath.Join(t.TempDir(), "gone.db")
+	if err := local.SaveSource(context.Background(), rewind.Source{Name: "archive", Engine: rewind.SQLite, DSN: gone, Env: "lab"}); err != nil {
+		t.Fatal(err)
+	}
+	var sources ItemList[CaptureSource]
+	e.get("/api/v1/recovery/sources").json(t, &sources)
+	found := false
+	for _, s := range sources.Items {
+		if s.ID != "archive" {
+			continue
+		}
+		found = true
+		if s.Status != "error" || len(s.Checks) != 1 || !strings.Contains(s.Checks[0].Message, gone) || !strings.Contains(s.Checks[0].Message, "does not exist") {
+			t.Errorf("%+v", s)
+		}
+	}
+	if !found {
+		t.Fatalf("%+v", sources.Items)
+	}
+	if _, err := os.Stat(gone); err == nil {
+		t.Error("the missing database was created")
+	}
+}
+
+// REC-014: the agent changed rows of a database and files in the folder it
+// lies in. Recovering the database first does not stop the folder, and the
+// folder leaves the database alone.
+func TestREQ_REC014_ConsoleRecoversADatabaseAndItsFolder(t *testing.T) {
+	e, ctx := newTestEnv(t), context.Background()
+	dir := ""
+	db := e.shopDBWith(func(db *sql.DB, agent func(...string)) {
+		dir = filepath.Dir(e.one(db, `SELECT file FROM pragma_database_list WHERE name = 'main'`))
+		write := func(text string) {
+			if err := os.WriteFile(filepath.Join(dir, "readme.txt"), []byte(text), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		write("mine")
+		local, err := rewind.OpenLocal(ctx, e.db)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := local.AddFolder(ctx, dir, 14); err != nil {
+			t.Fatal(err)
+		}
+		if err := local.BeforeCall(ctx, rewind.FileCall{Session: "ses_choice", Key: "1", What: "x", Folder: dir, Whole: true}); err != nil {
+			t.Fatal(err)
+		}
+		agent(`DELETE FROM orders WHERE id = 3`)
+		write("agent")
+		if n, err := local.AfterCall(ctx, "ses_choice", "1"); err != nil || n != 2 {
+			t.Fatalf("%d changes, %v", n, err)
+		}
+	})
+	e.exec(db, `INSERT INTO orders VALUES (4, 1, 'pending', 700, 'USD')`)
+
+	rc, pv := e.draft("ses_choice")
+	for _, op := range pv.Operations {
+		if op.Source != "shop" && op.PK["id"] != "readme.txt" {
+			t.Errorf("the folder's plan has %+v", op)
+		}
+	}
+	if !slices.ContainsFunc(pv.Notes, func(n RecoveryNote) bool {
+		return strings.HasPrefix(n.Source, "files-") && strings.Contains(n.Text, "shop.db is a database") && strings.Contains(n.Text, "--source shop")
+	}) {
+		t.Errorf("notes: %+v", pv.Notes)
+	}
+	e.approve(rc.ID, map[string]any{"plan_hash": pv.PlanHash})
+	rc = waitRecovery(t, e, rc.ID, "verified")
+	if len(rc.RecoveredIn) != 2 {
+		t.Fatalf("recovered: %+v", rc)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "readme.txt")); string(b) != "mine" {
+		t.Errorf("readme.txt = %q", b)
+	}
+	if got := e.one(db, `SELECT group_concat(id) FROM orders`); got != "1,2,3,4" {
+		t.Errorf("orders: %s", got)
+	}
+}

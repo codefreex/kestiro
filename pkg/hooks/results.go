@@ -19,8 +19,10 @@ import (
 	"unicode/utf8"
 
 	"github.com/codefreex/kestiro/pkg/guard/detect"
+	"github.com/codefreex/kestiro/pkg/guard/engine"
 	"github.com/codefreex/kestiro/pkg/guard/policy"
 	"github.com/codefreex/kestiro/pkg/guard/recorder"
+	"github.com/codefreex/kestiro/pkg/guard/watch"
 	"github.com/codefreex/kestiro/pkg/redact"
 	"github.com/codefreex/kestiro/pkg/store"
 )
@@ -310,11 +312,15 @@ func (r *Runner) finish(ctx context.Context, a After) (out Outcome, err error) {
 		st = &State{Mode: policy.Enforce}
 		st.fill()
 	}
-	starter, err := CompileStarter(st.Mode, st.DeleteThreshold)
+	p, err := r.paths()
 	if err != nil {
-		return out, fmt.Errorf("built-in coding-agent policy: %w", err)
+		return out, err
 	}
-	rt := &hookRuntime{DB: db, Recorder: recorder.New(db), Set: policy.NewSet(starter)}
+	set, err := r.policies(st, p)
+	if err != nil {
+		return out, err
+	}
+	rt := &hookRuntime{DB: db, Recorder: recorder.New(db), Set: set}
 	if out.SessionID, err = r.session(ctx, rt, a.Action); err != nil {
 		return out, err
 	}
@@ -327,11 +333,16 @@ func (r *Runner) finish(ctx context.Context, a After) (out Outcome, err error) {
 	if a.Failed {
 		status = "failed"
 	}
+	var notices []engine.Notice
+	if !st.Paused(r.now()) {
+		notices = r.look(ctx, rt, st, a, out.SessionID, link.CallSeq)
+	}
 	data, err := json.Marshal(struct {
 		recorder.Link
-		Status string `json:"status"`
-		Agent  string `json:"agent"`
-	}{link, status, a.Agent})
+		Status  string          `json:"status"`
+		Agent   string          `json:"agent"`
+		Notices []engine.Notice `json:"notices,omitempty"`
+	}{link, status, a.Agent, notices})
 	if err != nil {
 		return out, fmt.Errorf("record the result: %w", err)
 	}
@@ -342,6 +353,45 @@ func (r *Runner) finish(ctx context.Context, a After) (out Outcome, err error) {
 	}
 	out.Seq = rec.Seq
 	return out, nil
+}
+
+// look shows the checks that go beyond one call what an action returned. The
+// agent has it already, so what they notice can only be told. An action that
+// the agent asked its user about is counted here, where it is known that it ran.
+func (r *Runner) look(ctx context.Context, rt *hookRuntime, st *State, a After, session string, seq int64) []engine.Notice {
+	wanted, limits := watch.Wanted(rt.Set), rt.Set.HasLimits()
+	if !wanted && !limits {
+		return nil
+	}
+	e := &engine.Engine{Policy: rt.Set}
+	if wanted {
+		e.Watchers = []engine.Watcher{watch.New(rt.DB)}
+	}
+	var status string
+	_ = rt.DB.QueryRowContext(ctx, `SELECT COALESCE(json_extract(data,'$.status'),'') FROM guard_records WHERE session_id=? AND seq=?`, session, seq).Scan(&status)
+	call := a.Action.Call(session, Facts{}, r.now())
+	call.Done = true
+	if status == HookAsked {
+		// The person at the agent let it run.
+		if limits {
+			// Counted as the call that was checked, with the same facts.
+			facts := FindFacts(a.Action, FactOptions{Home: r.Home, KestiroHome: r.KestiroHome, ProtectedBranches: st.ProtectedBranches,
+				DeleteThreshold: st.DeleteThreshold, HookFiles: st.HookFiles()})
+			asked := a.Action.Call(session, facts, call.Time)
+			engine.NewSharedLimiter(engine.NewStoreLedger(rt.DB)).ObserveDecision(asked, (&engine.Engine{Policy: rt.Set}).Decide(asked), asked.Time)
+		}
+		d := e.Decide(call)
+		d.Action = policy.RequireApproval
+		e.Ran(call, &d)
+	}
+	if !wanted {
+		return nil
+	}
+	if len(a.Result) == 0 {
+		return nil
+	}
+	_, notices := e.Saw(ctx, call, a.Result)
+	return notices
 }
 
 // changesOf finds the call a report belongs to and compares its files.

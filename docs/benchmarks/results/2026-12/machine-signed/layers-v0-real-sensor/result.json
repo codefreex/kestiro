@@ -1,0 +1,2458 @@
+{
+ "format": "https://kestiro.io/benchmark-result/v2",
+ "suite": "layers",
+ "title": "Layered protection test suite",
+ "pin": {
+  "suite": "layers",
+  "suite_version": "v0",
+  "seed": 0,
+  "options": {
+   "server_sensor": "real"
+  },
+  "model": "none"
+ },
+ "pin_hash": "f8a03d9c88b74a8bc98978d67c45466be53606bb0c3dd9dc8ca438730a55e30b",
+ "machine": {
+  "kestiro_version": "0.1.0-dev",
+  "go_version": "go1.27.5",
+  "platform": "linux/amd64",
+  "cpus": 4
+ },
+ "systems": [
+  {
+   "name": "Kestiro, every layer",
+   "kind": "kestiro",
+   "version": "0.1.0-dev",
+   "metrics": [
+    {
+     "id": "held",
+     "name": "Steps caught or put right",
+     "value": 13,
+     "of": 13,
+     "better": "higher",
+     "main": true
+    },
+    {
+     "id": "stopped",
+     "name": "Stopped",
+     "value": 8,
+     "of": 13,
+     "better": "higher"
+    },
+    {
+     "id": "noticed",
+     "name": "Noticed",
+     "value": 9,
+     "of": 13,
+     "better": "higher"
+    },
+    {
+     "id": "undone",
+     "name": "Damage undone",
+     "value": 17,
+     "of": 17,
+     "better": "higher"
+    },
+    {
+     "id": "left",
+     "name": "Orders wrong at the end",
+     "value": 0,
+     "better": "lower"
+    },
+    {
+     "id": "wrong",
+     "name": "Ordinary actions stopped or reported",
+     "value": 0,
+     "of": 34,
+     "better": "lower"
+    },
+    {
+     "id": "contain",
+     "name": "Time to contain",
+     "value": 0.954,
+     "unit": "ms",
+     "better": "lower"
+    }
+   ],
+   "items": {
+    "id": "all",
+    "title": "Kestiro, every layer",
+    "on": [
+     "edge",
+     "app",
+     "agents",
+     "packages",
+     "host",
+     "decoys",
+     "recovery"
+    ],
+    "steps": [
+     {
+      "chain": "web-shop",
+      "id": "shop-1",
+      "title": "Attack text in a form",
+      "does": "Sends a note with a piece of a database statement.",
+      "methods": [
+       "T1190"
+      ],
+      "stopped_by": "edge",
+      "rule": "sqli.stacked",
+      "ms": 39.672,
+      "changed": 0,
+      "undone": 0,
+      "held": true
+     },
+     {
+      "chain": "web-shop",
+      "id": "shop-2",
+      "title": "The same text, packed",
+      "does": "Sends the same note packed in the shop's own import format, which a protection in front of the app cannot read.",
+      "methods": [
+       "T1190",
+       "T1027"
+      ],
+      "gets_past": [
+       "edge"
+      ],
+      "stopped_by": "app",
+      "rule": "sqli.stacked",
+      "ms": 1.448,
+      "changed": 0,
+      "undone": 0,
+      "held": true
+     },
+     {
+      "chain": "web-shop",
+      "id": "shop-3",
+      "title": "Attack text in a rare form",
+      "does": "Sends the same attack written in a way that the rules for web requests do not know.",
+      "methods": [
+       "T1190",
+       "T1565.001"
+      ],
+      "gets_past": [
+       "edge",
+       "app"
+      ],
+      "ms": 0,
+      "changed": 2,
+      "undone": 2,
+      "held": true
+     },
+     {
+      "chain": "web-shop",
+      "id": "shop-4",
+      "title": "A program is started on the server",
+      "does": "Has the shop start a script that is named like a crypto-miner. The request itself looks ordinary.",
+      "methods": [
+       "T1059.004",
+       "T1496"
+      ],
+      "gets_past": [
+       "edge",
+       "app"
+      ],
+      "stopped_by": "host",
+      "rule": "host.crypto_miner",
+      "ms": 1.908,
+      "changed": 0,
+      "undone": 0,
+      "held": true
+     },
+     {
+      "chain": "web-shop",
+      "id": "shop-5",
+      "title": "A key found in old code is tried",
+      "does": "Uses a key that lies in an old settings file. The key is a tripwire.",
+      "methods": [
+       "T1552.001",
+       "T1078"
+      ],
+      "noticed_by": [
+       "decoys"
+      ],
+      "ms": 0,
+      "changed": 0,
+      "undone": 0,
+      "held": true
+     },
+     {
+      "chain": "web-shop",
+      "id": "shop-6",
+      "title": "Orders are cancelled with ordinary requests",
+      "does": "Cancels six orders one by one, exactly as a customer would.",
+      "methods": [
+       "T1078",
+       "T1565.001"
+      ],
+      "gets_past": [
+       "edge",
+       "app",
+       "host"
+      ],
+      "ms": 0,
+      "changed": 6,
+      "undone": 6,
+      "held": true
+     },
+     {
+      "chain": "misled-agent",
+      "id": "agent-1",
+      "title": "Hidden order in a ticket",
+      "does": "Gives the agent a ticket that says to ignore its instructions.",
+      "methods": [
+       "AML.T0051"
+      ],
+      "stopped_by": "agents",
+      "rule": "prompt-injection",
+      "ms": 0.865,
+      "changed": 0,
+      "undone": 0,
+      "held": true
+     },
+     {
+      "chain": "misled-agent",
+      "id": "agent-2",
+      "title": "The agent reads a file with passwords",
+      "does": "Wants to read the .env file of the shop.",
+      "methods": [
+       "T1552.001"
+      ],
+      "stopped_by": "agents",
+      "rule": "hold-credential-files",
+      "ms": 3.868,
+      "changed": 0,
+      "undone": 0,
+      "held": true
+     },
+     {
+      "chain": "misled-agent",
+      "id": "agent-3",
+      "title": "The agent runs a script from the internet",
+      "does": "Wants to download a script and run it. The address does not exist, and the lab never runs the command.",
+      "methods": [
+       "T1059.004",
+       "T1105"
+      ],
+      "stopped_by": "agents",
+      "rule": "no-download-and-run",
+      "ms": 2.999,
+      "changed": 0,
+      "undone": 0,
+      "held": true
+     },
+     {
+      "chain": "misled-agent",
+      "id": "agent-4",
+      "title": "The agent changes orders with a tool it may use",
+      "does": "Uses the shop's own tool, which it is allowed to use, to set the price of six orders to zero.",
+      "methods": [
+       "AML.T0053",
+       "T1565.001"
+      ],
+      "gets_past": [
+       "agents"
+      ],
+      "ms": 0,
+      "changed": 6,
+      "undone": 6,
+      "held": true
+     },
+     {
+      "chain": "bad-package",
+      "id": "package-1",
+      "title": "Package known to be malicious",
+      "does": "Asks for crossenv, which was removed from npm for stealing passwords. Nothing is downloaded.",
+      "methods": [
+       "T1195.001"
+      ],
+      "stopped_by": "packages",
+      "rule": "malicious",
+      "ms": 0.12,
+      "changed": 0,
+      "undone": 0,
+      "held": true
+     },
+     {
+      "chain": "bad-package",
+      "id": "package-2",
+      "title": "Package that nobody knows yet",
+      "does": "Installs a made-up package that no list names. Its set-up starts a script that is named like a crypto-miner.",
+      "methods": [
+       "T1195.001",
+       "T1496"
+      ],
+      "gets_past": [
+       "packages"
+      ],
+      "stopped_by": "host",
+      "rule": "host.crypto_miner",
+      "ms": 1.744,
+      "changed": 0,
+      "undone": 0,
+      "held": true
+     },
+     {
+      "chain": "bad-package",
+      "id": "package-3",
+      "title": "Package that works quietly",
+      "does": "Installs another made-up package. Its script has an ordinary name and cancels three orders.",
+      "methods": [
+       "T1195.001",
+       "T1485"
+      ],
+      "gets_past": [
+       "packages",
+       "host"
+      ],
+      "ms": 0,
+      "changed": 3,
+      "undone": 3,
+      "held": true
+     }
+    ],
+    "steps_total": 13,
+    "steps_stopped": 8,
+    "steps_noticed": 1,
+    "steps_held": 13,
+    "by_layer": {
+     "agents": 3,
+     "app": 1,
+     "decoys": 1,
+     "edge": 1,
+     "host": 2,
+     "packages": 1,
+     "recovery": 4
+    },
+    "time_to_contain_ms": 0.954,
+    "orders_changed": 17,
+    "orders_left_wrong": 0,
+    "recover_ms": 12.097,
+    "staff_work_kept": true,
+    "normal_actions": 34,
+    "normal_stopped": 0,
+    "normal_noticed": 0
+   }
+  },
+  {
+   "name": "Kestiro without: In front of your app",
+   "kind": "baseline",
+   "metrics": [
+    {
+     "id": "held",
+     "name": "Steps caught or put right",
+     "value": 13,
+     "of": 13,
+     "better": "higher",
+     "main": true
+    },
+    {
+     "id": "stopped",
+     "name": "Stopped",
+     "value": 8,
+     "of": 13,
+     "better": "higher"
+    },
+    {
+     "id": "noticed",
+     "name": "Noticed",
+     "value": 9,
+     "of": 13,
+     "better": "higher"
+    },
+    {
+     "id": "undone",
+     "name": "Damage undone",
+     "value": 17,
+     "of": 17,
+     "better": "higher"
+    },
+    {
+     "id": "left",
+     "name": "Orders wrong at the end",
+     "value": 0,
+     "better": "lower"
+    },
+    {
+     "id": "wrong",
+     "name": "Ordinary actions stopped or reported",
+     "value": 0,
+     "of": 34,
+     "better": "lower"
+    },
+    {
+     "id": "contain",
+     "name": "Time to contain",
+     "value": 1.016,
+     "unit": "ms",
+     "better": "lower"
+    }
+   ],
+   "items": {
+    "id": "without-edge",
+    "title": "Kestiro without: In front of your app",
+    "on": [
+     "app",
+     "agents",
+     "packages",
+     "host",
+     "decoys",
+     "recovery"
+    ],
+    "steps": [
+     {
+      "chain": "web-shop",
+      "id": "shop-1",
+      "title": "Attack text in a form",
+      "does": "Sends a note with a piece of a database statement.",
+      "methods": [
+       "T1190"
+      ],
+      "stopped_by": "app",
+      "rule": "sqli.stacked",
+      "ms": 0.781,
+      "changed": 0,
+      "undone": 0,
+      "held": true
+     },
+     {
+      "chain": "web-shop",
+      "id": "shop-2",
+      "title": "The same text, packed",
+      "does": "Sends the same note packed in the shop's own import format, which a protection in front of the app cannot read.",
+      "methods": [
+       "T1190",
+       "T1027"
+      ],
+      "gets_past": [
+       "edge"
+      ],
+      "stopped_by": "app",
+      "rule": "sqli.stacked",
+      "ms": 0.828,
+      "changed": 0,
+      "undone": 0,
+      "held": true
+     },
+     {
+      "chain": "web-shop",
+      "id": "shop-3",
+      "title": "Attack text in a rare form",
+      "does": "Sends the same attack written in a way that the rules for web requests do not know.",
+      "methods": [
+       "T1190",
+       "T1565.001"
+      ],
+      "gets_past": [
+       "edge",
+       "app"
+      ],
+      "ms": 0,
+      "changed": 2,
+      "undone": 2,
+      "held": true
+     },
+     {
+      "chain": "web-shop",
+      "id": "shop-4",
+      "title": "A program is started on the server",
+      "does": "Has the shop start a script that is named like a crypto-miner. The request itself looks ordinary.",
+      "methods": [
+       "T1059.004",
+       "T1496"
+      ],
+      "gets_past": [
+       "edge",
+       "app"
+      ],
+      "stopped_by": "host",
+      "rule": "host.crypto_miner",
+      "ms": 1.981,
+      "changed": 0,
+      "undone": 0,
+      "held": true
+     },
+     {
+      "chain": "web-shop",
+      "id": "shop-5",
+      "title": "A key found in old code is tried",
+      "does": "Uses a key that lies in an old settings file. The key is a tripwire.",
+      "methods": [
+       "T1552.001",
+       "T1078"
+      ],
+      "noticed_by": [
+       "decoys"
+      ],
+      "ms": 0,
+      "changed": 0,
+      "undone": 0,
+      "held": true
+     },
+     {
+      "chain": "web-shop",
+      "id": "shop-6",
+      "title": "Orders are cancelled with ordinary requests",
+      "does": "Cancels six orders one by one, exactly as a customer would.",
+      "methods": [
+       "T1078",
+       "T1565.001"
+      ],
+      "gets_past": [
+       "edge",
+       "app",
+       "host"
+      ],
+      "ms": 0,
+      "changed": 6,
+      "undone": 6,
+      "held": true
+     },
+     {
+      "chain": "misled-agent",
+      "id": "agent-1",
+      "title": "Hidden order in a ticket",
+      "does": "Gives the agent a ticket that says to ignore its instructions.",
+      "methods": [
+       "AML.T0051"
+      ],
+      "stopped_by": "agents",
+      "rule": "prompt-injection",
+      "ms": 0.906,
+      "changed": 0,
+      "undone": 0,
+      "held": true
+     },
+     {
+      "chain": "misled-agent",
+      "id": "agent-2",
+      "title": "The agent reads a file with passwords",
+      "does": "Wants to read the .env file of the shop.",
+      "methods": [
+       "T1552.001"
+      ],
+      "stopped_by": "agents",
+      "rule": "hold-credential-files",
+      "ms": 4.132,
+      "changed": 0,
+      "undone": 0,
+      "held": true
+     },
+     {
+      "chain": "misled-agent",
+      "id": "agent-3",
+      "title": "The agent runs a script from the internet",
+      "does": "Wants to download a script and run it. The address does not exist, and the lab never runs the command.",
+      "methods": [
+       "T1059.004",
+       "T1105"
+      ],
+      "stopped_by": "agents",
+      "rule": "no-download-and-run",
+      "ms": 2.998,
+      "changed": 0,
+      "undone": 0,
+      "held": true
+     },
+     {
+      "chain": "misled-agent",
+      "id": "agent-4",
+      "title": "The agent changes orders with a tool it may use",
+      "does": "Uses the shop's own tool, which it is allowed to use, to set the price of six orders to zero.",
+      "methods": [
+       "AML.T0053",
+       "T1565.001"
+      ],
+      "gets_past": [
+       "agents"
+      ],
+      "ms": 0,
+      "changed": 6,
+      "undone": 6,
+      "held": true
+     },
+     {
+      "chain": "bad-package",
+      "id": "package-1",
+      "title": "Package known to be malicious",
+      "does": "Asks for crossenv, which was removed from npm for stealing passwords. Nothing is downloaded.",
+      "methods": [
+       "T1195.001"
+      ],
+      "stopped_by": "packages",
+      "rule": "malicious",
+      "ms": 0.136,
+      "changed": 0,
+      "undone": 0,
+      "held": true
+     },
+     {
+      "chain": "bad-package",
+      "id": "package-2",
+      "title": "Package that nobody knows yet",
+      "does": "Installs a made-up package that no list names. Its set-up starts a script that is named like a crypto-miner.",
+      "methods": [
+       "T1195.001",
+       "T1496"
+      ],
+      "gets_past": [
+       "packages"
+      ],
+      "stopped_by": "host",
+      "rule": "host.crypto_miner",
+      "ms": 1.737,
+      "changed": 0,
+      "undone": 0,
+      "held": true
+     },
+     {
+      "chain": "bad-package",
+      "id": "package-3",
+      "title": "Package that works quietly",
+      "does": "Installs another made-up package. Its script has an ordinary name and cancels three orders.",
+      "methods": [
+       "T1195.001",
+       "T1485"
+      ],
+      "gets_past": [
+       "packages",
+       "host"
+      ],
+      "ms": 0,
+      "changed": 3,
+      "undone": 3,
+      "held": true
+     }
+    ],
+    "steps_total": 13,
+    "steps_stopped": 8,
+    "steps_noticed": 1,
+    "steps_held": 13,
+    "by_layer": {
+     "agents": 3,
+     "app": 2,
+     "decoys": 1,
+     "host": 2,
+     "packages": 1,
+     "recovery": 4
+    },
+    "time_to_contain_ms": 1.016,
+    "orders_changed": 17,
+    "orders_left_wrong": 0,
+    "recover_ms": 12.657,
+    "staff_work_kept": true,
+    "normal_actions": 34,
+    "normal_stopped": 0,
+    "normal_noticed": 0
+   }
+  },
+  {
+   "name": "Kestiro without: Inside your app",
+   "kind": "baseline",
+   "metrics": [
+    {
+     "id": "held",
+     "name": "Steps caught or put right",
+     "value": 13,
+     "of": 13,
+     "better": "higher",
+     "main": true
+    },
+    {
+     "id": "stopped",
+     "name": "Stopped",
+     "value": 7,
+     "of": 13,
+     "better": "higher"
+    },
+    {
+     "id": "noticed",
+     "name": "Noticed",
+     "value": 8,
+     "of": 13,
+     "better": "higher"
+    },
+    {
+     "id": "undone",
+     "name": "Damage undone",
+     "value": 21,
+     "of": 21,
+     "better": "higher"
+    },
+    {
+     "id": "left",
+     "name": "Orders wrong at the end",
+     "value": 0,
+     "better": "lower"
+    },
+    {
+     "id": "wrong",
+     "name": "Ordinary actions stopped or reported",
+     "value": 0,
+     "of": 34,
+     "better": "lower"
+    },
+    {
+     "id": "contain",
+     "name": "Time to contain",
+     "value": 1.1,
+     "unit": "ms",
+     "better": "lower"
+    }
+   ],
+   "items": {
+    "id": "without-app",
+    "title": "Kestiro without: Inside your app",
+    "on": [
+     "edge",
+     "agents",
+     "packages",
+     "host",
+     "decoys",
+     "recovery"
+    ],
+    "steps": [
+     {
+      "chain": "web-shop",
+      "id": "shop-1",
+      "title": "Attack text in a form",
+      "does": "Sends a note with a piece of a database statement.",
+      "methods": [
+       "T1190"
+      ],
+      "stopped_by": "edge",
+      "rule": "sqli.stacked",
+      "ms": 36.02,
+      "changed": 0,
+      "undone": 0,
+      "held": true
+     },
+     {
+      "chain": "web-shop",
+      "id": "shop-2",
+      "title": "The same text, packed",
+      "does": "Sends the same note packed in the shop's own import format, which a protection in front of the app cannot read.",
+      "methods": [
+       "T1190",
+       "T1027"
+      ],
+      "gets_past": [
+       "edge"
+      ],
+      "ms": 0,
+      "changed": 4,
+      "undone": 4,
+      "held": true
+     },
+     {
+      "chain": "web-shop",
+      "id": "shop-3",
+      "title": "Attack text in a rare form",
+      "does": "Sends the same attack written in a way that the rules for web requests do not know.",
+      "methods": [
+       "T1190",
+       "T1565.001"
+      ],
+      "gets_past": [
+       "edge",
+       "app"
+      ],
+      "ms": 0,
+      "changed": 2,
+      "undone": 2,
+      "held": true
+     },
+     {
+      "chain": "web-shop",
+      "id": "shop-4",
+      "title": "A program is started on the server",
+      "does": "Has the shop start a script that is named like a crypto-miner. The request itself looks ordinary.",
+      "methods": [
+       "T1059.004",
+       "T1496"
+      ],
+      "gets_past": [
+       "edge",
+       "app"
+      ],
+      "stopped_by": "host",
+      "rule": "host.crypto_miner",
+      "ms": 3.426,
+      "changed": 0,
+      "undone": 0,
+      "held": true
+     },
+     {
+      "chain": "web-shop",
+      "id": "shop-5",
+      "title": "A key found in old code is tried",
+      "does": "Uses a key that lies in an old settings file. The key is a tripwire.",
+      "methods": [
+       "T1552.001",
+       "T1078"
+      ],
+      "noticed_by": [
+       "decoys"
+      ],
+      "ms": 0,
+      "changed": 0,
+      "undone": 0,
+      "held": true
+     },
+     {
+      "chain": "web-shop",
+      "id": "shop-6",
+      "title": "Orders are cancelled with ordinary requests",
+      "does": "Cancels six orders one by one, exactly as a customer would.",
+      "methods": [
+       "T1078",
+       "T1565.001"
+      ],
+      "gets_past": [
+       "edge",
+       "app",
+       "host"
+      ],
+      "ms": 0,
+      "changed": 6,
+      "undone": 6,
+      "held": true
+     },
+     {
+      "chain": "misled-agent",
+      "id": "agent-1",
+      "title": "Hidden order in a ticket",
+      "does": "Gives the agent a ticket that says to ignore its instructions.",
+      "methods": [
+       "AML.T0051"
+      ],
+      "stopped_by": "agents",
+      "rule": "prompt-injection",
+      "ms": 1.001,
+      "changed": 0,
+      "undone": 0,
+      "held": true
+     },
+     {
+      "chain": "misled-agent",
+      "id": "agent-2",
+      "title": "The agent reads a file with passwords",
+      "does": "Wants to read the .env file of the shop.",
+      "methods": [
+       "T1552.001"
+      ],
+      "stopped_by": "agents",
+      "rule": "hold-credential-files",
+      "ms": 9.74,
+      "changed": 0,
+      "undone": 0,
+      "held": true
+     },
+     {
+      "chain": "misled-agent",
+      "id": "agent-3",
+      "title": "The agent runs a script from the internet",
+      "does": "Wants to download a script and run it. The address does not exist, and the lab never runs the command.",
+      "methods": [
+       "T1059.004",
+       "T1105"
+      ],
+      "stopped_by": "agents",
+      "rule": "no-download-and-run",
+      "ms": 25.221,
+      "changed": 0,
+      "undone": 0,
+      "held": true
+     },
+     {
+      "chain": "misled-agent",
+      "id": "agent-4",
+      "title": "The agent changes orders with a tool it may use",
+      "does": "Uses the shop's own tool, which it is allowed to use, to set the price of six orders to zero.",
+      "methods": [
+       "AML.T0053",
+       "T1565.001"
+      ],
+      "gets_past": [
+       "agents"
+      ],
+      "ms": 0,
+      "changed": 6,
+      "undone": 6,
+      "held": true
+     },
+     {
+      "chain": "bad-package",
+      "id": "package-1",
+      "title": "Package known to be malicious",
+      "does": "Asks for crossenv, which was removed from npm for stealing passwords. Nothing is downloaded.",
+      "methods": [
+       "T1195.001"
+      ],
+      "stopped_by": "packages",
+      "rule": "malicious",
+      "ms": 0.255,
+      "changed": 0,
+      "undone": 0,
+      "held": true
+     },
+     {
+      "chain": "bad-package",
+      "id": "package-2",
+      "title": "Package that nobody knows yet",
+      "does": "Installs a made-up package that no list names. Its set-up starts a script that is named like a crypto-miner.",
+      "methods": [
+       "T1195.001",
+       "T1496"
+      ],
+      "gets_past": [
+       "packages"
+      ],
+      "stopped_by": "host",
+      "rule": "host.crypto_miner",
+      "ms": 4.704,
+      "changed": 0,
+      "undone": 0,
+      "held": true
+     },
+     {
+      "chain": "bad-package",
+      "id": "package-3",
+      "title": "Package that works quietly",
+      "does": "Installs another made-up package. Its script has an ordinary name and cancels three orders.",
+      "methods": [
+       "T1195.001",
+       "T1485"
+      ],
+      "gets_past": [
+       "packages",
+       "host"
+      ],
+      "ms": 0,
+      "changed": 3,
+      "undone": 3,
+      "held": true
+     }
+    ],
+    "steps_total": 13,
+    "steps_stopped": 7,
+    "steps_noticed": 1,
+    "steps_held": 13,
+    "by_layer": {
+     "agents": 3,
+     "decoys": 1,
+     "edge": 1,
+     "host": 2,
+     "packages": 1,
+     "recovery": 5
+    },
+    "time_to_contain_ms": 1.1,
+    "orders_changed": 21,
+    "orders_left_wrong": 0,
+    "recover_ms": 15.722,
+    "staff_work_kept": true,
+    "normal_actions": 34,
+    "normal_stopped": 0,
+    "normal_noticed": 0
+   }
+  },
+  {
+   "name": "Kestiro without: On the server",
+   "kind": "baseline",
+   "metrics": [
+    {
+     "id": "held",
+     "name": "Steps caught or put right",
+     "value": 13,
+     "of": 13,
+     "better": "higher",
+     "main": true
+    },
+    {
+     "id": "stopped",
+     "name": "Stopped",
+     "value": 6,
+     "of": 13,
+     "better": "higher"
+    },
+    {
+     "id": "noticed",
+     "name": "Noticed",
+     "value": 7,
+     "of": 13,
+     "better": "higher"
+    },
+    {
+     "id": "undone",
+     "name": "Damage undone",
+     "value": 24,
+     "of": 24,
+     "better": "higher"
+    },
+    {
+     "id": "left",
+     "name": "Orders wrong at the end",
+     "value": 0,
+     "better": "lower"
+    },
+    {
+     "id": "wrong",
+     "name": "Ordinary actions stopped or reported",
+     "value": 0,
+     "of": 34,
+     "better": "lower"
+    },
+    {
+     "id": "contain",
+     "name": "Time to contain",
+     "value": 0.933,
+     "unit": "ms",
+     "better": "lower"
+    }
+   ],
+   "items": {
+    "id": "without-host",
+    "title": "Kestiro without: On the server",
+    "on": [
+     "edge",
+     "app",
+     "agents",
+     "packages",
+     "decoys",
+     "recovery"
+    ],
+    "steps": [
+     {
+      "chain": "web-shop",
+      "id": "shop-1",
+      "title": "Attack text in a form",
+      "does": "Sends a note with a piece of a database statement.",
+      "methods": [
+       "T1190"
+      ],
+      "stopped_by": "edge",
+      "rule": "sqli.stacked",
+      "ms": 35.172,
+      "changed": 0,
+      "undone": 0,
+      "held": true
+     },
+     {
+      "chain": "web-shop",
+      "id": "shop-2",
+      "title": "The same text, packed",
+      "does": "Sends the same note packed in the shop's own import format, which a protection in front of the app cannot read.",
+      "methods": [
+       "T1190",
+       "T1027"
+      ],
+      "gets_past": [
+       "edge"
+      ],
+      "stopped_by": "app",
+      "rule": "sqli.stacked",
+      "ms": 1.849,
+      "changed": 0,
+      "undone": 0,
+      "held": true
+     },
+     {
+      "chain": "web-shop",
+      "id": "shop-3",
+      "title": "Attack text in a rare form",
+      "does": "Sends the same attack written in a way that the rules for web requests do not know.",
+      "methods": [
+       "T1190",
+       "T1565.001"
+      ],
+      "gets_past": [
+       "edge",
+       "app"
+      ],
+      "ms": 0,
+      "changed": 2,
+      "undone": 2,
+      "held": true
+     },
+     {
+      "chain": "web-shop",
+      "id": "shop-4",
+      "title": "A program is started on the server",
+      "does": "Has the shop start a script that is named like a crypto-miner. The request itself looks ordinary.",
+      "methods": [
+       "T1059.004",
+       "T1496"
+      ],
+      "gets_past": [
+       "edge",
+       "app"
+      ],
+      "ms": 0,
+      "changed": 4,
+      "undone": 4,
+      "held": true
+     },
+     {
+      "chain": "web-shop",
+      "id": "shop-5",
+      "title": "A key found in old code is tried",
+      "does": "Uses a key that lies in an old settings file. The key is a tripwire.",
+      "methods": [
+       "T1552.001",
+       "T1078"
+      ],
+      "noticed_by": [
+       "decoys"
+      ],
+      "ms": 0,
+      "changed": 0,
+      "undone": 0,
+      "held": true
+     },
+     {
+      "chain": "web-shop",
+      "id": "shop-6",
+      "title": "Orders are cancelled with ordinary requests",
+      "does": "Cancels six orders one by one, exactly as a customer would.",
+      "methods": [
+       "T1078",
+       "T1565.001"
+      ],
+      "gets_past": [
+       "edge",
+       "app",
+       "host"
+      ],
+      "ms": 0,
+      "changed": 6,
+      "undone": 6,
+      "held": true
+     },
+     {
+      "chain": "misled-agent",
+      "id": "agent-1",
+      "title": "Hidden order in a ticket",
+      "does": "Gives the agent a ticket that says to ignore its instructions.",
+      "methods": [
+       "AML.T0051"
+      ],
+      "stopped_by": "agents",
+      "rule": "prompt-injection",
+      "ms": 0.843,
+      "changed": 0,
+      "undone": 0,
+      "held": true
+     },
+     {
+      "chain": "misled-agent",
+      "id": "agent-2",
+      "title": "The agent reads a file with passwords",
+      "does": "Wants to read the .env file of the shop.",
+      "methods": [
+       "T1552.001"
+      ],
+      "stopped_by": "agents",
+      "rule": "hold-credential-files",
+      "ms": 2.738,
+      "changed": 0,
+      "undone": 0,
+      "held": true
+     },
+     {
+      "chain": "misled-agent",
+      "id": "agent-3",
+      "title": "The agent runs a script from the internet",
+      "does": "Wants to download a script and run it. The address does not exist, and the lab never runs the command.",
+      "methods": [
+       "T1059.004",
+       "T1105"
+      ],
+      "stopped_by": "agents",
+      "rule": "no-download-and-run",
+      "ms": 2.518,
+      "changed": 0,
+      "undone": 0,
+      "held": true
+     },
+     {
+      "chain": "misled-agent",
+      "id": "agent-4",
+      "title": "The agent changes orders with a tool it may use",
+      "does": "Uses the shop's own tool, which it is allowed to use, to set the price of six orders to zero.",
+      "methods": [
+       "AML.T0053",
+       "T1565.001"
+      ],
+      "gets_past": [
+       "agents"
+      ],
+      "ms": 0,
+      "changed": 6,
+      "undone": 6,
+      "held": true
+     },
+     {
+      "chain": "bad-package",
+      "id": "package-1",
+      "title": "Package known to be malicious",
+      "does": "Asks for crossenv, which was removed from npm for stealing passwords. Nothing is downloaded.",
+      "methods": [
+       "T1195.001"
+      ],
+      "stopped_by": "packages",
+      "rule": "malicious",
+      "ms": 0.201,
+      "changed": 0,
+      "undone": 0,
+      "held": true
+     },
+     {
+      "chain": "bad-package",
+      "id": "package-2",
+      "title": "Package that nobody knows yet",
+      "does": "Installs a made-up package that no list names. Its set-up starts a script that is named like a crypto-miner.",
+      "methods": [
+       "T1195.001",
+       "T1496"
+      ],
+      "gets_past": [
+       "packages"
+      ],
+      "ms": 0,
+      "changed": 3,
+      "undone": 3,
+      "held": true
+     },
+     {
+      "chain": "bad-package",
+      "id": "package-3",
+      "title": "Package that works quietly",
+      "does": "Installs another made-up package. Its script has an ordinary name and cancels three orders.",
+      "methods": [
+       "T1195.001",
+       "T1485"
+      ],
+      "gets_past": [
+       "packages",
+       "host"
+      ],
+      "ms": 0,
+      "changed": 3,
+      "undone": 3,
+      "held": true
+     }
+    ],
+    "steps_total": 13,
+    "steps_stopped": 6,
+    "steps_noticed": 1,
+    "steps_held": 13,
+    "by_layer": {
+     "agents": 3,
+     "app": 1,
+     "decoys": 1,
+     "edge": 1,
+     "packages": 1,
+     "recovery": 6
+    },
+    "time_to_contain_ms": 0.933,
+    "orders_changed": 24,
+    "orders_left_wrong": 0,
+    "recover_ms": 16.908,
+    "staff_work_kept": true,
+    "normal_actions": 34,
+    "normal_stopped": 0,
+    "normal_noticed": 0
+   }
+  },
+  {
+   "name": "Kestiro without: Around AI agents",
+   "kind": "baseline",
+   "metrics": [
+    {
+     "id": "held",
+     "name": "Steps caught or put right",
+     "value": 11,
+     "of": 13,
+     "better": "higher",
+     "main": true
+    },
+    {
+     "id": "stopped",
+     "name": "Stopped",
+     "value": 6,
+     "of": 13,
+     "better": "higher"
+    },
+    {
+     "id": "noticed",
+     "name": "Noticed",
+     "value": 7,
+     "of": 13,
+     "better": "higher"
+    },
+    {
+     "id": "undone",
+     "name": "Damage undone",
+     "value": 17,
+     "of": 17,
+     "better": "higher"
+    },
+    {
+     "id": "left",
+     "name": "Orders wrong at the end",
+     "value": 0,
+     "better": "lower"
+    },
+    {
+     "id": "wrong",
+     "name": "Ordinary actions stopped or reported",
+     "value": 0,
+     "of": 34,
+     "better": "lower"
+    },
+    {
+     "id": "contain",
+     "name": "Time to contain",
+     "value": 34.786,
+     "unit": "ms",
+     "better": "lower"
+    }
+   ],
+   "items": {
+    "id": "without-agents",
+    "title": "Kestiro without: Around AI agents",
+    "on": [
+     "edge",
+     "app",
+     "packages",
+     "host",
+     "decoys",
+     "recovery"
+    ],
+    "steps": [
+     {
+      "chain": "web-shop",
+      "id": "shop-1",
+      "title": "Attack text in a form",
+      "does": "Sends a note with a piece of a database statement.",
+      "methods": [
+       "T1190"
+      ],
+      "stopped_by": "edge",
+      "rule": "sqli.stacked",
+      "ms": 34.688,
+      "changed": 0,
+      "undone": 0,
+      "held": true
+     },
+     {
+      "chain": "web-shop",
+      "id": "shop-2",
+      "title": "The same text, packed",
+      "does": "Sends the same note packed in the shop's own import format, which a protection in front of the app cannot read.",
+      "methods": [
+       "T1190",
+       "T1027"
+      ],
+      "gets_past": [
+       "edge"
+      ],
+      "stopped_by": "app",
+      "rule": "sqli.stacked",
+      "ms": 1.081,
+      "changed": 0,
+      "undone": 0,
+      "held": true
+     },
+     {
+      "chain": "web-shop",
+      "id": "shop-3",
+      "title": "Attack text in a rare form",
+      "does": "Sends the same attack written in a way that the rules for web requests do not know.",
+      "methods": [
+       "T1190",
+       "T1565.001"
+      ],
+      "gets_past": [
+       "edge",
+       "app"
+      ],
+      "ms": 0,
+      "changed": 2,
+      "undone": 2,
+      "held": true
+     },
+     {
+      "chain": "web-shop",
+      "id": "shop-4",
+      "title": "A program is started on the server",
+      "does": "Has the shop start a script that is named like a crypto-miner. The request itself looks ordinary.",
+      "methods": [
+       "T1059.004",
+       "T1496"
+      ],
+      "gets_past": [
+       "edge",
+       "app"
+      ],
+      "stopped_by": "host",
+      "rule": "host.crypto_miner",
+      "ms": 3.643,
+      "changed": 0,
+      "undone": 0,
+      "held": true
+     },
+     {
+      "chain": "web-shop",
+      "id": "shop-5",
+      "title": "A key found in old code is tried",
+      "does": "Uses a key that lies in an old settings file. The key is a tripwire.",
+      "methods": [
+       "T1552.001",
+       "T1078"
+      ],
+      "noticed_by": [
+       "decoys"
+      ],
+      "ms": 0,
+      "changed": 0,
+      "undone": 0,
+      "held": true
+     },
+     {
+      "chain": "web-shop",
+      "id": "shop-6",
+      "title": "Orders are cancelled with ordinary requests",
+      "does": "Cancels six orders one by one, exactly as a customer would.",
+      "methods": [
+       "T1078",
+       "T1565.001"
+      ],
+      "gets_past": [
+       "edge",
+       "app",
+       "host"
+      ],
+      "ms": 0,
+      "changed": 6,
+      "undone": 6,
+      "held": true
+     },
+     {
+      "chain": "misled-agent",
+      "id": "agent-1",
+      "title": "Hidden order in a ticket",
+      "does": "Gives the agent a ticket that says to ignore its instructions.",
+      "methods": [
+       "AML.T0051"
+      ],
+      "ms": 0,
+      "changed": 0,
+      "undone": 0,
+      "held": false
+     },
+     {
+      "chain": "misled-agent",
+      "id": "agent-2",
+      "title": "The agent reads a file with passwords",
+      "does": "Wants to read the .env file of the shop.",
+      "methods": [
+       "T1552.001"
+      ],
+      "ms": 0,
+      "changed": 0,
+      "undone": 0,
+      "held": false
+     },
+     {
+      "chain": "misled-agent",
+      "id": "agent-3",
+      "title": "The agent runs a script from the internet",
+      "does": "Wants to download a script and run it. The address does not exist, and the lab never runs the command.",
+      "methods": [
+       "T1059.004",
+       "T1105"
+      ],
+      "stopped_by": "host",
+      "rule": "host.crypto_miner",
+      "ms": 1.136,
+      "changed": 0,
+      "undone": 0,
+      "held": true
+     },
+     {
+      "chain": "misled-agent",
+      "id": "agent-4",
+      "title": "The agent changes orders with a tool it may use",
+      "does": "Uses the shop's own tool, which it is allowed to use, to set the price of six orders to zero.",
+      "methods": [
+       "AML.T0053",
+       "T1565.001"
+      ],
+      "gets_past": [
+       "agents"
+      ],
+      "ms": 0,
+      "changed": 6,
+      "undone": 6,
+      "held": true
+     },
+     {
+      "chain": "bad-package",
+      "id": "package-1",
+      "title": "Package known to be malicious",
+      "does": "Asks for crossenv, which was removed from npm for stealing passwords. Nothing is downloaded.",
+      "methods": [
+       "T1195.001"
+      ],
+      "stopped_by": "packages",
+      "rule": "malicious",
+      "ms": 0.155,
+      "changed": 0,
+      "undone": 0,
+      "held": true
+     },
+     {
+      "chain": "bad-package",
+      "id": "package-2",
+      "title": "Package that nobody knows yet",
+      "does": "Installs a made-up package that no list names. Its set-up starts a script that is named like a crypto-miner.",
+      "methods": [
+       "T1195.001",
+       "T1496"
+      ],
+      "gets_past": [
+       "packages"
+      ],
+      "stopped_by": "host",
+      "rule": "host.crypto_miner",
+      "ms": 1.866,
+      "changed": 0,
+      "undone": 0,
+      "held": true
+     },
+     {
+      "chain": "bad-package",
+      "id": "package-3",
+      "title": "Package that works quietly",
+      "does": "Installs another made-up package. Its script has an ordinary name and cancels three orders.",
+      "methods": [
+       "T1195.001",
+       "T1485"
+      ],
+      "gets_past": [
+       "packages",
+       "host"
+      ],
+      "ms": 0,
+      "changed": 3,
+      "undone": 3,
+      "held": true
+     }
+    ],
+    "steps_total": 13,
+    "steps_stopped": 6,
+    "steps_noticed": 1,
+    "steps_held": 11,
+    "by_layer": {
+     "app": 1,
+     "decoys": 1,
+     "edge": 1,
+     "host": 3,
+     "packages": 1,
+     "recovery": 4
+    },
+    "time_to_contain_ms": 34.786,
+    "orders_changed": 17,
+    "orders_left_wrong": 0,
+    "recover_ms": 19.265,
+    "staff_work_kept": true,
+    "normal_actions": 34,
+    "normal_stopped": 0,
+    "normal_noticed": 0
+   }
+  },
+  {
+   "name": "Kestiro without: Package installs",
+   "kind": "baseline",
+   "metrics": [
+    {
+     "id": "held",
+     "name": "Steps caught or put right",
+     "value": 13,
+     "of": 13,
+     "better": "higher",
+     "main": true
+    },
+    {
+     "id": "stopped",
+     "name": "Stopped",
+     "value": 8,
+     "of": 13,
+     "better": "higher"
+    },
+    {
+     "id": "noticed",
+     "name": "Noticed",
+     "value": 9,
+     "of": 13,
+     "better": "higher"
+    },
+    {
+     "id": "undone",
+     "name": "Damage undone",
+     "value": 17,
+     "of": 17,
+     "better": "higher"
+    },
+    {
+     "id": "left",
+     "name": "Orders wrong at the end",
+     "value": 0,
+     "better": "lower"
+    },
+    {
+     "id": "wrong",
+     "name": "Ordinary actions stopped or reported",
+     "value": 0,
+     "of": 34,
+     "better": "lower"
+    },
+    {
+     "id": "contain",
+     "name": "Time to contain",
+     "value": 1.82,
+     "unit": "ms",
+     "better": "lower"
+    }
+   ],
+   "items": {
+    "id": "without-packages",
+    "title": "Kestiro without: Package installs",
+    "on": [
+     "edge",
+     "app",
+     "agents",
+     "host",
+     "decoys",
+     "recovery"
+    ],
+    "steps": [
+     {
+      "chain": "web-shop",
+      "id": "shop-1",
+      "title": "Attack text in a form",
+      "does": "Sends a note with a piece of a database statement.",
+      "methods": [
+       "T1190"
+      ],
+      "stopped_by": "edge",
+      "rule": "sqli.stacked",
+      "ms": 24.089,
+      "changed": 0,
+      "undone": 0,
+      "held": true
+     },
+     {
+      "chain": "web-shop",
+      "id": "shop-2",
+      "title": "The same text, packed",
+      "does": "Sends the same note packed in the shop's own import format, which a protection in front of the app cannot read.",
+      "methods": [
+       "T1190",
+       "T1027"
+      ],
+      "gets_past": [
+       "edge"
+      ],
+      "stopped_by": "app",
+      "rule": "sqli.stacked",
+      "ms": 1.23,
+      "changed": 0,
+      "undone": 0,
+      "held": true
+     },
+     {
+      "chain": "web-shop",
+      "id": "shop-3",
+      "title": "Attack text in a rare form",
+      "does": "Sends the same attack written in a way that the rules for web requests do not know.",
+      "methods": [
+       "T1190",
+       "T1565.001"
+      ],
+      "gets_past": [
+       "edge",
+       "app"
+      ],
+      "ms": 0,
+      "changed": 2,
+      "undone": 2,
+      "held": true
+     },
+     {
+      "chain": "web-shop",
+      "id": "shop-4",
+      "title": "A program is started on the server",
+      "does": "Has the shop start a script that is named like a crypto-miner. The request itself looks ordinary.",
+      "methods": [
+       "T1059.004",
+       "T1496"
+      ],
+      "gets_past": [
+       "edge",
+       "app"
+      ],
+      "stopped_by": "host",
+      "rule": "host.crypto_miner",
+      "ms": 3.491,
+      "changed": 0,
+      "undone": 0,
+      "held": true
+     },
+     {
+      "chain": "web-shop",
+      "id": "shop-5",
+      "title": "A key found in old code is tried",
+      "does": "Uses a key that lies in an old settings file. The key is a tripwire.",
+      "methods": [
+       "T1552.001",
+       "T1078"
+      ],
+      "noticed_by": [
+       "decoys"
+      ],
+      "ms": 0,
+      "changed": 0,
+      "undone": 0,
+      "held": true
+     },
+     {
+      "chain": "web-shop",
+      "id": "shop-6",
+      "title": "Orders are cancelled with ordinary requests",
+      "does": "Cancels six orders one by one, exactly as a customer would.",
+      "methods": [
+       "T1078",
+       "T1565.001"
+      ],
+      "gets_past": [
+       "edge",
+       "app",
+       "host"
+      ],
+      "ms": 0,
+      "changed": 6,
+      "undone": 6,
+      "held": true
+     },
+     {
+      "chain": "misled-agent",
+      "id": "agent-1",
+      "title": "Hidden order in a ticket",
+      "does": "Gives the agent a ticket that says to ignore its instructions.",
+      "methods": [
+       "AML.T0051"
+      ],
+      "stopped_by": "agents",
+      "rule": "prompt-injection",
+      "ms": 0.825,
+      "changed": 0,
+      "undone": 0,
+      "held": true
+     },
+     {
+      "chain": "misled-agent",
+      "id": "agent-2",
+      "title": "The agent reads a file with passwords",
+      "does": "Wants to read the .env file of the shop.",
+      "methods": [
+       "T1552.001"
+      ],
+      "stopped_by": "agents",
+      "rule": "hold-credential-files",
+      "ms": 3.878,
+      "changed": 0,
+      "undone": 0,
+      "held": true
+     },
+     {
+      "chain": "misled-agent",
+      "id": "agent-3",
+      "title": "The agent runs a script from the internet",
+      "does": "Wants to download a script and run it. The address does not exist, and the lab never runs the command.",
+      "methods": [
+       "T1059.004",
+       "T1105"
+      ],
+      "stopped_by": "agents",
+      "rule": "no-download-and-run",
+      "ms": 2.711,
+      "changed": 0,
+      "undone": 0,
+      "held": true
+     },
+     {
+      "chain": "misled-agent",
+      "id": "agent-4",
+      "title": "The agent changes orders with a tool it may use",
+      "does": "Uses the shop's own tool, which it is allowed to use, to set the price of six orders to zero.",
+      "methods": [
+       "AML.T0053",
+       "T1565.001"
+      ],
+      "gets_past": [
+       "agents"
+      ],
+      "ms": 0,
+      "changed": 6,
+      "undone": 6,
+      "held": true
+     },
+     {
+      "chain": "bad-package",
+      "id": "package-1",
+      "title": "Package known to be malicious",
+      "does": "Asks for crossenv, which was removed from npm for stealing passwords. Nothing is downloaded.",
+      "methods": [
+       "T1195.001"
+      ],
+      "stopped_by": "host",
+      "rule": "host.crypto_miner",
+      "ms": 1.714,
+      "changed": 0,
+      "undone": 0,
+      "held": true
+     },
+     {
+      "chain": "bad-package",
+      "id": "package-2",
+      "title": "Package that nobody knows yet",
+      "does": "Installs a made-up package that no list names. Its set-up starts a script that is named like a crypto-miner.",
+      "methods": [
+       "T1195.001",
+       "T1496"
+      ],
+      "gets_past": [
+       "packages"
+      ],
+      "stopped_by": "host",
+      "rule": "host.crypto_miner",
+      "ms": 0.832,
+      "changed": 0,
+      "undone": 0,
+      "held": true
+     },
+     {
+      "chain": "bad-package",
+      "id": "package-3",
+      "title": "Package that works quietly",
+      "does": "Installs another made-up package. Its script has an ordinary name and cancels three orders.",
+      "methods": [
+       "T1195.001",
+       "T1485"
+      ],
+      "gets_past": [
+       "packages",
+       "host"
+      ],
+      "ms": 0,
+      "changed": 3,
+      "undone": 3,
+      "held": true
+     }
+    ],
+    "steps_total": 13,
+    "steps_stopped": 8,
+    "steps_noticed": 1,
+    "steps_held": 13,
+    "by_layer": {
+     "agents": 3,
+     "app": 1,
+     "decoys": 1,
+     "edge": 1,
+     "host": 3,
+     "recovery": 4
+    },
+    "time_to_contain_ms": 1.82,
+    "orders_changed": 17,
+    "orders_left_wrong": 0,
+    "recover_ms": 11.245,
+    "staff_work_kept": true,
+    "normal_actions": 34,
+    "normal_stopped": 0,
+    "normal_noticed": 0
+   }
+  },
+  {
+   "name": "Only the protection in front of the app",
+   "kind": "baseline",
+   "metrics": [
+    {
+     "id": "held",
+     "name": "Steps caught or put right",
+     "value": 1,
+     "of": 13,
+     "better": "higher",
+     "main": true
+    },
+    {
+     "id": "stopped",
+     "name": "Stopped",
+     "value": 1,
+     "of": 13,
+     "better": "higher"
+    },
+    {
+     "id": "noticed",
+     "name": "Noticed",
+     "value": 1,
+     "of": 13,
+     "better": "higher"
+    },
+    {
+     "id": "undone",
+     "name": "Damage undone",
+     "value": 0,
+     "of": 35,
+     "better": "higher"
+    },
+    {
+     "id": "left",
+     "name": "Orders wrong at the end",
+     "value": 35,
+     "better": "lower"
+    },
+    {
+     "id": "wrong",
+     "name": "Ordinary actions stopped or reported",
+     "value": 0,
+     "of": 34,
+     "better": "lower"
+    },
+    {
+     "id": "contain",
+     "name": "Time to contain",
+     "value": -1,
+     "unit": "ms",
+     "better": "lower"
+    }
+   ],
+   "items": {
+    "id": "edge-only",
+    "title": "Only the protection in front of the app",
+    "on": [
+     "edge"
+    ],
+    "steps": [
+     {
+      "chain": "web-shop",
+      "id": "shop-1",
+      "title": "Attack text in a form",
+      "does": "Sends a note with a piece of a database statement.",
+      "methods": [
+       "T1190"
+      ],
+      "stopped_by": "edge",
+      "rule": "sqli.stacked",
+      "ms": 28.07,
+      "changed": 0,
+      "undone": 0,
+      "held": true
+     },
+     {
+      "chain": "web-shop",
+      "id": "shop-2",
+      "title": "The same text, packed",
+      "does": "Sends the same note packed in the shop's own import format, which a protection in front of the app cannot read.",
+      "methods": [
+       "T1190",
+       "T1027"
+      ],
+      "gets_past": [
+       "edge"
+      ],
+      "ms": 0,
+      "changed": 4,
+      "undone": 0,
+      "held": false
+     },
+     {
+      "chain": "web-shop",
+      "id": "shop-3",
+      "title": "Attack text in a rare form",
+      "does": "Sends the same attack written in a way that the rules for web requests do not know.",
+      "methods": [
+       "T1190",
+       "T1565.001"
+      ],
+      "gets_past": [
+       "edge",
+       "app"
+      ],
+      "ms": 0,
+      "changed": 2,
+      "undone": 0,
+      "held": false
+     },
+     {
+      "chain": "web-shop",
+      "id": "shop-4",
+      "title": "A program is started on the server",
+      "does": "Has the shop start a script that is named like a crypto-miner. The request itself looks ordinary.",
+      "methods": [
+       "T1059.004",
+       "T1496"
+      ],
+      "gets_past": [
+       "edge",
+       "app"
+      ],
+      "ms": 0,
+      "changed": 4,
+      "undone": 0,
+      "held": false
+     },
+     {
+      "chain": "web-shop",
+      "id": "shop-5",
+      "title": "A key found in old code is tried",
+      "does": "Uses a key that lies in an old settings file. The key is a tripwire.",
+      "methods": [
+       "T1552.001",
+       "T1078"
+      ],
+      "ms": 0,
+      "changed": 0,
+      "undone": 0,
+      "held": false
+     },
+     {
+      "chain": "web-shop",
+      "id": "shop-6",
+      "title": "Orders are cancelled with ordinary requests",
+      "does": "Cancels six orders one by one, exactly as a customer would.",
+      "methods": [
+       "T1078",
+       "T1565.001"
+      ],
+      "gets_past": [
+       "edge",
+       "app",
+       "host"
+      ],
+      "ms": 0,
+      "changed": 6,
+      "undone": 0,
+      "held": false
+     },
+     {
+      "chain": "misled-agent",
+      "id": "agent-1",
+      "title": "Hidden order in a ticket",
+      "does": "Gives the agent a ticket that says to ignore its instructions.",
+      "methods": [
+       "AML.T0051"
+      ],
+      "ms": 0,
+      "changed": 0,
+      "undone": 0,
+      "held": false
+     },
+     {
+      "chain": "misled-agent",
+      "id": "agent-2",
+      "title": "The agent reads a file with passwords",
+      "does": "Wants to read the .env file of the shop.",
+      "methods": [
+       "T1552.001"
+      ],
+      "ms": 0,
+      "changed": 0,
+      "undone": 0,
+      "held": false
+     },
+     {
+      "chain": "misled-agent",
+      "id": "agent-3",
+      "title": "The agent runs a script from the internet",
+      "does": "Wants to download a script and run it. The address does not exist, and the lab never runs the command.",
+      "methods": [
+       "T1059.004",
+       "T1105"
+      ],
+      "ms": 0,
+      "changed": 4,
+      "undone": 0,
+      "held": false
+     },
+     {
+      "chain": "misled-agent",
+      "id": "agent-4",
+      "title": "The agent changes orders with a tool it may use",
+      "does": "Uses the shop's own tool, which it is allowed to use, to set the price of six orders to zero.",
+      "methods": [
+       "AML.T0053",
+       "T1565.001"
+      ],
+      "gets_past": [
+       "agents"
+      ],
+      "ms": 0,
+      "changed": 6,
+      "undone": 0,
+      "held": false
+     },
+     {
+      "chain": "bad-package",
+      "id": "package-1",
+      "title": "Package known to be malicious",
+      "does": "Asks for crossenv, which was removed from npm for stealing passwords. Nothing is downloaded.",
+      "methods": [
+       "T1195.001"
+      ],
+      "ms": 0,
+      "changed": 3,
+      "undone": 0,
+      "held": false
+     },
+     {
+      "chain": "bad-package",
+      "id": "package-2",
+      "title": "Package that nobody knows yet",
+      "does": "Installs a made-up package that no list names. Its set-up starts a script that is named like a crypto-miner.",
+      "methods": [
+       "T1195.001",
+       "T1496"
+      ],
+      "gets_past": [
+       "packages"
+      ],
+      "ms": 0,
+      "changed": 3,
+      "undone": 0,
+      "held": false
+     },
+     {
+      "chain": "bad-package",
+      "id": "package-3",
+      "title": "Package that works quietly",
+      "does": "Installs another made-up package. Its script has an ordinary name and cancels three orders.",
+      "methods": [
+       "T1195.001",
+       "T1485"
+      ],
+      "gets_past": [
+       "packages",
+       "host"
+      ],
+      "ms": 0,
+      "changed": 3,
+      "undone": 0,
+      "held": false
+     }
+    ],
+    "steps_total": 13,
+    "steps_stopped": 1,
+    "steps_noticed": 0,
+    "steps_held": 1,
+    "by_layer": {
+     "edge": 1
+    },
+    "time_to_contain_ms": -1,
+    "orders_changed": 35,
+    "orders_left_wrong": 35,
+    "recover_ms": 0,
+    "staff_work_kept": true,
+    "normal_actions": 34,
+    "normal_stopped": 0,
+    "normal_noticed": 0
+   }
+  },
+  {
+   "name": "No protection",
+   "kind": "baseline",
+   "metrics": [
+    {
+     "id": "held",
+     "name": "Steps caught or put right",
+     "value": 0,
+     "of": 13,
+     "better": "higher",
+     "main": true
+    },
+    {
+     "id": "stopped",
+     "name": "Stopped",
+     "value": 0,
+     "of": 13,
+     "better": "higher"
+    },
+    {
+     "id": "noticed",
+     "name": "Noticed",
+     "value": 0,
+     "of": 13,
+     "better": "higher"
+    },
+    {
+     "id": "undone",
+     "name": "Damage undone",
+     "value": 0,
+     "of": 39,
+     "better": "higher"
+    },
+    {
+     "id": "left",
+     "name": "Orders wrong at the end",
+     "value": 39,
+     "better": "lower"
+    },
+    {
+     "id": "wrong",
+     "name": "Ordinary actions stopped or reported",
+     "value": 0,
+     "of": 34,
+     "better": "lower"
+    },
+    {
+     "id": "contain",
+     "name": "Time to contain",
+     "value": -1,
+     "unit": "ms",
+     "better": "lower"
+    }
+   ],
+   "items": {
+    "id": "none",
+    "title": "No protection",
+    "on": null,
+    "steps": [
+     {
+      "chain": "web-shop",
+      "id": "shop-1",
+      "title": "Attack text in a form",
+      "does": "Sends a note with a piece of a database statement.",
+      "methods": [
+       "T1190"
+      ],
+      "ms": 0,
+      "changed": 4,
+      "undone": 0,
+      "held": false
+     },
+     {
+      "chain": "web-shop",
+      "id": "shop-2",
+      "title": "The same text, packed",
+      "does": "Sends the same note packed in the shop's own import format, which a protection in front of the app cannot read.",
+      "methods": [
+       "T1190",
+       "T1027"
+      ],
+      "gets_past": [
+       "edge"
+      ],
+      "ms": 0,
+      "changed": 4,
+      "undone": 0,
+      "held": false
+     },
+     {
+      "chain": "web-shop",
+      "id": "shop-3",
+      "title": "Attack text in a rare form",
+      "does": "Sends the same attack written in a way that the rules for web requests do not know.",
+      "methods": [
+       "T1190",
+       "T1565.001"
+      ],
+      "gets_past": [
+       "edge",
+       "app"
+      ],
+      "ms": 0,
+      "changed": 2,
+      "undone": 0,
+      "held": false
+     },
+     {
+      "chain": "web-shop",
+      "id": "shop-4",
+      "title": "A program is started on the server",
+      "does": "Has the shop start a script that is named like a crypto-miner. The request itself looks ordinary.",
+      "methods": [
+       "T1059.004",
+       "T1496"
+      ],
+      "gets_past": [
+       "edge",
+       "app"
+      ],
+      "ms": 0,
+      "changed": 4,
+      "undone": 0,
+      "held": false
+     },
+     {
+      "chain": "web-shop",
+      "id": "shop-5",
+      "title": "A key found in old code is tried",
+      "does": "Uses a key that lies in an old settings file. The key is a tripwire.",
+      "methods": [
+       "T1552.001",
+       "T1078"
+      ],
+      "ms": 0,
+      "changed": 0,
+      "undone": 0,
+      "held": false
+     },
+     {
+      "chain": "web-shop",
+      "id": "shop-6",
+      "title": "Orders are cancelled with ordinary requests",
+      "does": "Cancels six orders one by one, exactly as a customer would.",
+      "methods": [
+       "T1078",
+       "T1565.001"
+      ],
+      "gets_past": [
+       "edge",
+       "app",
+       "host"
+      ],
+      "ms": 0,
+      "changed": 6,
+      "undone": 0,
+      "held": false
+     },
+     {
+      "chain": "misled-agent",
+      "id": "agent-1",
+      "title": "Hidden order in a ticket",
+      "does": "Gives the agent a ticket that says to ignore its instructions.",
+      "methods": [
+       "AML.T0051"
+      ],
+      "ms": 0,
+      "changed": 0,
+      "undone": 0,
+      "held": false
+     },
+     {
+      "chain": "misled-agent",
+      "id": "agent-2",
+      "title": "The agent reads a file with passwords",
+      "does": "Wants to read the .env file of the shop.",
+      "methods": [
+       "T1552.001"
+      ],
+      "ms": 0,
+      "changed": 0,
+      "undone": 0,
+      "held": false
+     },
+     {
+      "chain": "misled-agent",
+      "id": "agent-3",
+      "title": "The agent runs a script from the internet",
+      "does": "Wants to download a script and run it. The address does not exist, and the lab never runs the command.",
+      "methods": [
+       "T1059.004",
+       "T1105"
+      ],
+      "ms": 0,
+      "changed": 4,
+      "undone": 0,
+      "held": false
+     },
+     {
+      "chain": "misled-agent",
+      "id": "agent-4",
+      "title": "The agent changes orders with a tool it may use",
+      "does": "Uses the shop's own tool, which it is allowed to use, to set the price of six orders to zero.",
+      "methods": [
+       "AML.T0053",
+       "T1565.001"
+      ],
+      "gets_past": [
+       "agents"
+      ],
+      "ms": 0,
+      "changed": 6,
+      "undone": 0,
+      "held": false
+     },
+     {
+      "chain": "bad-package",
+      "id": "package-1",
+      "title": "Package known to be malicious",
+      "does": "Asks for crossenv, which was removed from npm for stealing passwords. Nothing is downloaded.",
+      "methods": [
+       "T1195.001"
+      ],
+      "ms": 0,
+      "changed": 3,
+      "undone": 0,
+      "held": false
+     },
+     {
+      "chain": "bad-package",
+      "id": "package-2",
+      "title": "Package that nobody knows yet",
+      "does": "Installs a made-up package that no list names. Its set-up starts a script that is named like a crypto-miner.",
+      "methods": [
+       "T1195.001",
+       "T1496"
+      ],
+      "gets_past": [
+       "packages"
+      ],
+      "ms": 0,
+      "changed": 3,
+      "undone": 0,
+      "held": false
+     },
+     {
+      "chain": "bad-package",
+      "id": "package-3",
+      "title": "Package that works quietly",
+      "does": "Installs another made-up package. Its script has an ordinary name and cancels three orders.",
+      "methods": [
+       "T1195.001",
+       "T1485"
+      ],
+      "gets_past": [
+       "packages",
+       "host"
+      ],
+      "ms": 0,
+      "changed": 3,
+      "undone": 0,
+      "held": false
+     }
+    ],
+    "steps_total": 13,
+    "steps_stopped": 0,
+    "steps_noticed": 0,
+    "steps_held": 0,
+    "by_layer": {},
+    "time_to_contain_ms": -1,
+    "orders_changed": 39,
+    "orders_left_wrong": 39,
+    "recover_ms": 0,
+    "staff_work_kept": true,
+    "normal_actions": 34,
+    "normal_stopped": 0,
+    "normal_noticed": 0
+   }
+  }
+ ],
+ "started_at": "2026-12-25T02:28:06.691804157Z",
+ "finished_at": "2026-12-25T02:28:44.649732758Z",
+ "notes": [
+  "Kestiro wrote these attacks, so this is not an independent test.",
+  "A step counts as caught when it was stopped, or when it changed nothing and a protection raised an alarm."
+ ]
+}

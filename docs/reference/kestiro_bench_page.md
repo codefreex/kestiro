@@ -15,8 +15,8 @@ Usage:
   kestiro bench page [page folder] [flags]
 
 Examples:
-  kestiro bench page --results docs/benchmarks/results --out docs/benchmarks/page/v2 --before docs/benchmarks/page/v1
-  kestiro bench page --check docs/benchmarks/page/v2 --results docs/benchmarks/results --key docs/benchmarks/kestiro-benchmark.pub
+  kestiro bench page --results docs/benchmarks/results --out page/v2 --before page/v1
+  kestiro bench page --check page/v2 --results docs/benchmarks/results --key docs/benchmarks/kestiro-benchmark.pub
 
 Flags:
       --before string          folder of the last version

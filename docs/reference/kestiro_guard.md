@@ -34,6 +34,8 @@ Available Commands:
   hooks       Guard coding agents: install, check, pause or remove the pre-action hooks
   init        Create a starter policy from an agent's MCP config
   kill        Stop agents now
+  memory      List, keep and remove entries in your agents' memory
+  notices     List and answer what Guard noticed about your agents
   policy      Check, sign and show Guard policies
   proxy       Run a stdio MCP server with every tool call checked by Guard
   replay      Replay a recorded session without calling any tool
@@ -70,6 +72,8 @@ Part of [kestiro](kestiro.md).
 - [kestiro guard hooks](kestiro_guard_hooks.md): Guard coding agents: install, check, pause or remove the pre-action hooks
 - [kestiro guard init](kestiro_guard_init.md): Create a starter policy from an agent's MCP config
 - [kestiro guard kill](kestiro_guard_kill.md): Stop agents now
+- [kestiro guard memory](kestiro_guard_memory.md): List, keep and remove entries in your agents' memory
+- [kestiro guard notices](kestiro_guard_notices.md): List and answer what Guard noticed about your agents
 - [kestiro guard policy](kestiro_guard_policy.md): Check, sign and show Guard policies
 - [kestiro guard proxy](kestiro_guard_proxy.md): Run a stdio MCP server with every tool call checked by Guard
 - [kestiro guard replay](kestiro_guard_replay.md): Replay a recorded session without calling any tool

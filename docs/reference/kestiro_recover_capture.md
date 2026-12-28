@@ -13,10 +13,14 @@ MariaDB the Guard database proxy does this (kestiro guard db-proxy --engine mysq
 Programs that connect without the proxy can mark their work with a Kestiro session helper; see the
 integrations folder. Work without a mark is recorded as made by a person.
 
+The first database is named main. Give every other one a name of its own with --name. A name is never
+taken over by another database: when a database was moved or renamed, say so with --move.
+
 Examples:
   kestiro recover capture --postgres "$DATABASE_URL" --tables orders,customers
   kestiro recover capture --mysql "mysql://app:secret@db.internal/shop?tls=true"
   kestiro recover capture --sqlite ./app.db --keep 14d
+  kestiro recover capture --sqlite ./data/app.db --name main --move
   kestiro recover capture --postgres "$DATABASE_URL" --check "stock never negative=SELECT id FROM products WHERE stock < 0"
   kestiro recover capture --postgres "$DATABASE_URL" --money "orders:amount=total_cents,currency=currency,customer=customer_id,status=status,paid=paid|captured"
 
@@ -31,8 +35,9 @@ Flags:
       --keep string                  undo window: how long change history is kept (default 30d)
       --method string                how changes are recorded: triggers (default), log (PostgreSQL only: read the database's own log) or auto (log where it is possible)
       --money stringArray            money columns of a table: TABLE:amount=COL,unit=minor|major,currency=COL,customer=COL,status=COL,paid=a|b (repeatable)
+      --move                         the database that --name stands for was moved or renamed: record it at the place given now
       --mysql string                 MySQL or MariaDB connection URL: mysql://user:password@host:3306/database?tls=true
-      --name string                  a short name for this database (default main)
+      --name string                  a short name for this database (default: the name it already has, otherwise main)
       --personal-data strings        extra columns that hold personal data
       --postgres string              PostgreSQL connection URL
       --sqlite string                SQLite database file

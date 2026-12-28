@@ -36,6 +36,8 @@ const (
 	KindVerify    = "verify"
 	KindScan      = "scan"
 	KindBenchmark = "benchmark"
+	// KindThread is one answer in a thread that runs on Kestiro's servers.
+	KindThread = "thread"
 )
 
 // Isolation levels (same numbers as sandbox.Level).
@@ -160,6 +162,8 @@ type Job struct {
 	Proof             *ProofTest  `json:"proof,omitempty"`
 	Finding           *FindingRef `json:"finding,omitempty"`
 	CloneHosts        []string    `json:"clone_hosts,omitempty"`
+	// Thread is what a thread job answers.
+	Thread *ThreadTask `json:"thread,omitempty"`
 	// Egress is empty: the sandbox has no network.
 	Egress []string `json:"egress,omitempty"`
 	// InstallPackages asks for the project's packages to be installed in a
@@ -250,6 +254,7 @@ const (
 	OutcomeNotReproduced = "not_reproduced"
 	OutcomeFindings      = "findings"
 	OutcomeCompleted     = "completed"
+	OutcomeAnswered      = "answered"
 	OutcomeCancelled     = "cancelled"
 	OutcomeTimedOut      = "timed_out"
 	OutcomeNotVerified   = "repository_not_verified"
@@ -266,6 +271,8 @@ type ResultRequest struct {
 	Sandbox  *SandboxInfo    `json:"sandbox,omitempty"`
 	Findings []Finding       `json:"findings,omitempty"`
 	Summary  json.RawMessage `json:"summary,omitempty"`
+	// Thread is the answer of a thread job.
+	Thread *ThreadResult `json:"thread,omitempty"`
 	// Evidence is the signed bundle of a reproduction: file name -> bytes.
 	Evidence map[string][]byte `json:"evidence,omitempty"`
 	// Misuse is what the worker saw when a job used the server for

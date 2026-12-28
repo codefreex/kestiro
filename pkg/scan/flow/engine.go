@@ -58,6 +58,8 @@ type Result struct {
 	Funcs map[string][]Func
 	// Cut counts functions whose budget ran out.
 	Cut int
+	// Unread are the code files that were too large or could not be parsed.
+	Unread []string
 }
 
 // Func says how far one function was followed.
@@ -121,6 +123,8 @@ func Analyze(ctx context.Context, in []Input, opts Options) *Result {
 		if f == nil {
 			if path.Ext(i.Path) == ".properties" && len(i.Text) <= maxFileBytes {
 				e.props[baseName(i.Path)] = readProps(i.Text)
+			} else if LangOf(i.Path) != "" {
+				res.Unread = append(res.Unread, i.Path)
 			}
 			continue
 		}

@@ -39,11 +39,20 @@ type fakeCloud struct {
 	clone    string
 	status   string
 	srv      *httptest.Server
+
+	// model answers a thread's model calls; it runs without the lock.
+	model    func(r *http.Request, req wire.ModelRequest) (int, any)
+	asked    []wire.ModelRequest
+	activity map[string][]wire.ThreadEvent
+	noEvents int // refuse this many event requests first
+	// answered runs, with the lock, when a job has asked whether it goes on.
+	answered func(id string)
+	busy     int // answer 429 to this many results and hand-backs first
 }
 
 func newFakeCloud(t *testing.T) *fakeCloud {
 	f := &fakeCloud{t: t, enroll: "kwe_enroll_once", started: map[string]string{}, logs: map[string][]wire.LogLine{}, results: map[string]wire.ResultRequest{},
-		released: map[string]bool{}, cancel: map[string]string{}, status: "active"}
+		released: map[string]bool{}, cancel: map[string]string{}, status: "active", activity: map[string][]wire.ThreadEvent{}}
 	f.srv = httptest.NewServer(http.HandlerFunc(f.serve))
 	t.Cleanup(f.srv.Close)
 	return f
@@ -67,6 +76,10 @@ func problem(w http.ResponseWriter, status int, code string) {
 }
 
 func (f *fakeCloud) serve(w http.ResponseWriter, r *http.Request) {
+	if id, ok := strings.CutSuffix(strings.TrimPrefix(r.URL.Path, "/api/v1/workers/jobs/"), "/model"); ok {
+		f.serveModel(w, r, id)
+		return
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	body, _ := io.ReadAll(r.Body)
@@ -98,6 +111,9 @@ func (f *fakeCloud) serve(w http.ResponseWriter, r *http.Request) {
 		case "":
 			reason, c := f.cancel[id]
 			ok(wire.StatusResponse{State: "running", Cancel: c, Reason: reason})
+			if f.answered != nil {
+				f.answered(id)
+			}
 		case "start":
 			var req wire.StartRequest
 			_ = json.Unmarshal(body, &req)
@@ -108,7 +124,28 @@ func (f *fakeCloud) serve(w http.ResponseWriter, r *http.Request) {
 			_ = json.Unmarshal(body, &req)
 			f.logs[id] = append(f.logs[id], req.Lines...)
 			ok(map[string]int{"accepted": len(req.Lines)})
-		case "result":
+		case "events":
+			if f.noEvents > 0 {
+				f.noEvents--
+				problem(w, 503, "unavailable")
+				return
+			}
+			var req wire.EventsRequest
+			_ = json.Unmarshal(body, &req)
+			f.activity[id] = append(f.activity[id], req.Events...)
+			w.WriteHeader(204)
+		case "result", "release":
+			if f.busy > 0 {
+				f.busy--
+				w.Header().Set("Retry-After", "1")
+				problem(w, 429, "rate_limited")
+				return
+			}
+			if action == "release" {
+				f.released[id] = true
+				ok(map[string]string{"state": "queued"})
+				return
+			}
 			var req wire.ResultRequest
 			if err := json.Unmarshal(body, &req); err != nil {
 				problem(w, 400, "bad")
@@ -116,9 +153,6 @@ func (f *fakeCloud) serve(w http.ResponseWriter, r *http.Request) {
 			}
 			f.results[id] = req
 			ok(map[string]string{"state": req.Status})
-		case "release":
-			f.released[id] = true
-			ok(map[string]string{"state": "queued"})
 		default:
 			problem(w, 404, "not_found")
 		}
@@ -634,5 +668,78 @@ func TestWorkerRefusesPlainHTTPCloud(t *testing.T) {
 		if _, err := New(Config{CloudURL: u, StateDir: t.TempDir()}); err != nil {
 			t.Errorf("%s: %v", u, err)
 		}
+	}
+}
+
+// TestWorkerReportsWhenCloudIsBusy: "too many requests" is not a refusal. The
+// result of a job, which may have been paid for, is sent again.
+func TestWorkerReportsWhenCloudIsBusy(t *testing.T) {
+	f := newFakeCloud(t)
+	run := &fakeRunner{name: "gvisor", level: sandbox.LevelUserKernel, run: func(context.Context, sandbox.Spec) (sandbox.Result, error) {
+		return sandbox.Result{Stdout: []byte(`{"findings":[]}`)}, nil
+	}}
+	w, _ := newTestWorker(t, f, []sandbox.Runner{run}, &fakeCloner{code: proofCode})
+	f.add(scanJob("b1"))
+	f.busy = 2
+	if _, err := w.RunOnce(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if r, ok := f.result("b1"); !ok || r.Status != "done" {
+		t.Fatalf("result %+v, reported %v", r, ok)
+	}
+
+	// Handing a job back on shutdown is not lost either.
+	started := make(chan struct{})
+	run.run = func(ctx context.Context, _ sandbox.Spec) (sandbox.Result, error) {
+		close(started)
+		<-ctx.Done()
+		return sandbox.Result{}, ctx.Err()
+	}
+	f.add(scanJob("b2"))
+	f.mu.Lock()
+	f.busy = 1
+	f.mu.Unlock()
+	ctx, stop := context.WithCancel(context.Background())
+	done := make(chan error)
+	go func() { done <- w.Run(ctx) }()
+	<-started
+	stop()
+	<-done
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if !f.released["b2"] {
+		t.Fatal("the job was not handed back")
+	}
+}
+
+// TestWorkerStopsWithinASecond: a job stops within a second with the
+// worker's own settings, also when Stop comes right after the job asked.
+func TestWorkerStopsWithinASecond(t *testing.T) {
+	f := newFakeCloud(t)
+	run := &fakeRunner{name: "gvisor", level: sandbox.LevelUserKernel, run: func(ctx context.Context, _ sandbox.Spec) (sandbox.Result, error) {
+		<-ctx.Done()
+		return sandbox.Result{}, ctx.Err()
+	}}
+	var stopped time.Time
+	f.answered = func(id string) {
+		if _, already := f.cancel[id]; !already && f.started[id] != "" {
+			f.cancel[id], stopped = "Stopped.", time.Now()
+		}
+	}
+	w, _ := newTestWorker(t, f, []sandbox.Runner{run}, &fakeCloner{code: proofCode})
+	usual, err := New(Config{CloudURL: f.srv.URL, StateDir: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.cfg.StatusEvery = usual.cfg.StatusEvery
+	f.add(scanJob("j1"))
+	if _, err := w.RunOnce(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if took := time.Since(stopped); took > time.Second {
+		t.Errorf("stopping took %v", took)
+	}
+	if r, _ := f.result("j1"); r.Outcome != wire.OutcomeCancelled {
+		t.Errorf("result %+v", r)
 	}
 }

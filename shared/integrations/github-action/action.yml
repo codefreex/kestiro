@@ -2,7 +2,8 @@
 #
 # Kestiro GitHub Action (composite). See README.md for usage and the safety
 # rules. Every input reaches the scripts through env: and is never written
-# into a run: script, so input text cannot become shell code.
+# into a run: script, so input text cannot become shell code. Actions of
+# others are pinned to a full commit id, with the version beside it.
 
 name: Kestiro security scan
 description: Scan a repository with Kestiro, upload SARIF to code scanning, and optionally review pull requests with inline comments.
@@ -22,11 +23,12 @@ inputs:
     default: "0.1.0"
   public-key:
     description: >-
-      Base64 Ed25519 release public key. When set, checksums.txt.sig must
-      match it before anything is installed. Without it only the archive's
-      SHA-256 in checksums.txt is checked.
+      Base64 Ed25519 public key that must have signed the release
+      (checksums.txt.sig). Without a good signature nothing is installed, and
+      this cannot be turned off. The default is Kestiro's release key; change
+      it only for a release you signed yourself.
     required: false
-    default: ""
+    default: "gazl74dkDGJOyKHAA7qAl87BcCk/51W+M9h5x+ow3F4="
   release-url:
     description: Release folder to download from instead of GitHub releases (a mirror). Must use https.
     required: false
@@ -40,9 +42,13 @@ inputs:
     required: false
     default: "."
   fail-on:
-    description: Fail the job when a Likely or Confirmed finding is at or above this severity (critical, high, medium, low or none).
+    description: Fail the job when a finding at or above this severity (critical, high, medium, low or none) is Likely, Confirmed or reached by untrusted input.
     required: false
     default: high
+  fail-on-unconfirmed:
+    description: Also fail the job on Unconfirmed findings at or above fail-on (true or false).
+    required: false
+    default: "false"
   diff-base:
     description: Only scan files changed since this git ref (for example origin/main). Needs a checkout with that history.
     required: false
@@ -110,7 +116,7 @@ outputs:
     description: Number of results in the SARIF report.
     value: ${{ steps.run.outputs.findings-count }}
   exit-code:
-    description: Kestiro's exit code (0 clean, 1 findings at or above fail-on, 4 partial).
+    description: Kestiro's exit code (0 clean, 1 findings at or above fail-on, 4 partial or a check could not run).
     value: ${{ steps.run.outputs.exit-code }}
 
 runs:
@@ -133,6 +139,7 @@ runs:
         KESTIRO_MODE: ${{ inputs.mode }}
         KESTIRO_PATH: ${{ inputs.path }}
         KESTIRO_FAIL_ON: ${{ inputs.fail-on }}
+        KESTIRO_FAIL_ON_UNCONFIRMED: ${{ inputs.fail-on-unconfirmed }}
         KESTIRO_DIFF_BASE: ${{ inputs.diff-base }}
         KESTIRO_SCOPE: ${{ inputs.scope }}
         KESTIRO_PROFILE: ${{ inputs.profile }}
@@ -141,10 +148,9 @@ runs:
         KESTIRO_MODEL_REVIEW: ${{ inputs.model-review }}
       run: sh "$GITHUB_ACTION_PATH/scripts/run.sh"
 
-    # Pinned to a full commit SHA: github/codeql-action v3.39.7.
     - name: Upload SARIF to code scanning
       if: always() && steps.run.outcome == 'success' && inputs.upload-sarif == 'true' && steps.run.outputs.sarif-file != ''
-      uses: github/codeql-action/upload-sarif@107d1bed955603d0450c957e04541fd3660ec063
+      uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
       with:
         sarif_file: ${{ steps.run.outputs.sarif-file }}
         category: kestiro-${{ inputs.mode }}
@@ -163,10 +169,9 @@ runs:
         GITHUB_TOKEN: ${{ inputs.github-token }}
       run: sh "$GITHUB_ACTION_PATH/scripts/review.sh"
 
-    # Pinned to a full commit SHA: actions/upload-artifact v7.0.2.
     - name: Save the review as an artifact
       if: always() && steps.review.outputs.review-payload != ''
-      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: kestiro-review-${{ github.job }}-${{ strategy.job-index }}
         path: ${{ steps.review.outputs.review-payload }}

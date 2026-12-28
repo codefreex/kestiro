@@ -74,7 +74,7 @@ func TestLookalikeKestiroHooksAreAudited(t *testing.T) {
 		t.Fatalf("only the real hook and the real plugin are Kestiro's: %+v", inv.Hooks)
 	}
 	r := Audit(inv, Options{})
-	if !has(r, want{rule: RuleHookDangerous, agent: agents.ClaudeCode, sev: core.SevHigh}) {
+	if !has(r, want{rule: RuleHookDangerous, agent: agents.ClaudeCode, sev: core.SevCritical}) {
 		t.Errorf("the look-alike hook was not reported: %+v", r.Findings)
 	}
 	plugin := false

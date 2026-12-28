@@ -51,6 +51,9 @@ type Package struct {
 	// Private is true when the lockfile takes it from somewhere else than
 	// the public registry.
 	Private bool `json:"-"`
+	// Import is the module that the code imports when go.mod replaces it with
+	// this one.
+	Import string `json:"-"`
 	// System packages: Installed names the installed packages that come from
 	// this source package, Sources the source package of a binary one.
 	Installed []string `json:"installed,omitempty"`

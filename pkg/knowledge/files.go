@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 )
@@ -67,11 +68,36 @@ func ResolveInside(root, rel string) (string, error) {
 	return real, nil
 }
 
+// RelInside is the name of p, a path from ResolveInside, relative to root and
+// with "/". Both may be written in more than one way (a link, or a short
+// Windows name such as RUNNER~1), so the real root is tried too.
+func RelInside(root, p string) (string, error) {
+	abs, err := filepath.Abs(root)
+	if err != nil {
+		return "", err
+	}
+	roots := []string{abs}
+	if real, err := filepath.EvalSymlinks(abs); err == nil && real != abs {
+		roots = append(roots, real)
+	}
+	for _, r := range roots {
+		rel, err := filepath.Rel(r, p)
+		if err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+			return filepath.ToSlash(rel), nil
+		}
+	}
+	return "", ErrOutsideProject
+}
+
 // FileDocs walks dir (inside root) and returns its text files as chunks with
 // paths relative to root. Links are not followed; binary and very large
 // files are skipped.
 func (x *Index) FileDocs(ctx context.Context, root, dir string) ([]Doc, error) {
-	absRoot, err := filepath.Abs(root)
+	// A walk does not follow a link, not even the folder it starts at.
+	if real, err := filepath.EvalSymlinks(dir); err == nil {
+		dir = real
+	}
+	base, err := RelInside(root, dir)
 	if err != nil {
 		return nil, err
 	}
@@ -109,12 +135,12 @@ func (x *Index) FileDocs(ctx context.Context, root, dir string) ([]Doc, error) {
 		if err != nil || bytes.IndexByte(b, 0) >= 0 {
 			return nil
 		}
-		rel, err := filepath.Rel(absRoot, p)
+		rel, err := filepath.Rel(dir, p)
 		if err != nil {
 			return nil
 		}
 		files++
-		docs = append(docs, ChunkText(filepath.ToSlash(rel), string(b))...)
+		docs = append(docs, ChunkText(path.Join(base, filepath.ToSlash(rel)), string(b))...)
 		return nil
 	})
 	if err != nil {

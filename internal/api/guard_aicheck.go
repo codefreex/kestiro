@@ -6,9 +6,20 @@ import (
 	"context"
 
 	"github.com/codefreex/kestiro/pkg/budget"
+	"github.com/codefreex/kestiro/pkg/guard"
 	"github.com/codefreex/kestiro/pkg/guard/aicheck"
 	"github.com/codefreex/kestiro/pkg/guard/engine"
 )
+
+// watchGuardRuntime keeps a Guard the console opened current until the server
+// closes, and Close waits until what its checks learned is written.
+func (s *Server) watchGuardRuntime(rt *guard.Runtime) {
+	if s.runCtx.Err() != nil {
+		return
+	}
+	s.wg.Add(1)
+	go func() { defer s.wg.Done(); rt.Watch(s.runCtx) }()
+}
 
 // guardResultCheck builds Guard's optional AI check for the tools the console
 // calls itself. It is nil unless the user turned it on in the settings file.

@@ -35,19 +35,30 @@ type Watcher interface {
 
 // RunWatcher is told about calls that are about to run.
 type RunWatcher interface {
-	Ran(c *Call, d *Decision, now time.Time)
+	Ran(c *Call, set *policy.Set, d *Decision, now time.Time)
 }
 
 // RefusedWatcher is told about calls that did not run: refused, or held and
 // not approved.
 type RefusedWatcher interface {
-	Refused(c *Call, d *Decision, now time.Time)
+	Refused(c *Call, set *policy.Set, d *Decision, now time.Time)
 }
 
-// ResultWatcher sees a result before the agent does. It returns the result
-// to go on with (usually the same) and what it noticed.
+// ResultWatcher sees a result before the agent does (or after it, when
+// Call.Done is set). It returns the result to go on with (usually the same)
+// and what it noticed.
 type ResultWatcher interface {
 	Saw(ctx context.Context, c *Call, set *policy.Set, result []byte) ([]byte, []Notice)
+}
+
+// watchedSet is the policy the watchers go by: an agent a person set to watch
+// only is told about, never held.
+func (e *Engine) watchedSet(agent string) *policy.Set {
+	set := e.policySet(agent)
+	if e.AgentMode != nil && set.Enforcing() && e.AgentMode(agent) == policy.Monitor {
+		return set.Monitored()
+	}
+	return set
 }
 
 // React builds a notice from the reactions of the policy's layers. ok is

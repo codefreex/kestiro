@@ -232,7 +232,9 @@ func (l *linter) lintLimits(v *yaml.Node) {
 		case "usd_per_day":
 			l.number(val, p, false)
 		case "calls_per_minute", "identical_call_repeat", "tokens_per_day":
-			l.number(val, p, true)
+			if _, ok := l.number(val, p, true); ok && k.Value == "tokens_per_day" {
+				l.add(val, SevWarning, p, "counts model answers that pass through Guard (the proxy, the gateway or guard run); a coding agent with Guard's hooks talks to its model directly, so its own tokens are not counted")
+			}
 		case "money_moved":
 			l.lintMoneyLimits(val)
 		default:
@@ -427,11 +429,28 @@ func (l *linter) lintDetect(v *yaml.Node) {
 		case "bulk_pii_threshold":
 			l.number(val, p, true)
 		case "unusual_behavior", "conflicts", "unseen_ids", "memory":
-			if !Reaction(val.Value).Valid() {
+			r := Reaction(val.Value)
+			if !r.Valid() {
 				l.add(val, SevError, p, "%q is not valid (use off, alert, hold or block)", val.Value)
+			} else if r != ReactOff {
+				l.detectLimits(k.Value, r, val, p)
 			}
 		default:
 			l.add(k, SevError, p, "unknown key (use injection_threshold, bulk_pii_threshold, unusual_behavior, conflicts, unseen_ids or memory)")
+		}
+	}
+}
+
+// detectLimits says what a check cannot do, so that nobody relies on more.
+func (l *linter) detectLimits(name string, r Reaction, v *yaml.Node, p string) {
+	switch name {
+	case "unusual_behavior":
+		l.add(v, SevWarning, p, "first learns what an agent normally does (at least %d days and %d calls); until then nothing is unusual, and only a clear change is held or blocked", LearnDays, LearnCalls)
+	case "unseen_ids":
+		l.add(v, SevWarning, p, "Guard does not see what a person tells the agent, so an id that a person gave is noticed as well")
+	case "memory":
+		if r != ReactAlert {
+			l.add(v, SevWarning, p, "with a coding agent's hooks, what it reads from its memory can only be reported, not taken out; what a memory tool or a file tool saves is checked, but not a shell command that writes such a file")
 		}
 	}
 }
@@ -448,6 +467,15 @@ func (l *linter) lintBrowser(v *yaml.Node) {
 		case "allowed_sites", "blocked_sites":
 			if val.Kind != yaml.SequenceNode {
 				l.add(val, SevError, p, "must be a list of sites, for example [example.com]")
+			} else if len(val.Content) > 0 {
+				for _, e := range val.Content {
+					if err := checkSite(e.Value); err != nil {
+						l.add(e, SevError, p, "%s", err)
+					}
+				}
+				l.add(val, SevWarning, p, "covers browser tools; a shell command or a tool that fetches pages without a browser can still reach other sites")
+			} else if k.Value == "allowed_sites" {
+				l.add(val, SevError, p, noAllowedSites)
 			}
 		case "forms", "payments", "sign_ins", "downloads", "uploads", "clipboard", "scripts":
 			switch Action(val.Value) {
@@ -461,7 +489,9 @@ func (l *linter) lintBrowser(v *yaml.Node) {
 			}
 		case "screenshots":
 			switch val.Value {
-			case ScreenshotsShow, ScreenshotsMask, ScreenshotsWithhold:
+			case ScreenshotsShow:
+			case ScreenshotsMask, ScreenshotsWithhold:
+				l.add(val, SevWarning, p, "with a coding agent's hooks the agent has a picture before Guard sees it, so it is not changed there")
 			default:
 				l.add(val, SevError, p, "%q is not valid (use show, mask or withhold)", val.Value)
 			}

@@ -174,6 +174,13 @@ func (b *Backup) check(ctx context.Context, e *Engine) error {
 		}
 		b.Folder = abs
 	}
+	if b.Holds == HoldsFiles && b.Protects != "" { // the test may run from another folder later
+		if st, err := os.Stat(b.Protects); err == nil && st.IsDir() {
+			if b.Protects, err = filepath.Abs(b.Protects); err != nil {
+				return err
+			}
+		}
+	}
 	if b.Storage != "" {
 		if _, err := e.bucket(ctx, b.Storage); err != nil {
 			return err

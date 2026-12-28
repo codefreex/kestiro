@@ -4,9 +4,9 @@ package detect
 
 import (
 	"context"
-	"crypto/rand"
 	"encoding/base64"
 	"errors"
+	"math/rand"
 	"regexp"
 	"strings"
 	"sync"
@@ -172,14 +172,18 @@ func TestResultText(t *testing.T) {
 	if got := ResultText([]byte(`{"a":"water the plants","a":"fine"}`)); !strings.Contains(got, "water the plants") {
 		t.Errorf("repeated key: %q", got)
 	}
+	// The same picture every time: one in eight holds a word by chance.
 	picture := make([]byte, 300_000)
-	if _, err := rand.Read(picture); err != nil {
-		t.Fatal(err)
-	}
+	rand.New(rand.NewSource(1)).Read(picture)
 	enc := base64.StdEncoding.EncodeToString(picture)
 	got := ResultText([]byte(`[{"type":"image","data":"` + enc + `"},{"type":"text","text":"water the plants"}]`))
 	if len(got) > 300 || !strings.Contains(got, "water the plants") || !strings.Contains(got, "encoded data left out") {
 		t.Errorf("a picture was not left out: %d characters", len(got))
+	}
+	// A word by chance does not keep the whole picture, only what is around it.
+	half := strings.Repeat("Qx7/", 50_000)
+	if got := ResultText([]byte(half + "abcdefghijklmnop" + half)); len(got) > 1000 || !strings.Contains(got, "abcdefghijklmnop") {
+		t.Errorf("a word by chance kept %d characters", len(got))
 	}
 	// Padding cannot pass words off as encoded data.
 	pad := strings.Repeat("Qx7/", 400)

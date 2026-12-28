@@ -655,6 +655,9 @@ type DependencyFacts struct {
 	Advisory  string       `json:"advisory"`
 	Reach     string       `json:"reach"`
 	ReachedAt string       `json:"reached_at,omitempty"`
+	// UpgradeTo is the version the advice names. It is newer than Fixed when
+	// that one still has other known flaws.
+	UpgradeTo string `json:"-"`
 }
 
 // Dependency reads the finding's package and its current state.
@@ -663,7 +666,11 @@ func Dependency(root string, f *findings.Finding) DependencyFacts {
 	name, ver := splitNameVersion(f.Location.Snippet)
 	df.Reported = ver
 	if m := fixedRe.FindStringSubmatch(f.Remediation); m != nil {
-		df.Fixed = strings.TrimRight(m[2], ",.")
+		df.UpgradeTo = strings.TrimRight(m[2], ",.")
+		df.Fixed = df.UpgradeTo
+		if own := deps.AloneFix(f.Remediation); own != "" {
+			df.Fixed = own
+		}
 		if name == "" {
 			name = m[1]
 		}
@@ -671,7 +678,7 @@ func Dependency(root string, f *findings.Finding) DependencyFacts {
 	fsys := os.DirFS(root)
 	pkgs, _ := deps.Discover(fsys, []string{f.Location.File})
 	for _, p := range pkgs {
-		if p.Name == name {
+		if deps.SameName(p.Ecosystem, p.Name, name) {
 			df.Package, df.Found, df.Declared = p, true, p.Version
 			break
 		}

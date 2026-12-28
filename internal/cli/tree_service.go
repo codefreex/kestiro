@@ -16,6 +16,7 @@ import (
 	"github.com/codefreex/kestiro/pkg/assets"
 	"github.com/codefreex/kestiro/pkg/findings"
 	"github.com/codefreex/kestiro/pkg/health"
+	"github.com/codefreex/kestiro/pkg/notify"
 	"github.com/codefreex/kestiro/pkg/outside"
 	"github.com/codefreex/kestiro/pkg/service"
 	"github.com/codefreex/kestiro/pkg/store"
@@ -46,6 +47,11 @@ func newServiceCmd(app *App) *cobra.Command {
 checks for new advisories, checks registered assets from the outside, records
 the daily health score and removes old change history. It needs no
 administrator rights where the operating system allows a per-user service.
+
+Twice a minute it asks every registered and verified web address whether it
+answers. When one goes down it opens a finding and tells you through your
+alert channels, once, and once more when it is back. Certificates and mail
+records are compared with the last check every 6 hours.
 
 Jobs still run only after a person reviewed them. Stop agents still stops
 every agent within a second.`,
@@ -157,6 +163,8 @@ func serviceWatch(ctx context.Context, app *App) {
 	defer intel.Stop()
 	defer out.Stop()
 	defer day.Stop()
+	// Uptime has its own loop: an outage must not wait for a slower check.
+	go serviceUptimeWatch(ctx, app)
 	serviceIntelRound(ctx, app)
 	serviceOutsideRound(ctx, app)
 	serviceHealthRound(ctx, app)
@@ -204,29 +212,61 @@ func serviceIntelRound(ctx context.Context, app *App) {
 	}
 }
 
-func serviceOutsideRound(ctx context.Context, app *App) {
+// serviceMonitor checks registered sites from the outside and tells people
+// through the alert channels.
+func serviceMonitor(ctx context.Context, app *App) (*outside.Monitor, error) {
 	db, err := app.DB(ctx)
 	if err != nil {
-		return
+		return nil, err
 	}
-	reg := assets.New(db)
-	list, err := reg.List(ctx)
+	st, err := fndOpen(ctx, app)
 	if err != nil {
-		app.Infof("outside checks: %v", err)
+		return nil, err
+	}
+	home, err := store.Home()
+	if err != nil {
+		return nil, err
+	}
+	return &outside.Monitor{DB: db, Registry: assets.New(db), Findings: st, Home: home, Logf: app.Infof,
+		Tell: func(ctx context.Context, e notify.Event) error { return tellPeople(ctx, app, e) }}, nil
+}
+
+func serviceUptimeWatch(ctx context.Context, app *App) {
+	if app.Offline {
 		return
 	}
-	mid, _ := assets.MachineID()
-	now := time.Now()
-	for _, a := range list {
-		if ctx.Err() != nil {
+	t := time.NewTicker(outside.UptimeEvery)
+	defer t.Stop()
+	var m *outside.Monitor
+	for {
+		var err error
+		if m == nil {
+			m, err = serviceMonitor(ctx, app)
+		}
+		if err == nil {
+			err = m.Uptime(ctx)
+		}
+		if err != nil && ctx.Err() == nil {
+			app.Infof("uptime checks: %v", err)
+		}
+		select {
+		case <-ctx.Done():
 			return
+		case <-t.C:
 		}
-		if a.StatusAt(now, mid) != assets.StatusVerified || a.Host == "" {
-			continue
-		}
-		if _, err := outside.Inspect(ctx, reg, a, outside.Options{}); err != nil {
-			app.Infof("outside %s: %v", a.Value, err)
-		}
+	}
+}
+
+func serviceOutsideRound(ctx context.Context, app *App) {
+	if app.Offline {
+		return
+	}
+	m, err := serviceMonitor(ctx, app)
+	if err == nil {
+		err = m.Inspect(ctx)
+	}
+	if err != nil && ctx.Err() == nil {
+		app.Infof("outside checks: %v", err)
 	}
 }
 

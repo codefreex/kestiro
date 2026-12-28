@@ -98,7 +98,7 @@ func (p *Profile) Save(home string) error {
 		os.Remove(name)
 		return err
 	}
-	if err := ReplaceFile(name, filepath.Join(home, ProfileFile)); err != nil {
+	if err := core.ReplaceFile(name, filepath.Join(home, ProfileFile)); err != nil {
 		os.Remove(name)
 		return fmt.Errorf("save the Cloud profile: %w", err)
 	}

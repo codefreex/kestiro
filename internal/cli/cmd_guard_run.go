@@ -692,7 +692,7 @@ other than this machine need --tls-cert and --tls-key.`,
 				return err
 			}
 			gatewayProductionNotice(ctx, app, rt.DB)
-			srv := &gateway.Server{GW: gw, Auth: &gateway.StoreAuth{Tokens: gateway.NewTokenStore(rt.DB)}, MCP: mcpUp, HTTP: httpUp, Logf: logf}
+			srv := &gateway.Server{GW: gw, Auth: &gateway.StoreAuth{Tokens: gateway.NewTokenStore(rt.DB), Logf: logf}, MCP: mcpUp, HTTP: httpUp, Logf: logf}
 			ln, err := net.Listen("tcp", listen)
 			if err != nil {
 				return fmt.Errorf("listen on %s: %w", listen, err)
@@ -764,30 +764,43 @@ func newGuardTokensCmd(app *App) *cobra.Command {
 		Short: "Create, list and revoke agent access tokens for the gateway",
 		Long: `Each agent that reaches Guard over the network (the gateway, the database proxy or an SDK on another
 machine) signs in with its own access token. The token names the agent, so policies, stops and sessions
-apply to it. Kestiro keeps only a fingerprint of each token: copy it when it is shown.`,
+apply to it. Kestiro keeps only a fingerprint of each token: copy it when it is shown.
+
+A token works for 30 days, unless you choose another end with --expires. In its last week the list and the
+gateway's log say that it ends soon. Tokens made by older versions of Kestiro have no end.`,
 		Args: grgNoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error { return grgTokensList(cmd, app) },
 	}
-	var agent, team, env, label string
+	var agent, team, env, label, expires string
 	create := &cobra.Command{
 		Use:   "create --agent <name>",
 		Short: "Create an access token for an agent",
-		Args:  grgNoArgs,
+		Example: `  kestiro guard tokens create --agent billing-bot
+  kestiro guard tokens create --agent night-job --expires 7d`,
+		Args: grgNoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if _, err := grgIdentity(agent, team, env, "gateway"); err != nil {
 				return err
+			}
+			ends, err := fndParseExpiry(expires, time.Now())
+			if err != nil {
+				return err
+			}
+			if !ends.After(time.Now()) {
+				return core.Usage("--expires must be later than now: a period (30d, 6w) or a date (2027-01-31)")
 			}
 			productionNotice(app, env, "the agent "+agent)
 			db, err := app.DB(cmd.Context())
 			if err != nil {
 				return err
 			}
-			t, secret, err := gateway.NewTokenStore(db).Create(cmd.Context(), agent, team, env, label, grdActor())
+			t, secret, err := gateway.NewTokenStore(db).CreateUntil(cmd.Context(), agent, team, env, label, grdActor(), ends)
 			if err != nil {
 				return err
 			}
 			return app.Print(map[string]any{"token": t, "secret": secret}, func(w io.Writer) {
 				fmt.Fprintf(w, "Access token for %s (shown once, copy it now):\n\n  %s\n\n", t.Agent, secret)
+				fmt.Fprintf(w, "It works until %s.\n", grdTime(*t.ExpiresAt))
 				fmt.Fprintf(w, "Token id %s. Revoke it with: kestiro guard tokens revoke %s\n", t.ID, t.ID)
 			})
 		},
@@ -796,6 +809,7 @@ apply to it. Kestiro keeps only a fingerprint of each token: copy it when it is 
 	create.Flags().StringVar(&team, "team", "", "the agent's team")
 	create.Flags().StringVar(&env, "env", "", "where the agent runs: lab, staging or production")
 	create.Flags().StringVar(&label, "label", "", "a note to tell tokens apart")
+	create.Flags().StringVar(&expires, "expires", "30d", "when the token stops working: a period (30d, 6w) or a date (2027-01-31)")
 	list := &cobra.Command{
 		Use:   "list",
 		Short: "List access tokens",
@@ -848,18 +862,30 @@ func grgTokensList(cmd *cobra.Command, app *App) error {
 			return
 		}
 		tw := tabwriter.NewWriter(w, 0, 2, 2, ' ', 0)
-		fmt.Fprintln(tw, "ID\tAGENT\tTEAM\tCREATED\tLAST USED\tSTATUS")
+		fmt.Fprintln(tw, "ID\tAGENT\tTEAM\tCREATED\tENDS\tLAST USED\tSTATUS")
+		now, soon := time.Now(), false
 		for _, t := range ts {
-			used, status := "-", "Active"
+			used, status, ends := "-", "Active", "No end"
+			if t.ExpiresAt != nil {
+				ends = grdTime(*t.ExpiresAt)
+			}
 			if t.LastUsedAt != nil {
 				used = grdTime(*t.LastUsedAt)
 			}
-			if t.RevokedAt != nil {
+			switch {
+			case t.RevokedAt != nil:
 				status = "Revoked " + grdTime(*t.RevokedAt)
+			case t.Ended(now):
+				status = "Ended"
+			case t.EndsSoon(now):
+				status, soon = "Ends soon", true
 			}
-			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\n", t.ID, t.Agent, orDash(t.Team), grdTime(t.CreatedAt), used, status)
+			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", t.ID, t.Agent, orDash(t.Team), grdTime(t.CreatedAt), ends, used, status)
 		}
 		tw.Flush()
+		if soon {
+			fmt.Fprintln(w, "\nA token ends within a week. Before that, create a new one for its agent: kestiro guard tokens create --agent <name>")
+		}
 	})
 }
 
@@ -952,7 +978,7 @@ settings (a connection attribute for MySQL) instead of --agent.`,
 					}
 				}}
 			if tokens {
-				o.Auth = &gateway.StoreAuth{Tokens: gateway.NewTokenStore(rt.DB)}
+				o.Auth = &gateway.StoreAuth{Tokens: gateway.NewTokenStore(rt.DB), Logf: logf}
 			}
 			if err := startRecoveryUpkeep(lctx, rt.DB, logf); err != nil {
 				return err

@@ -401,14 +401,23 @@ func (sv *Service) fire(ctx context.Context, s Signal) (out []Run, busy bool) {
 				continue
 			}
 			key := s.Kind + ":" + s.SourceID
-			if seen, err := sv.St.Seen(ctx, j.ID, key); err != nil || seen {
+			if seen, err := sv.St.Seen(ctx, j.ID, key); err != nil {
+				// Not known now; the event waits instead of being lost.
+				sv.logf("scheduled job %s: %v", j.ID, err)
+				busy = true
+				break
+			} else if seen {
 				break
 			}
 			if sv.busy(ctx, j.ID) {
 				busy = true
 				break
 			}
-			if fresh, err := sv.St.MarkSeen(ctx, j.ID, key); err != nil || !fresh {
+			if fresh, err := sv.St.MarkSeen(ctx, j.ID, key); err != nil {
+				sv.logf("scheduled job %s: %v", j.ID, err)
+				busy = true
+				break
+			} else if !fresh {
 				break
 			}
 			// Only checked identifiers go into the instructions; the

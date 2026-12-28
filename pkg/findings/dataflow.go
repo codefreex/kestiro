@@ -21,10 +21,15 @@ import (
 
 func init() {
 	store.Register(component, 4, schemaV4DataFlow)
+	store.Register(component, 6, schemaV6Traced)
 }
 
 const schemaV4DataFlow = `
 ALTER TABLE findings ADD COLUMN data_flow TEXT NOT NULL DEFAULT '';
+`
+
+const schemaV6Traced = `
+ALTER TABLE findings ADD COLUMN traced INTEGER NOT NULL DEFAULT 0;
 `
 
 // Limits on what is stored of one data flow.

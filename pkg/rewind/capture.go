@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"math/rand/v2"
-	"path/filepath"
 	"slices"
 	"sort"
 	"strconv"
@@ -130,36 +129,40 @@ type Target struct {
 	now   func() time.Time
 }
 
-// Open connects to a database. For SQLite dsn is a file path; for
-// PostgreSQL it is a connection URL or keyword string, and for MySQL and
-// MariaDB a URL such as mysql://user:password@host:3306/shop.
+// Open connects to a database. For SQLite dsn is the path of a file that is
+// there already (Open never creates one, see CreateSQLite); for PostgreSQL it
+// is a connection URL or keyword string, and for MySQL and MariaDB a URL such
+// as mysql://user:password@host:3306/shop.
 func Open(ctx context.Context, engine Engine, dsn, name string) (*Target, error) {
 	d, err := dialectFor(engine)
 	if err != nil {
 		return nil, err
 	}
+	src := Source{Engine: engine, DSN: dsn}
 	var db *sql.DB
 	switch engine {
 	case SQLite:
-		path := strings.TrimPrefix(dsn, "sqlite://")
-		if path == "" {
-			return nil, errors.New("give the SQLite database file")
+		if db, err = openSQLite(ctx, dsn, name); err != nil {
+			return nil, err
 		}
-		db, err = sql.Open("sqlite", "file:"+filepath.ToSlash(path)+"?_pragma=busy_timeout(10000)&_pragma=foreign_keys(1)")
 	case Postgres:
 		db, err = sql.Open("pgx", dsn)
 	case MySQL, MariaDB:
 		db, err = openMySQL(dsn)
 	}
 	if err != nil {
-		return nil, fmt.Errorf("open %s database: %s", engine.Label(), redact.String(err.Error()))
+		if src.family() == MySQL && src.passwordEnds() {
+			// Kestiro's own words: what the address lacks.
+			return nil, fmt.Errorf("open %s database: %s", engine.Label(), redact.String(err.Error()))
+		}
+		return nil, src.openErr("open "+engine.Label()+" database", err)
 	}
 	pctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
 	if err := db.PingContext(pctx); err != nil {
 		db.Close()
 		// Driver errors can echo connection details; never show secrets.
-		return nil, fmt.Errorf("connect to the %s database: %s", engine.Label(), redact.String(err.Error()))
+		return nil, src.openErr("connect to the "+engine.Label()+" database", err)
 	}
 	if name == "" {
 		name = string(engine)
@@ -974,4 +977,10 @@ func marks(n int) string {
 		m[i] = "?"
 	}
 	return strings.Join(m, ",")
+}
+
+// HasTables reports whether the database has a table that could be recorded.
+func (t *Target) HasTables(ctx context.Context) (bool, error) {
+	names, err := t.d.listTables(ctx, t.DB)
+	return len(names) > 0, err
 }

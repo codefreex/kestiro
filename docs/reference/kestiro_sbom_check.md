@@ -8,7 +8,8 @@ includes known malicious packages. It also flags names that imitate popular pack
 run code when installed, and licenses that do not fit the project.
 
 Advisory results are cached in ~/.kestiro/cache/osv; with --offline only the cache is used.
-Exit code 1 when a problem is at or above --fail-on (default high).
+Exit code 1 when a problem is at or above --fail-on (default high), and 4 when packages could not be looked
+up because the database did not answer. With --fail-on none neither happens.
 
 Usage:
   kestiro sbom check [path] [flags]

@@ -5,8 +5,9 @@ Generate a software bill of materials and check licenses
 ```text
 Work with the project's software bill of materials (SBOM):
 
-  generate   write a CycloneDX 1.6 or SPDX 2.3 SBOM from the lockfiles, including AI components
-             (model files, models used by name, datasets and MCP servers)
+  generate   write a CycloneDX 1.6 or SPDX 2.3 SBOM from the lockfiles and the exact versions in
+             manifests, including AI components (model files, models used by name, datasets and
+             MCP servers)
   check      check dependencies for known vulnerabilities, malicious or look-alike packages,
              install scripts and license problems
   licenses   list dependency licenses and flag ones that do not fit the project
@@ -14,6 +15,11 @@ Work with the project's software bill of materials (SBOM):
 Supported lockfiles: package-lock.json, pnpm-lock.yaml, yarn.lock, go.mod, go.sum, requirements*.txt,
 poetry.lock, uv.lock, Pipfile.lock, composer.lock, Gemfile.lock, Cargo.lock, pom.xml, gradle.lockfile and
 packages.lock.json.
+
+Without a lockfile, the exact versions in package.json, composer.json, Gemfile, pyproject.toml, Pipfile,
+Cargo.toml, build.gradle(.kts), gradle/libs.versions.toml, .csproj, .fsproj, .vbproj and
+Directory.Packages.props are used. Ranges are not guessed: the output says which files have packages that
+are missing from the result, and how to get their lockfile.
 
 Usage:
   kestiro sbom [command]

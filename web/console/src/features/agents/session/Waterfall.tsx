@@ -1,7 +1,6 @@
-import type { GuardCall } from "../../../api";
-import { waterfallBars } from "./bars";
+import { waterfallBars, type WaterfallCall } from "./bars";
 
-export function Waterfall({ calls, selected, onSelect }: { calls: GuardCall[]; selected?: number; onSelect: (seq: number) => void }) {
+export function Waterfall({ calls, selected, onSelect }: { calls: readonly WaterfallCall[]; selected?: number; onSelect: (seq: number) => void }) {
   const bars = waterfallBars(calls);
   return (
     <ol aria-label="Call timing" className="flex flex-col gap-1">
@@ -15,9 +14,9 @@ export function Waterfall({ calls, selected, onSelect }: { calls: GuardCall[]; s
               onClick={() => onSelect(c.seq)}
             >
               <span className="w-28 shrink-0 truncate font-mono text-[12px] text-text">{c.tool}</span>
-              <span className="relative h-3 min-w-0 flex-1 rounded-full bg-hover">
+              <span className="relative h-3 min-w-0 flex-1 overflow-hidden rounded-full bg-hover">
                 <span
-                  className={`absolute top-0 h-3 rounded-full ${b.slowest ? "bg-high" : "bg-accent"}`}
+                  className={`absolute top-0 h-3 rounded-full ${b.slowest ? "bg-high" : "bg-primary"}`}
                   style={{ left: `${b.left}%`, width: `${b.width}%` }}
                 />
               </span>

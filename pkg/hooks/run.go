@@ -20,6 +20,7 @@ import (
 	"github.com/codefreex/kestiro/pkg/guard/killswitch"
 	"github.com/codefreex/kestiro/pkg/guard/policy"
 	"github.com/codefreex/kestiro/pkg/guard/recorder"
+	"github.com/codefreex/kestiro/pkg/guard/watch"
 	"github.com/codefreex/kestiro/pkg/redact"
 	"github.com/codefreex/kestiro/pkg/store"
 )
@@ -226,7 +227,7 @@ func (r *Runner) Run(ctx context.Context, agentID string, in []byte) (resp Respo
 	out.Decision = d
 	switch d.Action {
 	case policy.Allow:
-		rt.Limiter.Observe(call, d.Money, call.Time)
+		rt.Limiter.ObserveDecision(call, d, call.Time)
 		out.Verdict, out.Status = Verdict{Decision: Allow}, HookAllowed
 	case policy.Deny:
 		out.Verdict, out.Status = Verdict{Decision: Deny, Reason: d.Reason}, HookDenied
@@ -239,6 +240,13 @@ func (r *Runner) Run(ctx context.Context, agentID string, in []byte) (resp Respo
 			}
 		}
 		r.hold(ctx, rt, ad, act, call, wait, &out)
+	}
+	if out.Decision.Action == policy.Allow {
+		rt.Engine.Ran(call, &out.Decision)
+	} else {
+		// When the agent asks its user, the report after the action tells
+		// whether it ran (see finish).
+		rt.Engine.Refused(call, &out.Decision)
 	}
 	r.record(ctx, rt, act, call, &out)
 	return ad.Respond(out.Verdict, act), out
@@ -278,7 +286,7 @@ func (r *Runner) hold(ctx context.Context, rt *hookRuntime, ad *Adapter, act Act
 				out.Decision.Reason = "Approved by " + got.DecidedBy + "."
 				out.ApprovalID = got.ID
 				out.Verdict, out.Status = Verdict{Decision: Allow, Reason: out.Decision.Reason, Approved: true}, HookApproved
-				rt.Limiter.Observe(call, d.Money, call.Time)
+				rt.Limiter.ObserveDecision(call, d, call.Time)
 				return
 			}
 		}
@@ -392,7 +400,7 @@ func (r *Runner) answered(ctx context.Context, rt *hookRuntime, call *engine.Cal
 			out.Decision.RuleID = engine.RuleApproved + ":" + out.Decision.RuleID
 			out.Decision.Reason = "Approved by " + used.DecidedBy + "."
 			out.Verdict, out.Status = Verdict{Decision: Allow, Reason: out.Decision.Reason, Approved: true}, HookApproved
-			rt.Limiter.Observe(call, out.Decision.Money, call.Time)
+			rt.Limiter.ObserveDecision(call, out.Decision, call.Time)
 			return true
 		}
 		why := "Nobody answered in time"
@@ -530,6 +538,27 @@ func (r *Runner) runtime(ctx context.Context, st *State) (*hookRuntime, error) {
 	if err != nil {
 		return nil, err
 	}
+	set, err := r.policies(st, p)
+	if err != nil {
+		return nil, err
+	}
+	// Each call is a process of its own, so counters of limits are kept in
+	// the database; without a limit nothing is written.
+	lim := engine.NewLimiter()
+	if set.HasLimits() {
+		lim = engine.NewSharedLimiter(engine.NewStoreLedger(db))
+	}
+	rt := &hookRuntime{DB: db, Kill: ks, Recorder: recorder.New(db), Approvals: approvals.New(db, approvals.Options{}),
+		Limiter: lim, Set: set, Engine: &engine.Engine{Policy: set, Kill: ks, Limits: lim}}
+	if watch.Wanted(set) {
+		rt.Engine.Watchers = []engine.Watcher{watch.New(db)}
+	}
+	return rt, nil
+}
+
+// policies are the layers for coding agents: the built-in starter and the
+// optional files.
+func (r *Runner) policies(st *State, p guard.Paths) (*policy.Set, error) {
 	starter, err := CompileStarter(st.Mode, st.DeleteThreshold)
 	if err != nil {
 		return nil, fmt.Errorf("built-in coding-agent policy: %w", err)
@@ -545,10 +574,7 @@ func (r *Runner) runtime(ctx context.Context, st *State) (*hookRuntime, error) {
 			layers = append(layers, extra...)
 		}
 	}
-	set := policy.NewSet(layers...)
-	lim := engine.NewLimiter()
-	return &hookRuntime{DB: db, Kill: ks, Recorder: recorder.New(db), Approvals: approvals.New(db, approvals.Options{}),
-		Limiter: lim, Set: set, Engine: &engine.Engine{Policy: set, Kill: ks, Limits: lim}}, nil
+	return policy.NewSet(layers...), nil
 }
 
 func loadExtra(p guard.Paths) ([]*policy.Compiled, error) {
@@ -640,7 +666,8 @@ func (r *Runner) record(ctx context.Context, rt *hookRuntime, a Action, c *engin
 	args, _ := json.Marshal(map[string]any{"agent_tool": a.AgentTool, "event": a.Event, "input": json.RawMessage(nonEmpty(c.RawArgs)),
 		"command": a.Command, "path": a.Path, "url": a.URL, "facts": out.Facts})
 	data, _ := json.Marshal(map[string]any{"status": out.Status, "step": out.Decision.Step, "layer": out.Decision.Layer,
-		"kind": out.Decision.Kind, "approval_id": out.ApprovalID, "agent": a.Agent, "verdict": out.Verdict.Decision, "signals": out.Decision.Signals})
+		"kind": out.Decision.Kind, "approval_id": out.ApprovalID, "agent": a.Agent, "verdict": out.Verdict.Decision, "signals": out.Decision.Signals,
+		"notices": out.Decision.Notices})
 	reason := out.Verdict.Reason
 	if reason == "" {
 		reason = out.Decision.Reason

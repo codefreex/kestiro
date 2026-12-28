@@ -12,7 +12,7 @@ import { proofStatusWords, usePentestProof, type PentestProof, type PentestProof
 export function ProofPlayer({ run, ruleId }: { run: string; ruleId: string }) {
   const query = usePentestProof(run, ruleId);
   return (
-    <div className="mt-4 rounded-lg border border-line bg-surface-2 p-4">
+    <div className="mt-4 rounded-lg border border-border-1 bg-card p-4">
       <QueryState query={query} what="this proof" loadingLabel="Loading the proof…" errorTitle="Could not load this proof">
         {(proof: PentestProof) => <ProofPlayerView proof={proof} />}
       </QueryState>
@@ -36,7 +36,7 @@ export function ProofPlayerView({ proof }: { proof: PentestProof }) {
         </div>
         <span
           className={
-            proof.proof === "valid" ? "text-sm text-success" : proof.proof === "invalid" ? "text-sm text-danger" : "text-sm text-text-2"
+            proof.proof === "valid" ? "text-sm text-success" : proof.proof === "invalid" ? "text-sm text-critical" : "text-sm text-text-2"
           }
         >
           {proofStatusWords[proof.proof]}
@@ -57,7 +57,7 @@ export function ProofPlayerView({ proof }: { proof: PentestProof }) {
                   onClick={() => setI(idx)}
                   className={
                     "size-7 rounded-full border text-xs tabular-nums " +
-                    (idx === i ? "border-primary bg-primary/15 text-text" : "border-line text-text-2 hover:border-primary/60")
+                    (idx === i ? "border-primary bg-primary/15 text-text" : "border-border-1 text-text-2 hover:border-primary/60")
                   }
                 >
                   {idx + 1}
@@ -83,7 +83,7 @@ export function ProofPlayerView({ proof }: { proof: PentestProof }) {
                 </p>
               )}
               {step.response_excerpt && (
-                <pre className="max-h-48 overflow-auto rounded bg-surface-1 p-2 font-mono text-xs text-text">{step.response_excerpt}</pre>
+                <pre className="max-h-48 overflow-auto rounded bg-hover p-2 font-mono text-xs text-text">{step.response_excerpt}</pre>
               )}
             </div>
           )}

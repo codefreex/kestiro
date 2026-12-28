@@ -33,7 +33,7 @@
       "additionalProperties": false,
       "properties": {
         "usd_per_day": { "type": "number", "minimum": 0, "description": "Spending cap for the agent per calendar day, in US dollars." },
-        "tokens_per_day": { "type": "integer", "minimum": 0, "description": "Model tokens the agent may use per calendar day, read from the agent's own usage records or the model provider's answers." },
+        "tokens_per_day": { "type": "integer", "minimum": 0, "description": "Model tokens the agent may use per calendar day, read from the model provider's answers that pass through Guard. What a coding agent uses is not counted." },
         "calls_per_minute": { "type": "integer", "minimum": 0 },
         "identical_call_repeat": { "type": "integer", "minimum": 0, "description": "Identical calls allowed in a row; the next one is blocked." },
         "money_moved": {
@@ -101,10 +101,10 @@
       "properties": {
         "injection_threshold": { "type": "number", "exclusiveMinimum": 0, "maximum": 1, "default": 0.7 },
         "bulk_pii_threshold": { "type": "integer", "minimum": 1, "default": 20 },
-        "unusual_behavior": { "$ref": "#/$defs/reaction", "default": "alert", "description": "The agent does something it does not normally do." },
-        "conflicts": { "$ref": "#/$defs/reaction", "default": "alert", "description": "Two agents change the same thing shortly after each other." },
-        "unseen_ids": { "$ref": "#/$defs/reaction", "default": "alert", "description": "A change names an id that nothing the agent read contains." },
-        "memory": { "$ref": "#/$defs/reaction", "default": "hold", "description": "Instructions are being saved in an agent's memory. hold keeps the entry aside for a person; block refuses it." }
+        "unusual_behavior": { "$ref": "#/$defs/reaction", "default": "off", "description": "The agent does something it does not normally do. Kestiro first learns for 3 days and 50 calls; small changes are only told." },
+        "conflicts": { "$ref": "#/$defs/reaction", "default": "off", "description": "Two agents change the same thing shortly after each other." },
+        "unseen_ids": { "$ref": "#/$defs/reaction", "description": "A change names an id that is in no result the agent got through Kestiro. When it is not set, only the arguments listed in tools.*.ids are looked at, and people are told." },
+        "memory": { "$ref": "#/$defs/reaction", "default": "off", "description": "Instructions are being saved in an agent's memory. A tool marked with memory is told about when this is not set. hold keeps the entry aside for a person; block refuses it." }
       }
     },
     "browser": {
@@ -112,7 +112,7 @@
       "additionalProperties": false,
       "description": "What an agent that drives a browser or a desktop may do.",
       "properties": {
-        "allowed_sites": { "type": "array", "items": { "type": "string" }, "description": "The only sites the agent may open. A site covers its subdomains." },
+        "allowed_sites": { "type": "array", "minItems": 1, "items": { "type": "string" }, "description": "The only sites the agent may open. A site covers its subdomains." },
         "blocked_sites": { "type": "array", "items": { "type": "string" } },
         "forms": { "$ref": "#/$defs/browserAction", "default": "allow" },
         "payments": { "$ref": "#/$defs/browserAction", "default": "deny" },

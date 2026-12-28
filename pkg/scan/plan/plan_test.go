@@ -81,3 +81,40 @@ func TestPlan_TextAndSkips(t *testing.T) {
 		}
 	}
 }
+
+// TestREQ_WP3_PlanNamesTheFilesThatAreRead: what the plan names is what the
+// scan reads packages from, and nothing else.
+func TestREQ_WP3_PlanNamesTheFilesThatAreRead(t *testing.T) {
+	for _, c := range []struct {
+		file string
+		read bool
+	}{
+		{"build.gradle.kts", true}, {"gradle/libs.versions.toml", true}, {"composer.json", true}, {"Gemfile", true}, {"Pipfile", true}, {"Directory.Packages.props", true},
+		{"app.fsproj", true}, {"bun.lock", true}, {"gradle.lockfile", true}, {"requirements-dev.txt", true},
+		{"mix.lock", false}, {"pubspec.lock", false}, {"requirements.md", false}, {"test/package.json", false}, {"settings.gradle", false},
+	} {
+		p, err := Make(project(t, map[string]string{c.file: "x\n"}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range p.Modules {
+			if m.Kind == scan.KindDeps && (m.Run != c.read || c.read && m.Reason != "found "+c.file) {
+				t.Errorf("%s: %+v", c.file, m)
+			}
+		}
+	}
+}
+
+// TestREQ_WP3_PlanKnowsListsByTheirFolder: requirements/base.txt is a package
+// list because of its folder, and notes/base.txt is not one.
+func TestREQ_WP3_PlanKnowsListsByTheirFolder(t *testing.T) {
+	for file, want := range map[string]string{"requirements/base.txt": "secrets,deps", "api/requirements/base.in": "secrets,deps", "notes/base.txt": "secrets"} {
+		p, err := Make(project(t, map[string]string{file: "django==3.2.0\n"}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := kinds(p); got != want {
+			t.Errorf("%s: kinds %s, want %s", file, got, want)
+		}
+	}
+}

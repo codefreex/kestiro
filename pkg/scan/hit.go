@@ -34,8 +34,14 @@ type Hit struct {
 	DataFlow    []string                `json:"data_flow,omitempty"`
 	Context     findings.ContextFactors `json:"context"`
 	References  []string                `json:"references,omitempty"`
+	// Aliases are other names of the advisory in RuleID.
+	Aliases []string `json:"-"`
 	// Source names the analyzer that produced the hit (for model review).
 	Source string `json:"-"`
+	// Traced says that the data-flow engine followed untrusted input over
+	// every step to this line. A line that only matches a pattern never
+	// sets it, also when DataFlow names where a value came from.
+	Traced bool `json:"traced,omitempty"`
 }
 
 // finish fills defaults from the rule and cleans the snippet.
@@ -132,9 +138,11 @@ func (h *Hit) Input() findings.Input {
 			Location:    core.Location{File: h.File, StartLine: h.Line, EndLine: h.EndLine, Snippet: h.Snippet},
 			Remediation: h.Remediation, References: h.References,
 		},
+		Aliases:    h.Aliases,
 		CVSSVector: h.CVSS,
 		Context:    h.Context,
 		DataFlow:   h.DataFlow,
+		Traced:     h.Traced,
 		Source:     findings.SystemActor,
 	}
 }
@@ -172,7 +180,15 @@ func dedupe(hs []Hit) []Hit {
 		if i, ok := best[k]; ok {
 			o := out[i]
 			if h.Severity.Rank() > o.Severity.Rank() || (h.Severity == o.Severity && h.Label == core.LabelLikely && o.Label == core.LabelLead) {
-				out[i] = h
+				h, o = o, h
+				out[i] = o
+			}
+			if h.Traced && !o.Traced {
+				// The way the input takes stays known, whichever hit stays.
+				out[i].Traced = true
+				if len(o.DataFlow) == 0 {
+					out[i].DataFlow = h.DataFlow
+				}
 			}
 			continue
 		}

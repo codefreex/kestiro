@@ -6,8 +6,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
-	"strings"
 	"time"
 
 	"github.com/codefreex/kestiro/pkg/redact"
@@ -159,12 +157,6 @@ func checkDatabase(ctx context.Context, s Source) Checkup {
 	ctx, cancel := context.WithTimeout(ctx, checkupWait)
 	defer cancel()
 	bad := func(err error) Checkup { return Checkup{Problem: redact.String(err.Error())} }
-	if s.Engine == SQLite {
-		// Opening a file that is gone would create an empty one.
-		if _, err := os.Stat(strings.TrimPrefix(s.DSN, "sqlite://")); err != nil {
-			return bad(errors.New("the database file cannot be read"))
-		}
-	}
 	t, err := Open(ctx, s.Engine, s.DSN, s.Name)
 	if err != nil {
 		return bad(err)

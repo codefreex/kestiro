@@ -360,6 +360,15 @@ func (r *Registry) event(ctx context.Context, assetID, action, target, detail st
 		fmtTime(r.now()), assetID, action, redact.String(target), redact.String(detail))
 }
 
+// refusedToday reports whether the history has a refusal of target for the
+// same reason from the last 24 hours.
+func (r *Registry) refusedToday(ctx context.Context, target string, reason Reason) bool {
+	var n int
+	err := r.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM asset_events WHERE action='refused' AND target=? AND at>? AND substr(detail,1,?)=?)`,
+		redact.String(target), fmtTime(r.now().Add(-24*time.Hour)), len(reason)+1, string(reason)+":").Scan(&n)
+	return err == nil && n > 0
+}
+
 // Events returns the newest history entries first.
 func (r *Registry) Events(ctx context.Context, limit int) ([]Event, error) {
 	if limit <= 0 {

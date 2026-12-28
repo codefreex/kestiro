@@ -183,6 +183,9 @@ func importBlock(text string) string {
 
 // sites lists where the project's code imports p, in file order.
 func (ix *ImportIndex) sites(p Package) []importSite {
+	if p.Import != "" {
+		p.Name = p.Import
+	}
 	m := ix.byEco[p.Ecosystem]
 	var pred func(n string) bool
 	switch p.Ecosystem {
@@ -324,6 +327,9 @@ func (ix *ImportIndex) ReachAdvisory(p Package, a Advisory) Reach {
 	}
 	if p.Ecosystem == Go && p.Name == "stdlib" {
 		return ix.reachStdlib(a)
+	}
+	if p.Import != "" {
+		p.Name = p.Import
 	}
 	sites := ix.sites(p)
 	if len(sites) == 0 {

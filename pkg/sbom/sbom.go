@@ -1,7 +1,7 @@
 // Kestiro Copyright 2026. Licensed under the Apache License, Version 2.0.
 
 // Package sbom builds software bills of materials (DET-006): CycloneDX 1.6
-// and SPDX 2.3 JSON from the project's lockfiles, including AI components
+// and SPDX 2.3 JSON from the project's lockfiles and manifests, including AI components
 // (model files, models used through an API, datasets and MCP servers), and
 // checks dependency licences against the project's own licence.
 package sbom
@@ -51,9 +51,12 @@ type Doc struct {
 	ProjectLicense string         `json:"project_license,omitempty"`
 	Packages       []deps.Package `json:"packages"`
 	AI             []AIComponent  `json:"ai_components"`
-	Created        time.Time      `json:"created"`
-	ToolVersion    string         `json:"tool_version"`
-	serial         string
+	// Open lists the files with packages that are not in the bill, because no
+	// exact version of them is written down.
+	Open        []deps.Open `json:"dependencies_not_checked,omitempty"`
+	Created     time.Time   `json:"created"`
+	ToolVersion string      `json:"tool_version"`
+	serial      string
 }
 
 // New assembles a document. Duplicate package versions found in several

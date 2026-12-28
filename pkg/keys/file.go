@@ -254,7 +254,7 @@ func atomicWrite(path string, b []byte) error {
 	if err := tmp.Close(); err != nil {
 		return fmt.Errorf("write key file: %w", err)
 	}
-	if err := os.Rename(name, path); err != nil {
+	if err := core.ReplaceFile(name, path); err != nil {
 		return fmt.Errorf("replace key file: %w", err)
 	}
 	_ = os.Chmod(path, 0o600)

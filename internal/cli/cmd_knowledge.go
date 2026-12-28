@@ -183,7 +183,11 @@ func newKnowledgeAddCmd(app *App) *cobra.Command {
 			}
 			rel := args[0]
 			if filepath.IsAbs(rel) {
-				if r, err := filepath.Rel(ke.project.Root, rel); err == nil {
+				full := rel
+				if real, err := filepath.EvalSymlinks(full); err == nil {
+					full = real
+				}
+				if r, err := knowledge.RelInside(ke.project.Root, full); err == nil {
 					rel = r
 				}
 			}
@@ -191,10 +195,11 @@ func newKnowledgeAddCmd(app *App) *cobra.Command {
 			if err != nil {
 				return core.Usage("choose a folder inside the project (%s)", ke.project.Root)
 			}
-			realRoot, _ := filepath.EvalSymlinks(ke.project.Root)
-			r, _ := filepath.Rel(realRoot, dir)
-			r = filepath.ToSlash(r)
-			if r == "." || r == "" {
+			r, err := knowledge.RelInside(ke.project.Root, dir)
+			if err != nil {
+				return core.Usage("choose a folder inside the project (%s)", ke.project.Root)
+			}
+			if r == "." {
 				return core.Usage("the whole project is already indexed; choose a folder inside it")
 			}
 			src, err := ke.kx.EnsureSource(cmd.Context(), ke.project.ID, knowledge.KindDocuments, label, r)

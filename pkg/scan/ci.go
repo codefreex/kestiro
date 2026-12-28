@@ -104,7 +104,7 @@ func ciAnalyzer(rc *runCtx) []Hit {
 	owner := ownerOf(rc.src.fsys)
 	for _, f := range rc.files {
 		check := pipelineOf(f.Rel)
-		if check == nil {
+		if check == nil || !rc.reports(f.Rel) {
 			continue
 		}
 		b, err := rc.src.text(f.Rel)

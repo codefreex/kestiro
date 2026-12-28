@@ -554,6 +554,7 @@ func (l *Local) beforeIn(ctx context.Context, call FileCall, src StoreSource, na
 	if err != nil {
 		return err
 	}
+	named = f.withSides(named)
 	whole := false
 	for _, id := range named {
 		if id == "" { // the folder itself

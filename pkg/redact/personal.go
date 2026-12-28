@@ -41,71 +41,77 @@ const (
 	nameLabel = `(?i:\b(?:full|first|last|given|family|middle|maiden|legal|customer|client|patient|employee|contact|holder|card[ _\-]?holder|account[ _\-]?holder|account[ _\-]?owner|recipient|beneficiary|passenger|guest|student|guardian|spouse|author|sender|signatory|emergency[ _\-]?contact|next[ _\-]?of[ _\-]?kin)[ _\-]?name|\bsurname|\bforename|\bcard[ _\-]?holder|\bbeneficiary|\bnext of kin)`
 )
 
+// nameStarts are the first words of nameLabel.
+var nameStarts = []string{"full", "first", "last", "given", "family", "middle", "maiden", "legal", "customer", "client", "patient", "employee", "contact",
+	"holder", "card", "account", "recipient", "beneficiary", "passenger", "guest", "student", "guardian", "spouse", "author", "sender", "signatory",
+	"emergency", "next", "surname", "forename"}
+
 var (
-	ipv6Re = regexp.MustCompile(`(?i)[0-9a-f]{0,4}(?::[0-9a-f]{0,4}){2,7}(?:(?:\d{1,3}\.){3}\d{1,3})?`)
+	ipv6Re = within(`(?i)[0-9a-f]{0,4}(?::[0-9a-f]{0,4}){2,7}(?:(?:\d{1,3}\.){3}\d{1,3})?`, 0, ":")
 
 	// +<country code> and groups: +44 20 7946 0958, +1 (415) 555-2671.
-	phoneIntl = regexp.MustCompile(`\+\d{1,3}[ .\-]?(?:\(\d{1,4}\)[ .\-]?)?\d{1,5}(?:[ .\-]?\d{2,5}){1,4}`)
+	phoneIntl = within(`\+\d{1,3}[ .\-]?(?:\(\d{1,4}\)[ .\-]?)?\d{1,5}(?:[ .\-]?\d{2,5}){1,4}`, 4, "+")
 	// North American numbers with their area code: (415) 555-2671.
-	phoneNANP = regexp.MustCompile(`(?:1[ .\-])?(?:\([2-9]\d{2}\)[ ]?|[2-9]\d{2}[ .\-])[2-9]\d{2}[ .\-]\d{4}`)
+	phoneNANP = within(`(?:1[ .\-])?(?:\([2-9]\d{2}\)[ ]?|[2-9]\d{2}[ .\-])[2-9]\d{2}[ .\-]\d{4}`, 10, "")
 	// National numbers with a leading zero, written in groups: 020 7946 0958.
-	phoneZero = regexp.MustCompile(`0[1-9]\d{0,3}[ \-]\d{3,4}[ \-]\d{3,4}`)
+	phoneZero = within(`0[1-9]\d{0,3}[ \-]\d{3,4}[ \-]\d{3,4}`, 8, "0")
 	// Any number the text itself calls a phone number.
-	phoneNamed = regexp.MustCompile(`(?i)\b(?:phone|mobile|telephone|tel|cell|cellphone|fax|whats[ _\-]?app|landline|msisdn)(?:[ _\-]?(?:number|num|no|nr))?\b\.?["'\x60]?\s*[:=]\s*["'\x60]?(\+?\(?\d[\d \-().]{5,18}\d)`)
+	phoneNamed = starting(`(?i)\b(?:phone|mobile|telephone|tel|cell|cellphone|fax|whats[ _\-]?app|landline|msisdn)(?:[ _\-]?(?:number|num|no|nr))?\b\.?["'\x60]?\s*[:=]\s*["'\x60]?(\+?\(?\d[\d \-().]{5,18}\d)`, "phone", "mobile", "tel", "cell", "fax", "whats", "landline", "msisdn")
 
-	ssnRe = regexp.MustCompile(`\d{3}-\d{2}-\d{4}`)
+	ssnRe = within(`\d{3}-\d{2}-\d{4}`, 9, "-")
 	// IBAN, with or without spaces between groups of four.
-	ibanRe = regexp.MustCompile(`[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,3})?`)
+	ibanRe = within(`[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,3})?`, 2, "")
 
-	nameQuoted = regexp.MustCompile(nameLabel + `["'\x60]?\s*(?::|=>|=)\s*["'\x60]([\p{L}][^"\x60\n\r<>{}$%]{0,60}?)["'\x60]`)
-	nameBare   = regexp.MustCompile(nameLabel + `\s*[:=][ \t]*(` + nameWords + `)`)
+	nameQuoted = starting(nameLabel+`["'\x60]?\s*(?::|=>|=)\s*["'\x60]([\p{L}][^"\x60\n\r<>{}$%]{0,60}?)["'\x60]`, nameStarts...)
+	nameBare   = starting(nameLabel+`\s*[:=][ \t]*(`+nameWords+`)`, nameStarts...)
 	// People named by their role: "Customer: Zorah Quill", "Dear Zorah Quill,".
-	nameRole  = regexp.MustCompile(`(?:(?i:\b(?:customer|patient|client|employee|contact|attn|attention|passenger|guest|billed to|bill to|ship to|deliver to|prepared for|signed by|cardholder|insured|claimant|borrower))\s*:[ \t]*|\bDear[ \t]+)(\p{Lu}[\p{L}'’\-]+(?:[ \t]+\p{Lu}\.)?(?:[ \t]+` + nameLink + `\p{Lu}[\p{L}'’\-]+){1,2})`)
-	nameTitle = regexp.MustCompile(`\b(?:Mr|Mrs|Ms|Mx|Dr|Prof|Herr|Frau|Señor|Señora|Monsieur|Madame|Shri|Smt)\.?[ \t]+(\p{Lu}[\p{L}'’\-]+(?:[ \t]+\p{Lu}\.)?(?:[ \t]+\p{Lu}[\p{L}'’\-]+){0,2})`)
+	nameRole  = starting(`(?:(?i:\b(?:customer|patient|client|employee|contact|attn|attention|passenger|guest|billed to|bill to|ship to|deliver to|prepared for|signed by|cardholder|insured|claimant|borrower))\s*:[ \t]*|\bDear[ \t]+)(\p{Lu}[\p{L}'’\-]+(?:[ \t]+\p{Lu}\.)?(?:[ \t]+`+nameLink+`\p{Lu}[\p{L}'’\-]+){1,2})`, "customer", "patient", "client", "employee", "contact", "att", "passenger", "guest", "bill", "ship", "deliver", "prepared", "signed", "cardholder", "insured", "claimant", "borrower", "dear")
+	nameTitle = starting(`\b(?:Mr|Mrs|Ms|Mx|Dr|Prof|Herr|Frau|Señor|Señora|Monsieur|Madame|Shri|Smt)\.?[ \t]+(\p{Lu}[\p{L}'’\-]+(?:[ \t]+\p{Lu}\.)?(?:[ \t]+\p{Lu}[\p{L}'’\-]+){0,2})`, "mr", "ms", "mx", "dr", "prof", "herr", "frau", "señor", "monsieur", "madame", "shri", "smt")
 )
 
 // personal finds personal data that the pattern list misses: phone numbers,
 // people's names, national identity and bank account numbers.
-func personal(s, lower string, skip map[Kind]bool) []Match {
+func personal(t *text, skip map[Kind]bool) []Match {
 	var ms []Match
 	add := func(k Kind, a, b int) {
 		if !skip[k] && b > a {
 			ms = append(ms, Match{Kind: k, Start: a, End: b})
 		}
 	}
-	if strings.ContainsAny(s, "0123456789") {
-		numbers(s, lower, skip, add)
+	if strings.ContainsAny(t.s, "0123456789") {
+		numbers(t, skip, add)
 	}
 	if !skip[KindName] {
-		names(s, lower, add)
-		tables(s, add)
+		names(t, add)
+		tables(t.s, add)
 	}
 	return ms
 }
 
 // numbers finds phone, national identity and bank account numbers.
-func numbers(s, lower string, skip map[Kind]bool, add func(Kind, int, int)) {
+func numbers(t *text, skip map[Kind]bool, add func(Kind, int, int)) {
+	s := t.s
 	if !skip[KindPhone] {
 		if strings.IndexByte(s, '+') >= 0 {
-			for _, l := range phoneIntl.FindAllStringIndex(s, -1) {
+			for _, l := range phoneIntl.all(t) {
 				if intlPhone(s, l[0], l[1]) {
 					add(KindPhone, l[0], l[1])
 				}
 			}
 		}
-		for _, l := range phoneNANP.FindAllStringIndex(s, -1) {
+		for _, l := range phoneNANP.all(t) {
 			if standsAlone(s, l[0], l[1]) {
 				add(KindPhone, l[0], l[1])
 			}
 		}
-		for _, l := range phoneZero.FindAllStringIndex(s, -1) {
+		for _, l := range phoneZero.all(t) {
 			v := s[l[0]:l[1]]
 			if n := countDigits(v); (n == 10 || n == 11) && standsAlone(s, l[0], l[1]) {
 				add(KindPhone, l[0], l[1])
 			}
 		}
-		if holds(lower, []string{"phone", "mobile", "tel", "cell", "fax", "whats", "landline", "msisdn"}) {
-			for _, l := range phoneNamed.FindAllStringSubmatchIndex(s, -1) {
+		if holds(t.lower, []string{"phone", "mobile", "tel", "cell", "fax", "whats", "landline", "msisdn"}) {
+			for _, l := range phoneNamed.all(t) {
 				if n := countDigits(s[l[2]:l[3]]); n >= 7 && n <= 15 {
 					add(KindPhone, l[2], l[3])
 				}
@@ -113,14 +119,14 @@ func numbers(s, lower string, skip map[Kind]bool, add func(Kind, int, int)) {
 		}
 	}
 	if !skip[KindNationalID] {
-		for _, l := range ssnRe.FindAllStringIndex(s, -1) {
+		for _, l := range ssnRe.all(t) {
 			if standsAlone(s, l[0], l[1]) && ssnValid(s[l[0]:l[1]]) {
 				add(KindNationalID, l[0], l[1])
 			}
 		}
 	}
 	if !skip[KindBank] {
-		for _, l := range ibanRe.FindAllStringIndex(s, -1) {
+		for _, l := range ibanRe.all(t) {
 			if l[0] > 0 && isWord(s[l[0]-1]) {
 				continue
 			}
@@ -132,26 +138,27 @@ func numbers(s, lower string, skip map[Kind]bool, add func(Kind, int, int)) {
 }
 
 // names finds people's names by their label, title, role or first name.
-func names(s, lower string, add func(Kind, int, int)) {
-	if holds(lower, []string{"name", "holder", "beneficiary", "kin"}) {
-		labelledNames(s, add)
+func names(t *text, add func(Kind, int, int)) {
+	if holds(t.lower, []string{"name", "holder", "beneficiary", "kin"}) {
+		labelledNames(t, add)
 	}
-	if holds(lower, []string{":", "dear"}) {
-		titledNames(s, nameRole, add)
+	if holds(t.lower, []string{":", "dear"}) {
+		titledNames(t, nameRole, add)
 	}
-	if holds(s, []string{"Mr", "Ms", "Mx", "Dr", "Prof", "Herr", "Frau", "Señor", "Monsieur", "Madame", "Shri", "Smt"}) {
-		titledNames(s, nameTitle, add)
+	if holds(t.s, []string{"Mr", "Ms", "Mx", "Dr", "Prof", "Herr", "Frau", "Señor", "Monsieur", "Madame", "Shri", "Smt"}) {
+		titledNames(t, nameTitle, add)
 	}
-	knownNames(s, add)
+	knownNames(t.s, add)
 }
 
-func labelledNames(s string, add func(Kind, int, int)) {
-	for _, l := range nameQuoted.FindAllStringSubmatchIndex(s, -1) {
+func labelledNames(t *text, add func(Kind, int, int)) {
+	s := t.s
+	for _, l := range nameQuoted.all(t) {
 		if nameValue(s[l[2]:l[3]]) {
 			add(KindName, l[2], l[3])
 		}
 	}
-	for _, l := range nameBare.FindAllStringSubmatchIndex(s, -1) {
+	for _, l := range nameBare.all(t) {
 		// firstName: String(...), first_name = Column.of: code, not a name.
 		if l[3] < len(s) && strings.IndexByte("([<!?|&_0123456789", s[l[3]]) >= 0 {
 			continue
@@ -165,8 +172,9 @@ func labelledNames(s string, add func(Kind, int, int)) {
 	}
 }
 
-func titledNames(s string, re *regexp.Regexp, add func(Kind, int, int)) {
-	for _, l := range re.FindAllStringSubmatchIndex(s, -1) {
+func titledNames(t *text, p *search, add func(Kind, int, int)) {
+	s := t.s
+	for _, l := range p.all(t) {
 		if l[3] < len(s) && (s[l[3]] == '_' || s[l[3]] == '(') {
 			continue
 		}
@@ -277,12 +285,13 @@ func ibanEnd(s string, a, b int) int {
 
 // ipv6 finds IPv6 addresses of other machines. They share a kind with IPv4
 // addresses.
-func ipv6(s string) []Match {
+func ipv6(t *text) []Match {
+	s := t.s
 	if strings.Count(s, ":") < 2 {
 		return nil
 	}
 	var ms []Match
-	for _, l := range ipv6Re.FindAllStringIndex(s, -1) {
+	for _, l := range ipv6Re.all(t) {
 		a, b := l[0], l[1]
 		if a > 0 && (isWord(s[a-1]) || s[a-1] == ':' || s[a-1] == '.') || b < len(s) && (isWord(s[b]) || s[b] == ':') {
 			continue

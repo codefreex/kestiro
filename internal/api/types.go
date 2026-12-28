@@ -248,6 +248,7 @@ type FindingSummary struct {
 	Title        string    `json:"title"`
 	Severity     string    `json:"severity"`
 	Label        string    `json:"label"`
+	Traced       bool      `json:"traced,omitempty"`
 	Status       string    `json:"status"`
 	Confidence   float64   `json:"confidence"`
 	ContextScore float64   `json:"context_score"`

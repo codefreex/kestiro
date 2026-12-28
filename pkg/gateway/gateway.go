@@ -327,8 +327,10 @@ func (g *Gateway) SessionFor(ctx context.Context, id Identity, requested string)
 	return s.ID, nil
 }
 
-// EndSessions ends every session this gateway started.
+// EndSessions ends every session this gateway started and writes what the
+// checks still hold in memory. Programs call it before they exit.
 func (g *Gateway) EndSessions(ctx context.Context) {
+	g.rt.Checks.Flush(ctx)
 	g.st.mu.Lock()
 	ids := make([]string, 0, len(g.st.sessions))
 	for id := range g.st.sessions {

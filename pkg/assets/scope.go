@@ -64,6 +64,10 @@ type CheckOptions struct {
 	// Recheck proves ownership again right now (recommended before each live
 	// test); a removed DNS record or file then blocks the test.
 	Recheck bool
+	// Routine marks a check that repeats every few seconds. An allowed one is
+	// not written to the asset history, and a refusal once a day for a reason,
+	// so the history keeps what a person looks for. The rules are the same.
+	Routine bool
 }
 
 // Option sets a CheckOptions field.
@@ -77,6 +81,10 @@ func WithProductionConfirmed() Option { return func(o *CheckOptions) { o.Product
 
 // WithRecheck re-proves ownership before allowing the test.
 func WithRecheck() Option { return func(o *CheckOptions) { o.Recheck = true } }
+
+// WithRoutine keeps a check that repeats every few seconds from filling the
+// asset history.
+func WithRoutine() Option { return func(o *CheckOptions) { o.Routine = true } }
 
 // Decision is a positive scope check. Engines must connect only through
 // DialContext or HTTPClient so the pinned address is used.
@@ -106,10 +114,14 @@ func (r *Registry) ScopeCheck(ctx context.Context, target string, opts ...Option
 	}
 	d, ref := r.scopeCheck(ctx, target, o)
 	if ref != nil {
-		r.event(ctx, "", "refused", redactURL(target), string(ref.Reason)+": "+ref.Msg)
+		if !o.Routine || !r.refusedToday(ctx, redactURL(target), ref.Reason) {
+			r.event(ctx, "", "refused", redactURL(target), string(ref.Reason)+": "+ref.Msg)
+		}
 		return nil, &core.ExitError{Code: core.ExitRefused, Err: ref}
 	}
-	r.event(ctx, d.Asset.ID, "allowed", d.Target.String(), "env="+string(d.Env)+" address="+d.PinnedIP.String())
+	if !o.Routine {
+		r.event(ctx, d.Asset.ID, "allowed", d.Target.String(), "env="+string(d.Env)+" address="+d.PinnedIP.String())
+	}
 	return d, nil
 }
 

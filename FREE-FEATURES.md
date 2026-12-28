@@ -24,15 +24,14 @@ that would try.
 
 ## What a plan is for
 
-The free program is meant for one person: your own coding agents, your own
-computer and repositories, and one test system for Recovery. **Running it for
-production agents or production databases needs a plan or a self-hosted licence.**
-You are asked to keep to that; the program does not enforce it. When something is
-marked as production it prints a note and carries on. Guard, Recovery and Stop
-agents behave exactly the same with and without a plan, also when a payment fails
-or a licence ends.
+**This program is free for every use, production included. No plan is required**,
+whatever the number of people, agents, computers or databases. The Apache License
+2.0 says what you may do with it, and this page takes nothing away from that.
 
-Kestiro Cloud adds what a team needs around the program: shared approvals and
-policies, phone approvals, single sign-on, roles, longer history, hosted runs and
-support. It is a separate product with its own code, and nothing in this folder
-uses that code.
+Kestiro Cloud is a separate product with its own code, and nothing in this folder
+uses that code. A plan of Kestiro Cloud adds what a team often wants around the
+program: support, shared approvals and policies, phone approvals, single sign-on,
+roles, longer history and hosted runs. If you run Kestiro in production you are
+welcome to have a look at it. When something is marked as production, the program
+prints a short note that says so and carries on. Guard, Recovery and Stop agents
+behave exactly the same with and without a plan.

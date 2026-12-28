@@ -364,3 +364,27 @@ func TestGuardInitTakesConfigAsArgument(t *testing.T) {
 		})
 	}
 }
+
+// A coding agent's own spending is not seen, so a cap on it in the file for
+// coding agents says that it does nothing.
+func TestGuardCLISpendingCapOfCodingAgents(t *testing.T) {
+	grdSetup(t)
+	p, err := guard.DefaultPaths()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(p.Dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for name, told := range map[string]bool{"hooks.yaml": true, "policy.yaml": false} {
+		file := filepath.Join(p.Dir, name)
+		if err := os.WriteFile(file, []byte("version: 1\nlimits: {usd_per_day: 5}\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		for _, verb := range []string{"lint", "sign"} {
+			if out, errOut, code := grdRun(t, "guard", "policy", verb, file); code != 0 || strings.Contains(out, "is never reached") != told {
+				t.Errorf("%s %s: %d %s %s", verb, name, code, out, errOut)
+			}
+		}
+	}
+}

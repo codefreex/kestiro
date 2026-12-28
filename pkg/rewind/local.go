@@ -21,7 +21,6 @@ import (
 	"time"
 
 	"github.com/codefreex/kestiro/pkg/guard/recorder"
-	"github.com/codefreex/kestiro/pkg/redact"
 	"github.com/codefreex/kestiro/pkg/store"
 )
 
@@ -230,12 +229,11 @@ func (l *Local) SaveSource(ctx context.Context, s Source) error {
 	if err != nil {
 		return err
 	}
-	disp := redact.String(s.DSN)
 	now := l.now().UTC().Format(timeFormat)
 	_, err = l.db.ExecContext(ctx, `INSERT INTO rewind_sources(name, engine, dsn_sealed, dsn_display, env, created_at, updated_at)
 		VALUES (?,?,?,?,?,?,?) ON CONFLICT(name) DO UPDATE SET engine=excluded.engine, dsn_sealed=excluded.dsn_sealed,
 		dsn_display=excluded.dsn_display, env=excluded.env, updated_at=excluded.updated_at`,
-		s.Name, string(s.Engine), sealed, disp, s.Env, now, now)
+		s.Name, string(s.Engine), sealed, s.Shown(), s.Env, now, now)
 	if err != nil {
 		return fmt.Errorf("save captured database: %w", err)
 	}
@@ -250,6 +248,7 @@ func (l *Local) Sources(ctx context.Context) ([]Source, error) {
 	}
 	defer rows.Close()
 	var out []Source
+	old := map[string]string{} // what is shown, as earlier versions saved it
 	for rows.Next() {
 		var s Source
 		var sealed, c, u string
@@ -259,10 +258,24 @@ func (l *Local) Sources(ctx context.Context) ([]Source, error) {
 		if s.DSN, err = l.open(sealed); err != nil {
 			return nil, err
 		}
+		if now := s.Shown(); s.Display != now {
+			old[s.Name], s.Display = s.Display, now
+		}
 		s.CreatedAt, s.UpdatedAt = parseTimeText(c), parseTimeText(u)
 		out = append(out, s)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	rows.Close()
+	for _, s := range out {
+		// It could hold a password. When this fails, the next reading tries
+		// again.
+		if was, ok := old[s.Name]; ok {
+			_, _ = l.db.ExecContext(ctx, `UPDATE rewind_sources SET dsn_display=? WHERE name=? AND dsn_display=?`, s.Display, s.Name, was)
+		}
+	}
+	return out, nil
 }
 
 // Source returns one captured database.

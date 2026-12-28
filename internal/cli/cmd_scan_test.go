@@ -140,9 +140,10 @@ func TestREQ_DET021_ScanCommandStoresAndDedupes(t *testing.T) {
 	}
 }
 
-// TestREQ_DET020_FailOnCountsOnlyLikelyOrConfirmed: --fail-on exits 1 for a
-// Likely finding at the threshold, and ignores Unconfirmed ones.
-func TestREQ_DET020_FailOnCountsOnlyLikelyOrConfirmed(t *testing.T) {
+// TestREQ_DET020_FailOnCountsLikelyAndTraced: --fail-on exits 1 for a Likely
+// finding at the threshold, and for an Unconfirmed one that input reaches.
+// fail_on_test.go covers the Unconfirmed ones that do not count.
+func TestREQ_DET020_FailOnCountsLikelyAndTraced(t *testing.T) {
 	scnEnv(t)
 	dir := scnProject(t)
 	rep := filepath.Join(t.TempDir(), "r.md")
@@ -151,8 +152,8 @@ func TestREQ_DET020_FailOnCountsOnlyLikelyOrConfirmed(t *testing.T) {
 	if code != core.ExitFindings || !strings.Contains(errOut, "at or above high") {
 		t.Fatalf("fail-on high: %d %s", code, errOut)
 	}
-	// The SQL injection is critical but Unconfirmed, so critical passes.
-	if _, errOut, code = scnRun(t, "scan", dir, "-o", rep, "--fail-on", "critical"); code != 0 {
+	// The SQL injection is critical and Unconfirmed, but a request reaches it.
+	if _, errOut, code = scnRun(t, "scan", dir, "-o", rep, "--fail-on", "critical"); code != core.ExitFindings {
 		t.Fatalf("fail-on critical: %d %s", code, errOut)
 	}
 	if _, _, code = scnRun(t, "scan", dir, "--fail-on", "urgent"); code != core.ExitUsage {
@@ -215,7 +216,8 @@ func TestScanScopeAndSuppressions(t *testing.T) {
 	os.WriteFile(sup, []byte("suppressions:\n  - rule: \"ci.*\"\n    reason: \"Issue titles are sanitised upstream\"\n    approver: \"lee@example.org\"\n    expires: "+exp+"\n"), 0o600)
 	rep := filepath.Join(cfg, "r.md")
 	out, errOut, code := scnRun(t, "--json", "scan", dir, "-o", rep, "--scope", scope, "--suppressions", sup, "--fail-on", "high")
-	if code != 0 {
+	// Only the SQL injection that a request reaches counts, not the accepted risk.
+	if code != core.ExitFindings || !strings.Contains(errOut, "1 open finding at or above high") {
 		t.Fatalf("scan: %d %s %s", code, out, errOut)
 	}
 	s := scnSummaryOf(t, out)
@@ -401,6 +403,72 @@ func TestREQ_DET006_SBOMCommands(t *testing.T) {
 	out, _, code = scnRun(t, "sbom", "licenses", dir, "--fail-on", "high")
 	if code != core.ExitFindings || !strings.Contains(out, "treated as proprietary") || !strings.Contains(out, "gpl-thing") {
 		t.Fatalf("licenses: %d\n%s", code, out)
+	}
+}
+
+// TestREQ_DET006_SBOMSaysWhatIsMissing: without a lock file the bill holds the
+// exact versions only, and both formats and every command say so.
+func TestREQ_DET006_SBOMSaysWhatIsMissing(t *testing.T) {
+	scnEnv(t)
+	dir := t.TempDir()
+	scnWrite(t, dir, "package.json", `{"name":"shop","license":"MIT","dependencies":{"left-pad":"1.3.0","express":"^4.18.0"}}`)
+	for format, want := range map[string]string{"cyclonedx": `"aggregate": "incomplete"`, "spdx": `"relatedSpdxElement": "NOASSERTION"`} {
+		out, errOut, code := scnRun(t, "sbom", "generate", dir, "--format", format)
+		if code != 0 || !strings.Contains(out, "pkg:npm/left-pad@1.3.0") || strings.Contains(out, "pkg:npm/express") || !strings.Contains(out, want) || !strings.Contains(out, "names 1 package without an exact version") {
+			t.Errorf("%s: %d\n%s", format, code, out)
+		}
+		if !json.Valid([]byte(out)) || !strings.Contains(errOut, "Note: package.json names 1 package") {
+			t.Errorf("%s: stderr %q", format, errOut)
+		}
+	}
+	out, _, code := scnRun(t, "--offline", "sbom", "check", dir, "--fail-on", "none")
+	if code != 0 || !strings.Contains(out, "npm install --package-lock-only") || strings.Contains(out, "No problems found.") {
+		t.Errorf("check: %d\n%s", code, out)
+	}
+	out, _, _ = scnRun(t, "--json", "sbom", "licenses", dir)
+	if !strings.Contains(out, `"dependencies_not_checked"`) {
+		t.Errorf("licenses:\n%s", out)
+	}
+	scnWrite(t, dir, "package-lock.json", `{"lockfileVersion":3,"packages":{"node_modules/left-pad":{"version":"1.3.0"},"node_modules/express":{"version":"4.18.2"}}}`)
+	out, errOut, _ := scnRun(t, "sbom", "generate", dir)
+	if strings.Contains(out, "incomplete") || errOut != "" {
+		t.Errorf("with a lock file: %s %s", errOut, out)
+	}
+}
+
+// TestREQ_DET005_ScanSaysWhatWasNotChecked: the text, the JSON summary and the
+// report all name the packages that a scan could not check.
+func TestREQ_DET005_ScanSaysWhatWasNotChecked(t *testing.T) {
+	scnEnv(t)
+	dir := t.TempDir()
+	scnWrite(t, dir, "web/package.json", `{"name":"shop","dependencies":{"express":"^4.18.0","lodash":"~4.17.0"}}`)
+	out, errOut, _ := scnRun(t, "--offline", "scan", dir, "--no-review", "--only", "deps")
+	out += errOut
+	if !strings.Contains(out, "web/package.json names 2 packages without an exact version, so they were not checked") || !strings.Contains(out, "npm install --package-lock-only in web") || strings.Contains(out, "No findings.") {
+		t.Errorf("text:\n%s", out)
+	}
+	out, _, _ = scnRun(t, "--offline", "--json", "scan", dir, "--no-review", "--only", "deps", "-o", filepath.Join(t.TempDir(), "r.md"))
+	var sum struct {
+		Coverage float64 `json:"coverage_pct"`
+		Open     []struct {
+			File     string   `json:"file"`
+			Packages int      `json:"packages"`
+			Names    []string `json:"names"`
+			Do       string   `json:"what_to_do"`
+		} `json:"dependencies_not_checked"`
+	}
+	if err := json.Unmarshal([]byte(out), &sum); err != nil || sum.Coverage != 0 || len(sum.Open) != 1 || sum.Open[0].File != "web/package.json" || sum.Open[0].Packages != 2 || len(sum.Open[0].Names) != 2 || sum.Open[0].Do == "" {
+		t.Errorf("json: %v\n%s", err, out)
+	}
+	for _, f := range []string{"md", "html", "json"} {
+		p := filepath.Join(t.TempDir(), "report")
+		if out, errOut, code := scnRun(t, "--offline", "scan", dir, "--no-review", "--only", "deps", "--format", f, "-o", p); code != 0 {
+			t.Fatalf("%s: %d %s %s", f, code, out, errOut)
+		}
+		b, _ := os.ReadFile(p)
+		if !strings.Contains(string(b), "web/package.json names 2 packages without an exact version") || !strings.Contains(string(b), "npm install --package-lock-only in web") || strings.Contains(string(b), "coverage 100%") {
+			t.Errorf("%s does not say it:\n%.900s", f, b)
+		}
 	}
 }
 

@@ -16,7 +16,10 @@
 //     refused, never run weaker.
 //   - Each job has a one-time signing key; a reproduction is uploaded as a
 //     signed evidence bundle.
-//   - Cancel and "Stop agents" are checked every second while a job runs.
+//   - A thread job (thread.go) reads the clone in this process through
+//     checked paths, never through a link, and never writes to it. Its only
+//     run of repository content is a scan, isolated like a scan job.
+//   - Cancel and "Stop agents" are checked twice a second while a job runs.
 //   - On shutdown the worker stops claiming, lets running jobs finish for a
 //     grace period, then stops them and hands them back to the queue.
 package worker
@@ -54,7 +57,7 @@ type Config struct {
 	Cloner Cloner
 	// HTTP is the client for Kestiro Cloud.
 	HTTP *http.Client
-	// StatusEvery is how often a running job checks for cancel (1 s).
+	// StatusEvery is how often a running job asks whether it has to stop (0.5 s).
 	StatusEvery time.Duration
 	// ClaimEvery is how often an idle worker asks for work (2 s).
 	ClaimEvery time.Duration
@@ -65,6 +68,7 @@ type Config struct {
 
 	usage      usageSource // see abuse.go; replaced in tests
 	usageEvery time.Duration
+	modelRetry time.Duration // wait before a failed model call is tried again
 }
 
 // Worker runs hosted jobs.
@@ -103,13 +107,16 @@ func New(cfg Config) (*Worker, error) {
 		cfg.Cloner = GitCloner{}
 	}
 	if cfg.StatusEvery <= 0 {
-		cfg.StatusEvery = time.Second
+		cfg.StatusEvery = time.Second / 2 // stopping takes less than a second
 	}
 	if cfg.ClaimEvery <= 0 {
 		cfg.ClaimEvery = 2 * time.Second
 	}
 	if cfg.ShutdownGrace <= 0 {
 		cfg.ShutdownGrace = 90 * time.Second
+	}
+	if cfg.modelRetry <= 0 {
+		cfg.modelRetry = 2 * time.Second
 	}
 	if cfg.Log == nil {
 		cfg.Log = slog.New(slog.NewTextHandler(os.Stderr, nil))

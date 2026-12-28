@@ -9,9 +9,11 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"sync"
 
 	_ "modernc.org/sqlite" // pure-Go SQLite driver (BSD-3-Clause)
@@ -63,6 +65,18 @@ func Home() (string, error) {
 	return dir, nil
 }
 
+// FileURI is the address of a file for the SQLite driver. '?', '#' and '%' in
+// a name would otherwise end the name or stand for another character, and
+// another file would be opened.
+func FileURI(path string) string {
+	p := filepath.ToSlash(path)
+	uri := "file:"
+	if strings.HasPrefix(p, "//") { // a network folder: say that no host follows
+		uri = "file://"
+	}
+	return uri + (&url.URL{Path: p}).EscapedPath()
+}
+
 // Open opens (and migrates) the database at path. Use ":memory:" in tests.
 func Open(ctx context.Context, path string) (*DB, error) {
 	dsn := path
@@ -77,7 +91,7 @@ func Open(ctx context.Context, path string) (*DB, error) {
 		// Transactions take the write lock when they begin. One that reads first
 		// and writes later fails at once with "database is locked" (517) when
 		// another connection wrote in between; busy_timeout does not help there.
-		dsn = "file:" + filepath.ToSlash(path) + "?_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)&_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)&_txlock=immediate"
+		dsn = FileURI(path) + "?_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)&_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)&_txlock=immediate"
 	} else {
 		dsn = "file::memory:?_pragma=foreign_keys(1)"
 	}

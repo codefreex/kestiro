@@ -149,6 +149,8 @@ var errStopped = errors.New("everything was stopped")
 
 type run struct {
 	before side // what the old version did in the last step
+	// earlier is what it did in the steps before that one.
+	earlier tally
 	Options
 	t   Target
 	rec *Record
@@ -385,9 +387,13 @@ func (r *run) watch(ctx context.Context, share int) error {
 	if len(m.paths) == 0 {
 		m.paths = []string{"/"}
 	}
+	m.earlier = r.earlier
 	if old == nil {
 		// The old version gets no more traffic: compare with its last answers.
 		m.old = r.before
+	} else {
+		m.earlier.sent += r.before.sent
+		m.earlier.failed += r.before.failed
 	}
 	m.start(ctx, old, new)
 	hold := r.Hold
@@ -438,7 +444,7 @@ func (r *run) watch(ctx context.Context, share int) error {
 				return b
 			}
 			if m.old.on {
-				r.before = m.oldKnown()
+				r.before, r.earlier = m.oldKnown(), m.earlier
 			}
 			if s := m.summary(); s != "" {
 				r.tell("%s", s)

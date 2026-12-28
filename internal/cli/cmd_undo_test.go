@@ -206,3 +206,55 @@ func undoTree(dir string) (out []string) {
 	})
 	return out
 }
+
+// REC-014: an agent deletes a recorded database and makes a new one. The undo
+// brings the old one back beside it, and its advice works.
+func TestREQ_REC014_UndoOfADatabaseMadeAnew(t *testing.T) {
+	t.Setenv("KESTIRO_HOME", t.TempDir())
+	typePassphrase(t)
+	old := rcvInteractive
+	rcvInteractive = func() bool { return true }
+	t.Cleanup(func() { rcvInteractive = old })
+	dir := t.TempDir()
+	p := filepath.Join(dir, "shop.db")
+	rcvLite(t, p, `CREATE TABLE orders(id INTEGER PRIMARY KEY); INSERT INTO orders VALUES (1), (2)`).Close()
+	rcvMust(t, "recover", "capture", "--sqlite", p, "--name", "webshop")
+	a := &undoAgent{t: t, dir: dir, session: "5d2c"}
+	a.sh("rm shop.db && ./migrate", func() {
+		if err := os.Remove(p); err != nil {
+			t.Fatal(err)
+		}
+		rcvLite(t, p, `CREATE TABLE orders(id INTEGER PRIMARY KEY); INSERT INTO orders VALUES (9)`).Close()
+	})
+	out, errOut, code := grdRun(t, "--project", dir, "undo", "--preview")
+	if code != 0 || !strings.Contains(out, "shop-before-agent.db") || !strings.Contains(out, "recover capture --name webshop") || strings.Contains(out, "--source webshop") {
+		t.Fatalf("preview: %d %s %s", code, out, errOut)
+	}
+	if out, errOut, code = grdRun(t, "--yes", "--project", dir, "undo", "--approve"); code != 0 {
+		t.Fatalf("undo: %d %s %s", code, out, errOut)
+	}
+	count := func(name string) (n, sum int) {
+		db := rcvLite(t, filepath.Join(dir, name), `SELECT 1`)
+		defer db.Close()
+		if err := db.QueryRow(`SELECT COUNT(*), SUM(id) FROM orders`).Scan(&n, &sum); err != nil {
+			t.Fatal(err)
+		}
+		return n, sum
+	}
+	if n, sum := count("shop-before-agent.db"); n != 2 || sum != 3 {
+		t.Errorf("the copy has %d orders, %d", n, sum)
+	}
+	if n, sum := count("shop.db"); n != 1 || sum != 9 {
+		t.Errorf("the new database has %d orders, %d", n, sum)
+	}
+	rcvMust(t, "recover", "capture", "--name", "webshop")
+
+	// An approval that somebody else gives is for the same choices.
+	b := &undoAgent{t: t, dir: dir, session: "7e1f"}
+	b.sh("./cleanup", func() { rcvLite(t, p, `DELETE FROM orders`).Close() })
+	rcvInteractive = func() bool { return false }
+	out, errOut, code = grdRun(t, "--project", dir, "undo", "--session", "7e1f", "--choose", "files/shop.db=original")
+	if code == 0 || !strings.Contains(out, "--choose files/shop.db=original --approval") {
+		t.Errorf("waiting: %d %s %s", code, out, errOut)
+	}
+}

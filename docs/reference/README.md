@@ -275,6 +275,11 @@ Generated from the command tree by `go run ./scripts/gendocs`. Do not edit by ha
 | [`kestiro guard hooks uninstall`](kestiro_guard_hooks_uninstall.md) | Remove the Guard hooks and restore the agents' original settings |
 | [`kestiro guard init`](kestiro_guard_init.md) | Create a starter policy from an agent's MCP config |
 | [`kestiro guard kill`](kestiro_guard_kill.md) | Stop agents now |
+| [`kestiro guard memory`](kestiro_guard_memory.md) | List, keep and remove entries in your agents' memory |
+| [`kestiro guard memory keep`](kestiro_guard_memory_keep.md) | Let an entry be saved and read again |
+| [`kestiro guard memory remove`](kestiro_guard_memory_remove.md) | Take an entry out of everything an agent reads |
+| [`kestiro guard notices`](kestiro_guard_notices.md) | List and answer what Guard noticed about your agents |
+| [`kestiro guard notices answer`](kestiro_guard_notices_answer.md) | Say whether something Guard noticed is normal or a problem |
 | [`kestiro guard policy`](kestiro_guard_policy.md) | Check, sign and show Guard policies |
 | [`kestiro guard policy lint`](kestiro_guard_policy_lint.md) | Check a policy for mistakes |
 | [`kestiro guard policy schema`](kestiro_guard_policy_schema.md) | Print the policy JSON Schema (for editors) |

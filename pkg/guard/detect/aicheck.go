@@ -123,13 +123,17 @@ func askPart(ctx context.Context, ask Ask, in AIInput, part string) (bool, error
 // encodedRun is a long unbroken run of encoded data, such as a screenshot.
 var encodedRun = regexp.MustCompile(`[A-Za-z0-9+/]{1000,}={0,2}`)
 
-// wordRun is text that encoded data practically never holds.
-var wordRun = regexp.MustCompile(`[a-z]{16}|[A-Z]{40}`)
+// wordRun is text that encoded data seldom holds: about one picture of 300 KB
+// in eight has such a run by chance.
+var wordRun = regexp.MustCompile(`[a-z]{16,}|[A-Z]{40,}`)
+
+// aroundWords is how much of the encoded data next to possible words stays.
+const aroundWords = 400
 
 // ResultText prepares a raw tool result for AICheck: escapes are undone, so
 // hidden characters and line breaks are what the agent would see, and long
 // runs of encoded data are left out, so a picture does not push the words
-// around it out of view. A run that could hold words stays.
+// around it out of view. A part that could hold words stays.
 func ResultText(raw []byte) string {
 	s := string(raw)
 	if strings.ContainsRune(s, '\\') {
@@ -139,10 +143,22 @@ func ResultText(raw []byte) string {
 		return s
 	}
 	return encodedRun.ReplaceAllStringFunc(s, func(run string) string {
-		if wordRun.MatchString(run) {
-			return run
+		var sb strings.Builder
+		done := 0
+		leaveOut := func(to int) {
+			if to > done {
+				fmt.Fprintf(&sb, "[%d characters of encoded data left out]", to-done)
+				done = to
+			}
 		}
-		return fmt.Sprintf("[%d characters of encoded data left out]", len(run))
+		for _, at := range wordRun.FindAllStringIndex(run, -1) {
+			leaveOut(at[0] - aroundWords)
+			to := min(at[1]+aroundWords, len(run))
+			sb.WriteString(run[done:to])
+			done = to
+		}
+		leaveOut(len(run))
+		return sb.String()
 	})
 }
 

@@ -37,36 +37,75 @@ func PackageNow(ctx context.Context, root string, f *findings.Finding) (Package,
 		p.Unknown = "the finding does not say which package it is about"
 		return p, nil
 	}
-	files := []string{f.Location.File}
-	if full, err := SafeJoin(root, f.Location.File); err != nil {
+	full, err := SafeJoin(root, f.Location.File)
+	if err != nil {
 		p.Unknown = f.Location.File + " is behind a link, so it was not read"
 		return p, nil
-	} else if _, err := os.Stat(full); err != nil {
-		all, err := scan.ListFiles(ctx, os.DirFS(root))
-		if err != nil {
-			return p, err
-		}
-		files = nil
-		for _, x := range all {
-			if deps.IsManifest(x.Rel) {
-				files = append(files, x.Rel)
+	}
+	var notes []string
+	take := func(pkgs []deps.Package) {
+		for _, k := range pkgs {
+			if !deps.SameName(k.Ecosystem, k.Name, p.Package.Name) {
+				continue
+			}
+			if k.Version == "" { // nobody can tell which one is installed
+				notes = append(notes, k.File+" names "+k.Name+" without an exact version")
+				continue
+			}
+			if !p.Found {
+				p.Found, p.Package, p.Declared, p.File = true, k, k.Version, k.File
+			}
+			to := &p.Clean
+			if p.HasFlaw(k.Version) {
+				to = &p.Flawed
+			}
+			if !slices.Contains(*to, k.Version) {
+				*to = append(*to, k.Version)
 			}
 		}
 	}
-	pkgs, notes := deps.Discover(os.DirFS(root), files)
-	for _, k := range pkgs {
-		if k.Name != p.Package.Name {
-			continue
+	project := func() (deps.Project, error) {
+		all, err := scan.ListFiles(ctx, os.DirFS(root))
+		var files []string
+		for _, x := range all {
+			if deps.IsPackageFile(x.Rel) {
+				files = append(files, x.Rel)
+			}
 		}
-		if !p.Found {
-			p.Found, p.Package, p.Declared, p.File = true, k, k.Version, k.File
+		return deps.ReadProjectContext(ctx, os.DirFS(root), files), err
+	}
+	problems := func(open []deps.Open) {
+		for _, o := range open {
+			if o.Problem != "" || slices.ContainsFunc(o.Names, func(n string) bool { return deps.SameName(p.Package.Ecosystem, n, p.Package.Name) }) {
+				notes = append(notes, o.String())
+			}
 		}
-		to := &p.Clean
-		if p.HasFlaw(k.Version) {
-			to = &p.Flawed
+	}
+	if _, err := os.Stat(full); err != nil {
+		proj, err := project()
+		if err != nil {
+			return p, err
 		}
-		if !slices.Contains(*to, k.Version) {
-			*to = append(*to, k.Version)
+		take(proj.Packages)
+		problems(proj.Open)
+	} else {
+		pkgs, open, bad := deps.DiscoverAll(os.DirFS(root), []string{f.Location.File})
+		notes = bad
+		take(append(pkgs, open...))
+		if !p.Found && len(notes) == 0 {
+			// The package left this file. It may only have moved into one that
+			// this file names, or that a build tool reads with it.
+			proj, err := project()
+			if err != nil {
+				return p, err
+			}
+			for _, k := range proj.Packages {
+				if deps.SameName(k.Ecosystem, k.Name, p.Package.Name) && p.HasFlaw(k.Version) {
+					notes = append(notes, fmt.Sprintf("%s no longer names %s, but %s still has version %s", f.Location.File, k.Name, k.File, k.Version))
+					break
+				}
+			}
+			problems(proj.Open)
 		}
 	}
 	slices.SortFunc(p.Flawed, CompareVersions)

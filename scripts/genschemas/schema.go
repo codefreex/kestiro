@@ -40,7 +40,10 @@ type generator struct {
 	// written one per line while the command runs.
 	found, lines []schema
 	// direct is true when the command writes bytes to standard output itself.
-	direct   bool
+	direct bool
+	// unread is a function in a variable that the command calls with its own
+	// arguments, and whose code was not found.
+	unread   string
 	visiting map[ast.Node]bool
 }
 
@@ -80,14 +83,30 @@ func (g *generator) collect(sc *scope, body *ast.BlockStmt) {
 		}
 		// show(cmd), where show is a variable that holds a function.
 		if id, ok := call.Fun.(*ast.Ident); ok {
+			followed := false
 			for _, d := range definitions(sc, sc.src.info.ObjectOf(id)) {
 				if fl, ok := d.(*ast.FuncLit); ok {
+					followed = true
 					g.collect(&scope{src: sc.src, fn: fl, bound: map[types.Object]bound{}, parent: sc, depth: sc.depth + 1}, fl.Body)
 				}
+			}
+			if !followed && isRunE(sc.src.info.ObjectOf(id)) {
+				g.unread = id.Name
 			}
 		}
 		return true
 	})
+}
+
+// isRunE is true for a variable that holds the code of a command.
+func isRunE(o types.Object) bool {
+	v, ok := o.(*types.Var)
+	if !ok {
+		return false
+	}
+	sig, ok := v.Type().Underlying().(*types.Signature)
+	return ok && sig.Params().Len() == 2 && sig.Results().Len() == 1 &&
+		types.TypeString(sig.Params().At(0).Type(), nil) == "*github.com/spf13/cobra.Command"
 }
 
 // enter opens the scope of a called function and binds its parameters.
