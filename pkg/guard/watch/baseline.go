@@ -30,8 +30,8 @@ const (
 
 	// learnDays and learnCalls are what Kestiro must have seen of an agent
 	// before it can say what is unusual.
-	learnDays  = 3
-	learnCalls = 50
+	learnDays  = policy.LearnDays
+	learnCalls = policy.LearnCalls
 	// normalAfter is the number of different days after which something new
 	// is normal when nobody objected.
 	normalAfter = 5
@@ -43,6 +43,10 @@ const (
 
 	profileFresh = 5 * time.Second // how long a loaded profile is used
 	minBurst     = 30              // calls in an hour that are never a burst
+
+	maxHabits = 5000                // things looked at of one agent or service
+	unwritten = 10 * time.Second    // how long something learned can wait to be written
+	habitsFor = 90 * 24 * time.Hour // how long something is remembered that is not done any more
 )
 
 type habit struct {
@@ -75,10 +79,13 @@ func (w *Watch) profile(scope, name string, now time.Time) *profile {
 	k := pkey(scope, name)
 	w.mu.Lock()
 	p := w.profiles[k]
-	later := w.buffered
+	later := w.caching()
 	w.mu.Unlock()
 	if p != nil && later && time.Since(p.loaded) < profileFresh {
 		return p
+	}
+	if w.db == nil {
+		return &profile{habits: map[string]*habit{}, distinct: map[string]int{}}
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
@@ -89,11 +96,18 @@ func (w *Watch) profile(scope, name string, now time.Time) *profile {
 		}
 		return &profile{habits: map[string]*habit{}, distinct: map[string]int{}}
 	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if p != nil && p != w.profiles[k] && w.profiles[k] != nil {
+		p = w.profiles[k] // another call loaded it meanwhile
+	}
 	if later && p != nil {
 		// What waits to be written is only in the old copy.
 		for hk, h := range p.habits {
-			if q.habits[hk] == nil {
+			if q.habits[hk] == nil && now.Sub(h.first) < unwritten {
 				q.habits[hk] = h
+				f, _, _ := strings.Cut(hk, "\x00")
+				q.distinct[f]++
 			}
 		}
 		if p.hour == q.hour {
@@ -101,14 +115,14 @@ func (w *Watch) profile(scope, name string, now time.Time) *profile {
 		} else if p.hour > q.hour {
 			q.hour, q.hourCalls, q.hourRefused = p.hour, p.hourCalls, p.hourRefused
 		}
-		q.found = q.found || p.found
+		if !q.found && p.found {
+			q.found, q.first, q.days, q.calls, q.day = true, p.first, p.days, p.calls, p.day
+		}
 	}
-	w.mu.Lock()
 	if len(w.profiles) > 5000 {
 		clear(w.profiles)
 	}
 	w.profiles[k] = q
-	w.mu.Unlock()
 	return q
 }
 
@@ -125,7 +139,7 @@ func (w *Watch) load(ctx context.Context, scope, name string) (*profile, error) 
 		return nil, err
 	}
 	p.first, p.found = parseTime(first), true
-	rows, err := w.db.QueryContext(ctx, `SELECT feature,value,first_at,last_day,days,weight FROM guard_habits WHERE scope=? AND name=?`, scope, name)
+	rows, err := w.db.QueryContext(ctx, `SELECT feature,value,first_at,last_day,days,weight FROM guard_habits WHERE scope=? AND name=? ORDER BY last_at DESC LIMIT ?`, scope, name, maxHabits)
 	if err != nil {
 		return nil, err
 	}
@@ -155,7 +169,7 @@ func dayText(t time.Time) string  { return t.UTC().Format("2006-01-02") }
 
 // partOfDay is a third of a day in local time.
 func partOfDay(t time.Time) string {
-	h := t.Hour() / 4 * 4
+	h := t.Local().Hour() / 4 * 4
 	return fmt.Sprintf("%02d:00-%02d:00", h, h+4)
 }
 
@@ -256,8 +270,16 @@ type drift struct {
 	about []string // feature=value
 }
 
+func (w *Watch) drift(scope, name string, ts []trait, now time.Time) drift {
+	p := w.profile(scope, name, now)
+	// Other calls add to the same profile.
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return p.drift(ts, now)
+}
+
 // drift adds up what is new in this call and what was new within the hour.
-func (p *profile) drift(ts []trait, now time.Time, refused bool) drift {
+func (p *profile) drift(ts []trait, now time.Time) drift {
 	var d drift
 	if !p.learned() {
 		return d
@@ -287,9 +309,6 @@ func (p *profile) drift(ts []trait, now time.Time, refused bool) drift {
 	calls, no := int64(1), int64(0)
 	if p.hour == hourText(now) {
 		calls, no = p.hourCalls+1, p.hourRefused
-	}
-	if refused {
-		no++
 	}
 	peak := max(p.peakCalls, 10)
 	if calls > minBurst && calls > 3*peak {
@@ -343,12 +362,12 @@ func (w *Watch) lookUnusual(c *engine.Call, set *policy.Set, f *policy.Facts, no
 	}
 	var out []engine.Notice
 	agent := agentOf(c)
-	d := w.profile(scopeAgent, agent, now).drift(agentTraits(c, f.Kind, dataOf(f), now), now, false)
+	d := w.drift(scopeAgent, agent, agentTraits(c, f.Kind, dataOf(f), now), now)
 	if n, ok := unusual(set, d, "This is unusual for "+agent+": it ", scopeAgent, agent); ok {
 		out = append(out, n)
 	}
 	if s := serviceOf(c); s != "" {
-		d := w.profile(scopeService, s, now).drift(serviceTraits(c, f.Kind, now), now, false)
+		d := w.drift(scopeService, s, serviceTraits(c, f.Kind, now), now)
 		// One change is told once: the agent's own notice says it already
 		// unless the service sees something the agent's does not.
 		if len(out) == 0 || d.score >= driftLarge {
@@ -417,6 +436,7 @@ func (w *Watch) add(scope, name string, ts []trait, now time.Time, calls, refuse
 	hour, day, at := hourText(now), dayText(now), now.UTC().Format(tsFormat)
 	w.mu.Lock()
 	learned := p.learned()
+	newDay := p.found && p.day != day
 	if !p.found {
 		p.found, p.first, p.day, p.days = true, now, day, 1
 	} else if p.day != day {
@@ -433,6 +453,7 @@ func (w *Watch) add(scope, name string, ts []trait, now time.Time, calls, refuse
 	p.hourRefused += refused
 	p.dayMoney += money
 	var changed []trait
+	full := newDay
 	for _, t := range ts {
 		k := t.feature + "\x00" + t.value
 		h := p.habits[k]
@@ -445,6 +466,7 @@ func (w *Watch) add(scope, name string, ts []trait, now time.Time, calls, refuse
 			}
 			p.habits[k] = &habit{first: now, day: day, days: 1, weight: t.weight}
 			p.distinct[t.feature]++
+			full = full || len(p.habits) > maxHabits && len(p.habits)%500 == 0
 		case h.day != day:
 			h.day = day
 			h.days++
@@ -472,12 +494,22 @@ func (w *Watch) add(scope, name string, ts []trait, now time.Time, calls, refuse
 			scope, name, at, day, calls, hour, refused, money, learned); err != nil {
 			return err
 		}
+		if newDay {
+			if _, err := tx.ExecContext(ctx, `DELETE FROM guard_habits WHERE scope=? AND name=? AND last_at<?`, scope, name, now.Add(-habitsFor).UTC().Format(tsFormat)); err != nil {
+				return err
+			}
+		}
 		for _, t := range changed {
 			if _, err := tx.ExecContext(ctx, `INSERT INTO guard_habits(scope,name,feature,value,first_at,last_at,last_day,days,weight) VALUES(?1,?2,?3,?4,?5,?5,?6,1,?7)
 				ON CONFLICT(scope,name,feature,value) DO UPDATE SET days=days+(last_day<>?6), last_day=?6, last_at=?5, weight=MIN(weight,?7)`,
 				scope, name, t.feature, t.value, at, day, t.weight); err != nil {
 				return err
 			}
+		}
+		if full {
+			_, err := tx.ExecContext(ctx, `DELETE FROM guard_habits WHERE scope=?1 AND name=?2 AND (feature,value) IN
+				(SELECT feature,value FROM guard_habits WHERE scope=?1 AND name=?2 ORDER BY last_at DESC LIMIT -1 OFFSET ?3)`, scope, name, maxHabits)
+			return err
 		}
 		return nil
 	})
@@ -610,12 +642,17 @@ func (w *Watch) Forget(ctx context.Context, scope, name string) error {
 	return nil
 }
 
+// LearnsBehaviour reports whether a policy wants to know what is unusual.
+func LearnsBehaviour(set *policy.Set) bool {
+	return anyWants(set, pickUnusual, policy.DefaultUnusualBehavior)
+}
+
 // LearnFromRecords builds profiles from recorded sessions of the last days
 // for agents that have none yet. It returns the number of calls read.
 func (w *Watch) LearnFromRecords(ctx context.Context, days int) (int, error) {
 	from := w.now().AddDate(0, 0, -days).UTC().Format(tsFormat)
 	rows, err := w.db.QueryContext(ctx, `SELECT s.agent, r.server, r.tool, r.ts, r.decision, r.data, r.args FROM guard_records r JOIN guard_sessions s ON s.id=r.session_id
-		WHERE r.kind='call' AND r.ts>? AND s.agent<>'' AND s.agent NOT IN (SELECT name FROM guard_profiles WHERE scope='agent') ORDER BY r.ts LIMIT 200000`, from)
+		WHERE r.kind='call' AND r.ts>? AND s.agent<>'' AND s.agent NOT IN (SELECT name FROM guard_profiles WHERE scope='agent') ORDER BY r.ts LIMIT 20000`, from)
 	if err != nil {
 		return 0, fmt.Errorf("read recorded sessions: %w", err)
 	}
@@ -638,10 +675,17 @@ func (w *Watch) LearnFromRecords(ctx context.Context, days int) (int, error) {
 		return 0, err
 	}
 	w.mu.Lock()
-	was := w.buffered
-	w.buffered = true
+	w.together++
 	w.mu.Unlock()
+	defer func() {
+		w.mu.Lock()
+		w.together--
+		w.mu.Unlock()
+	}()
 	for i, r := range list {
+		if ctx.Err() != nil {
+			return i, ctx.Err()
+		}
 		if r.refused {
 			w.learnRefused(r.c, r.c.Time)
 		} else {
@@ -654,8 +698,5 @@ func (w *Watch) LearnFromRecords(ctx context.Context, days int) (int, error) {
 		}
 	}
 	w.Flush(ctx)
-	w.mu.Lock()
-	w.buffered = was
-	w.mu.Unlock()
 	return len(list), ctx.Err()
 }

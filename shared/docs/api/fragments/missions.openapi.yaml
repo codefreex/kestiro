@@ -492,7 +492,8 @@ components:
         id: { $ref: "#/components/schemas/RunsOn" }
         label: { type: string, description: "This computer, Kestiro Cloud, or owner/name of the repository." }
         available: { type: boolean }
-        reason: { type: string, description: "Why the place cannot run threads now, and what would change it." }
+        reason: { type: string, description: "Why a thread cannot be started there from here, and where or how it can." }
+        url: { type: string, description: "The page in Kestiro Cloud where threads there are started." }
         code_goes: { type: string, description: "Where the project's code goes, said before the thread starts." }
         result: { type: string, description: "What comes back, and what still needs a person's click." }
         organization: { type: string }

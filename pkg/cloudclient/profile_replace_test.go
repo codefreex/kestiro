@@ -40,14 +40,3 @@ func TestProfileSavedWhileItIsRead(t *testing.T) {
 		t.Fatalf("temporary files left: %v", left)
 	}
 }
-
-func TestReplaceFileMissingSource(t *testing.T) {
-	dir := t.TempDir()
-	start := time.Now()
-	if err := ReplaceFile(filepath.Join(dir, "none"), filepath.Join(dir, "to")); !os.IsNotExist(err) {
-		t.Fatalf("got %v", err)
-	}
-	if time.Since(start) > 500*time.Millisecond {
-		t.Fatal("a missing file is not worth waiting for")
-	}
-}

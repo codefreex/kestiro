@@ -329,13 +329,13 @@ func newRuntimeAppsAddCmd(app *App) *cobra.Command {
 }
 
 func protPrintSetup(w io.Writer, s protection.Setup) {
-	fmt.Fprintf(w, "%s (%s)\n  Install:  %s\n", s.Name, strings.Join(s.Works, ", "), s.Install)
-	for i, l := range strings.Split(s.Code, "\n") {
-		label := "  Start:    "
-		if i > 0 {
+	fmt.Fprintf(w, "%s (%s)\n", s.Name, strings.Join(s.Works, ", "))
+	for _, part := range [][2]string{{"  Install:  ", s.Install}, {"  Start:    ", s.Code}} {
+		label := part[0]
+		for _, l := range strings.Split(part[1], "\n") {
+			fmt.Fprintln(w, label+l)
 			label = "            "
 		}
-		fmt.Fprintln(w, label+l)
 	}
 }
 

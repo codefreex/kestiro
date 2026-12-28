@@ -4,9 +4,13 @@
 package policy
 
 import (
+	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
+
+	"golang.org/x/net/idna"
 )
 
 // Reaction is what Guard does when one of its own checks notices something
@@ -51,13 +55,81 @@ func (r Reaction) Action() Action {
 	return Allow
 }
 
-// Defaults of the checks in "detect" when a policy does not name them.
+// Defaults of the checks in "detect" when a policy does not name them. A
+// check starts only when a policy asks for it; naming a tool's ids or memory
+// asks for being told.
 const (
-	DefaultUnusualBehavior = ReactAlert
-	DefaultConflicts       = ReactAlert
-	DefaultUnseenIDs       = ReactAlert
-	DefaultMemory          = ReactHold
+	DefaultUnusualBehavior = ReactOff
+	DefaultConflicts       = ReactOff
+	DefaultUnseenIDs       = ReactAlert // only for arguments listed in tools.*.ids
+	DefaultMemory          = ReactOff
 )
+
+// LearnDays and LearnCalls are what Guard must have seen of an agent before
+// it can say what is unusual.
+const (
+	LearnDays  = 3
+	LearnCalls = 50
+)
+
+// MemoryReaction is detect.memory, or an alert when a tool is marked as an
+// agent's memory and detect.memory is not named.
+func (p *Policy) MemoryReaction() Reaction {
+	if p.Detect.Memory == "" {
+		for _, t := range p.Tools {
+			if t.Memory != "" {
+				return ReactAlert
+			}
+		}
+	}
+	return p.Detect.Memory
+}
+
+// Monitored is the set with every layer only watching.
+func (s *Set) Monitored() *Set {
+	out := &Set{Layers: make([]*Compiled, len(s.Layers))}
+	for i, l := range s.Layers {
+		cp := *l
+		cp.Mode = Monitor
+		out.Layers[i] = &cp
+	}
+	return out
+}
+
+// WatchesBrowser reports whether a layer has browser rules or a rule that
+// asks about a browser.
+func (s *Set) WatchesBrowser() bool {
+	for _, l := range s.Layers {
+		if l.Policy.Browser != nil || l.browserRules {
+			return true
+		}
+	}
+	return false
+}
+
+func namesBrowser(v any) bool {
+	switch t := v.(type) {
+	case map[string]any:
+		for k, e := range t {
+			if strings.HasPrefix(k, "browser.") || namesBrowser(e) {
+				return true
+			}
+		}
+	case []any:
+		return slices.ContainsFunc(t, namesBrowser)
+	}
+	return false
+}
+
+// HasLimits reports whether a layer limits calls, spending, tokens or money.
+func (s *Set) HasLimits() bool {
+	for _, l := range s.Layers {
+		if l.Policy.Limits != (Limits{}) || slices.ContainsFunc(l.rules, func(r compiledRule) bool { return r.then.Rate != nil }) {
+			return true
+		}
+	}
+	return false
+}
 
 // Reaction combines what the layers say about one check. Every layer that
 // does not name it has the default, and the strictest layer counts, so a
@@ -294,19 +366,48 @@ func (b *BrowserRules) check() error {
 	default:
 		return fmt.Errorf("browser.screenshots: %q is not valid (use show, mask or withhold)", b.Screenshots)
 	}
+	if b.AllowedSites != nil && len(b.AllowedSites) == 0 {
+		return errors.New("browser.allowed_sites: " + noAllowedSites)
+	}
 	for _, l := range [][]string{b.AllowedSites, b.BlockedSites} {
 		for _, s := range l {
-			if d := domainOf(s); d == "" || strings.ContainsAny(d, " \t") {
-				return fmt.Errorf("browser: %q is not a site such as example.com", s)
+			if err := checkSite(s); err != nil {
+				return fmt.Errorf("browser: %w", err)
 			}
 		}
 	}
 	return nil
 }
 
+const noAllowedSites = "the list is empty, which would allow every site; name the sites, or leave it out"
+
+// checkSite refuses what no address of a browser can match.
+func checkSite(s string) error {
+	h := siteHost(s)
+	if slices.Contains(strings.Split(h, "."), "") || strings.ContainsFunc(h, func(r rune) bool {
+		return !(r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || r == '-' || r == '.' || r == '_')
+	}) {
+		return fmt.Errorf("%q is not a site such as example.com (it covers its subdomains; \"*\" can only stand in front, as in *.example.com)", s)
+	}
+	return nil
+}
+
+// siteHost is the host of a listed site or an address, written the way
+// browsers write it: bücher.example is xn--bcher-kva.example.
+func siteHost(s string) string {
+	h := strings.TrimPrefix(domainOf(s), "*.")
+	if a, err := idna.Lookup.ToASCII(h); err == nil {
+		return a
+	}
+	return h // names such as my_host
+}
+
 // SiteIn reports whether a host or address is one of the listed sites or a
 // subdomain of one.
-func SiteIn(site string, list []string) bool { return domainIn(domainOf(site), list) }
+func SiteIn(site string, list []string) bool {
+	d := siteHost(site)
+	return slices.ContainsFunc(list, func(s string) bool { return domainIn(d, []string{siteHost(s)}) })
+}
 
 // SiteOf is the lower-case host of an address, or "".
 func SiteOf(address string) string { return domainOf(address) }

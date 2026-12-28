@@ -5,6 +5,7 @@ package scan
 import (
 	"bytes"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/codefreex/kestiro/pkg/core"
@@ -136,7 +137,8 @@ type toolFile struct {
 func toolServerAnalyzer(rc *runCtx) []Hit {
 	var tools []*toolFile
 	langs := map[Lang]bool{}
-	for _, f := range rc.files {
+	files := around(rc)
+	for _, f := range files {
 		if f.Test || f.Built || f.Size > 1<<20 {
 			continue
 		}
@@ -160,19 +162,22 @@ func toolServerAnalyzer(rc *runCtx) []Hit {
 		return nil
 	}
 	rc.progress("Checking the code of %s for agents", plural(len(tools), "tool file"))
-	hits := toolFlowHits(rc, tools, langs)
+	hits := toolFlowHits(rc, files, tools, langs)
 	auth := false
 	for _, t := range tools {
 		auth = auth || toolAuthRe.MatchString(t.original)
 	}
 	for _, t := range tools {
-		hits = append(hits, t.patternHits(!auth)...)
+		// The rest of the project is only read to follow arguments.
+		if len(rc.opts.Rest) == 0 || slices.ContainsFunc(rc.files, func(f File) bool { return f.Rel == t.rel }) {
+			hits = append(hits, t.patternHits(!auth)...)
+		}
 	}
 	return hits
 }
 
 // toolFlowHits follows the arguments of the functions through the project.
-func toolFlowHits(rc *runCtx, tools []*toolFile, langs map[Lang]bool) []Hit {
+func toolFlowHits(rc *runCtx, files []File, tools []*toolFile, langs map[Lang]bool) []Hit {
 	by := map[string]*toolFile{}
 	var in []flow.Input
 	var size int64
@@ -182,7 +187,7 @@ func toolFlowHits(rc *runCtx, tools []*toolFile, langs map[Lang]bool) []Hit {
 		size += int64(len(t.text))
 	}
 	left := 0
-	for _, f := range rc.files { // the rest of the code, for calls into it
+	for _, f := range files { // the rest of the code, for calls into it
 		if by[f.Rel] != nil || !langs[f.Lang] || f.Test || f.Built || flow.LangOf(f.Rel) == "" {
 			continue
 		}
@@ -199,11 +204,12 @@ func toolFlowHits(rc *runCtx, tools []*toolFile, langs map[Lang]bool) []Hit {
 		rc.note("This project is large, so the arguments of agent tools were not followed into %s.", plural(left, "file"))
 	}
 	res := flow.Analyze(rc.ctx, in, flow.Options{})
+	code := newToolCode(in, tools, files, res)
 	var hits []Hit
 	first, more := map[string]int{}, [][]string{}
 	for _, f := range res.Findings {
 		r, t := toolSinks[f.Sink], by[f.SourceFile]
-		if r == nil || t == nil || f.Param || !t.inside(f.SourceLine) {
+		if r == nil || t == nil || f.Param || !t.inside(f.SourceLine) || !touches(rc, f) {
 			continue
 		}
 		h := Hit{Rule: r, File: f.File, Line: f.Line, Source: "flow", Confidence: 0.8}
@@ -217,6 +223,7 @@ func toolFlowHits(rc *runCtx, tools []*toolFile, langs map[Lang]bool) []Hit {
 		}
 		h.DataFlow = append(h.DataFlow, f.File+":"+itoa(f.Line))
 		h.Context.Reachable = true
+		h.Traced = true
 		where := "line " + itoa(f.SourceLine)
 		if f.SourceFile != f.File {
 			where = at
@@ -225,12 +232,12 @@ func toolFlowHits(rc *runCtx, tools []*toolFile, langs map[Lang]bool) []Hit {
 		if len(f.Steps) > 1 {
 			h.Description += " On the way it goes through " + steps(f.Steps[1:]) + "."
 		}
-		if f.Sink == flow.Path && onlyLooksAtFile.MatchString(h.Snippet) && !readsOrWrites.MatchString(h.Snippet) {
+		if f.Sink == flow.Path && onlyLooks(h.Snippet) {
 			h.Label, h.Severity, h.Confidence = core.LabelLead, core.SevLow, 0.5
 			h.Description += " This line only looks whether the file is there or what kind it is; it does not read or change it."
 		}
 		if f.Sink == flow.Path || f.Sink == flow.SSRF {
-			if c := t.argumentCheck(f.SourceLine); c != "" {
+			if c := code.argumentCheck(t, f); c != "" {
 				h.Label, h.Severity, h.Confidence = core.LabelLead, core.SevLow, 0.5
 				h.Description += " The function calls " + c + ", which looks like a check of the argument. Whether that check holds for every way to write a path or an address was not tested."
 			}
@@ -266,30 +273,12 @@ var (
 	readsOrWrites   = regexp.MustCompile(`(?i)\b(?:open|read_?text|read_?bytes|write_?text|write_?bytes|read_?file\w*|write_?file\w*|unlink\w*|remove|rmtree|rm\w*|copy\w*|rename\w*|send_?file|createReadStream|createWriteStream)\s*\(`)
 )
 
-var webRouteLine = regexp.MustCompile(`(?i)@\w+\.(?:route|get|post|put|patch|delete|api_route)\s*\(|\b(?:app|router|fastify|server)\.(?:get|post|put|patch|delete|use|all)\s*\(\s*['"\x60]/|http\.HandleFunc|\[Http(?:Get|Post)|@(?:Get|Post|Request)Mapping`)
-
-var argumentCheckRe = regexp.MustCompile(`(?i)\b((?:\w+\.)*(?:_?(?:validate|check|ensure|assert|verify|resolve_?safe|safe|sanitize|restrict|is_?(?:safe|allowed|inside|within|valid|under)|require)\w*(?:path|dir|file|repo|root|url|uri|host|address|allowed|inside|within)\w*|is_relative_to|commonpath|isPathWithin\w*|isPathInside))\s*\(`)
-
-// argumentCheck is the name of a function that the tool at a line calls and
-// that looks like a check of a path or address.
-func (t *toolFile) argumentCheck(line int) string {
-	lines := strings.Split(t.original, "\n")
-	start, end := 0, len(lines)
-	for _, s := range t.starts {
-		if s <= line && s > start {
-			start = s
-		} else if s > line && s < end {
-			end = s
-		}
-	}
-	if start == 0 {
-		return ""
-	}
-	if m := argumentCheckRe.FindStringSubmatch(strings.Join(lines[start-1:min(end, start+400)], "\n")); m != nil {
-		return m[1]
-	}
-	return ""
+// onlyLooks: the line asks for a file or its kind, but does not open it.
+func onlyLooks(line string) bool {
+	return onlyLooksAtFile.MatchString(line) && !readsOrWrites.MatchString(line)
 }
+
+var webRouteLine = regexp.MustCompile(`(?i)@\w+\.(?:route|get|post|put|patch|delete|api_route)\s*\(|\b(?:app|router|fastify|server)\.(?:get|post|put|patch|delete|use|all)\s*\(\s*['"\x60]/|http\.HandleFunc|\[Http(?:Get|Post)|@(?:Get|Post|Request)Mapping`)
 
 // toolAt is the line where the function for an agent begins that a line
 // belongs to, or 0.

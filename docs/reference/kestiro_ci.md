@@ -7,8 +7,9 @@ Add a Kestiro scan to GitHub Actions, GitLab CI or Bitbucket Pipelines.
 
 The job installs Kestiro with the install script (which checks the release
 signature and checksum), scans every pull or merge request and every push to
-your default branch, and fails when a confirmed or likely finding is at or
-above the severity you choose.
+your default branch, and fails when a finding at or above the severity you
+choose is Likely, Confirmed or reached by untrusted input. The log says how
+many others there are.
 
 Usage:
   kestiro ci [flags]

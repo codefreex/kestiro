@@ -12,14 +12,21 @@
   "dependencies": {
     "vscode-languageclient": "^9.0.1"
   },
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "Kestiro reads the files of the project and starts a program on this computer, so it waits until you trust the folder."
+    }
+  },
   "contributes": {
     "configuration": {
       "title": "Kestiro",
       "properties": {
         "kestiro.path": {
           "type": "string",
+          "scope": "machine",
           "default": "kestiro",
-          "description": "Path to the kestiro program on this computer."
+          "description": "Full path to the kestiro program on this computer. Leave it as it is to use the one on PATH. A project cannot change it."
         }
       }
     }

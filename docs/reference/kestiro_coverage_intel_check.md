@@ -3,7 +3,8 @@
 Match advisories to this project's dependencies
 
 ```text
-Reads the project's lockfiles (Cargo.lock, Gemfile.lock, Pipfile.lock, bun.lock, composer.lock, constraints.txt, go.mod, gradle.lockfile, npm-shrinkwrap.json, package-lock.json, packages.lock.json, pdm.lock, pnpm-lock.yaml, poetry.lock, pom.xml, requirements-dev.txt, requirements-lock.txt, requirements-prod.txt, requirements-test.txt, requirements.lock, requirements.txt, requirements_dev.txt, uv.lock, yarn.lock),
+Reads the project's lockfiles (Cargo.lock, Gemfile.lock, Pipfile.lock, bun.lock, composer.lock, constraints.txt, go.mod, gradle.lockfile, npm-shrinkwrap.json, package-lock.json, packages.lock.json, pdm.lock, pnpm-lock.yaml, poetry.lock, pom.xml, requirements-dev.txt, requirements-lock.txt, requirements-prod.txt, requirements-test.txt, requirements.lock, requirements.txt, requirements_dev.txt, uv.lock, yarn.lock)
+and, without a lockfile, the exact versions in manifests such as package.json and build.gradle,
 updates advisories from the enabled sources (unless --no-sync or --offline),
 and lists every dependency with a known flaw, ranked by how exposed you are.
 "Used by your code" means an import of the package was found, not that the

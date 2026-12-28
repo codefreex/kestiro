@@ -150,7 +150,7 @@ export function ProofTimelineView({ timeline, compact, className, onVerify }: Pr
   return (
     <section className={cn("@container flex flex-col gap-3", className)} aria-labelledby="proof-timeline-title">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 id="proof-timeline-title" className="font-display text-heading-sm text-text">
+        <h3 id="proof-timeline-title" className="font-display text-subheading text-text">
           Proof so far
         </h3>
         <ProofLabel proof={label} />

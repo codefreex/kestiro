@@ -100,7 +100,7 @@ func modelFileAnalyzer(rc *runCtx) []Hit {
 	var hits []Hit
 	for _, f := range rc.files {
 		kind, ok := modelExts[strings.ToLower(path.Ext(f.Rel))]
-		if !ok || f.Size == 0 {
+		if !ok || f.Size == 0 || !rc.reports(f.Rel) {
 			continue
 		}
 		hs, err := scanModelFile(rc, f, kind)

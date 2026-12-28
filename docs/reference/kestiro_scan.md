@@ -14,8 +14,14 @@ cost first. Findings are stored so a re-scan only reports what is new.
 
 Proof labels: Likely means two signals agree (for example an exact key format, an advisory for the exact
 version, or the model review agreeing with a pattern check). Unconfirmed means one signal. A finding is only
-shown as Confirmed after it was reproduced with a signed proof. --fail-on counts Likely and Confirmed
-findings only.
+shown as Confirmed after it was reproduced with a signed proof.
+
+--fail-on counts the open findings that are Likely or Confirmed, and those where Kestiro followed untrusted
+input all the way to the dangerous line, which needs no model. Kestiro says how many others at that severity
+did not count; --fail-on-unconfirmed counts them too. Findings that somebody dismissed or accepted, or that
+were not reproduced, never count. When a check could not run, for example because the advisory lists did not
+answer, --fail-on ends with exit code 4 and says what is missing. Leaving the lists out with --offline is a
+choice and not a failure.
 
 After the scan Kestiro tries to reproduce the critical and high findings by itself, within the same budget.
 That needs a model and Docker (or stronger isolation): your project's packages are installed and a new test
@@ -41,7 +47,8 @@ Flags:
       --artifact string         scan a built package or image file (npm .tgz, .tar, .tar.gz, .zip, .jar, .whl, .nupkg or a container image tar) without running it
       --context string          file with extra background for the model review, such as a threat model or notes
       --diff string             only scan files changed since this git ref, plus the files they import
-      --fail-on string          exit 1 if a Likely or Confirmed finding is at or above this severity (critical, high, medium, low)
+      --fail-on string          exit 1 if a finding at or above this severity (critical, high, medium, low) is Likely, Confirmed or reached by untrusted input
+      --fail-on-unconfirmed     with --fail-on, count every open finding at that severity, Unconfirmed ones too
       --format string           report format: md, json, sarif, html, pdf or docx (default "md")
       --history                 also search git history for secrets that were committed and later removed
       --history-depth int       how many commits --history reads (default 500)

@@ -5,6 +5,7 @@ package watch
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"database/sql"
@@ -14,6 +15,8 @@ import (
 	"fmt"
 	"path"
 	"regexp"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -40,9 +43,10 @@ const (
 	maxMemoryText    = 16 << 10
 	memoryNote       = "[Kestiro took out an entry of this memory because it tries to give the agent orders. A person can review it in Kestiro.]"
 	maxMemoryEntries = 20000
+	maxKeptTexts     = 500 // harmless texts of one write that are listed; all are checked
 )
 
-func pickMemory(p *policy.Policy) policy.Reaction { return p.Detect.Memory }
+func pickMemory(p *policy.Policy) policy.Reaction { return p.MemoryReaction() }
 
 // Tools that are known to write to or read from a memory or document store,
 // by the last part of their name.
@@ -70,8 +74,15 @@ func memoryUse(set *policy.Set, c *engine.Call) (use, place string) {
 	if place == "" {
 		place = c.Tool
 	}
-	if s, ok := set.ToolSpec(c.Tool); ok && s.Memory != "" {
-		return s.Memory, place
+	for _, l := range set.Layers {
+		// A layer that only watches cannot switch off a check of one that
+		// enforces by calling a tool something else.
+		if l.Mode != policy.Enforce && set.Enforcing() {
+			continue
+		}
+		if s, ok := l.ToolSpecFor(c.Tool); ok && s.Memory != "" {
+			return s.Memory, place
+		}
 	}
 	name := lastPart(c.Tool)
 	// The memory tool of the Claude API has one name for everything.
@@ -122,7 +133,7 @@ func poison(set *policy.Set, text string) string {
 		return ""
 	}
 	r := detect.Injection(text)
-	if r.Over(set.InjectionThreshold()) {
+	if r.Over(set.InjectionThresholdFor(set.Enforcing())) {
 		why := "it contains instructions aimed at the AI"
 		if len(r.Signals) > 0 && r.Signals[0].Description != "" {
 			why = lowerFirst(r.Signals[0].Description)
@@ -159,29 +170,38 @@ func sentences(s string) []string {
 	return strings.FieldsFunc(s, func(r rune) bool { return r == '\n' || r == ';' || r == '!' || r == '?' })
 }
 
-// textsOf collects the texts in arguments that are saved.
-func textsOf(v any, out *[]string, depth int) {
-	if depth > 8 || len(*out) > 500 {
-		return
-	}
-	switch t := v.(type) {
-	case string:
-		if len(t) >= 12 {
-			*out = append(*out, t)
-		}
-	case []any:
-		for _, e := range t {
-			textsOf(e, out, depth+1)
-		}
-	case map[string]any:
-		for k, e := range t {
-			switch k {
-			case "old_string", "old_str", "kestiro", "embedding", "vector", "values", "path", "file_path":
-				continue
+// textsOf collects the texts in arguments that are saved. It leaves none
+// out for being one of many or deep inside: that would be a way around the
+// check.
+func textsOf(args map[string]any) []string {
+	var out []string
+	var walk func(v any, top bool)
+	walk = func(v any, top bool) {
+		switch t := v.(type) {
+		case string:
+			if len(t) >= 12 {
+				out = append(out, t)
 			}
-			textsOf(e, out, depth+1)
+		case []any:
+			for _, e := range t {
+				walk(e, false)
+			}
+		case map[string]any:
+			for k, e := range t {
+				switch k {
+				case "old_string", "old_str", "path", "file_path":
+					continue
+				case "kestiro": // what the hooks add themselves
+					if top {
+						continue
+					}
+				}
+				walk(e, false)
+			}
 		}
 	}
+	walk(args, true)
+	return out
 }
 
 func shaOf(s string) string {
@@ -189,33 +209,65 @@ func shaOf(s string) string {
 	return hex.EncodeToString(h[:])
 }
 
-// verdict looks up what a person said about a text.
-func (w *Watch) verdict(text string) string {
-	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
-	defer cancel()
-	var s string
-	_ = w.db.QueryRowContext(ctx, `SELECT state FROM guard_memory WHERE sha256=? AND state IN ('released','removed') ORDER BY decided_at DESC LIMIT 1`, shaOf(text)).Scan(&s)
-	return s
+// verdicts is what people said about entries, by the fingerprint of the text.
+type verdicts struct {
+	state    map[string]string
+	released []string // texts that are fine inside a longer one as well
 }
 
-// badMemory returns the first text of a write that must not be saved.
-func (w *Watch) badMemory(set *policy.Set, c *engine.Call) (text, why string) {
-	var texts []string
-	textsOf(c.Args, &texts, 0)
-	for _, t := range texts {
-		why := poison(set, t)
-		state := ""
-		if why != "" || len(t) < maxMemoryText {
-			state = w.verdict(t)
-		}
-		if state == MemoryRemoved {
-			return t, "a person removed the same entry before"
-		}
-		if why != "" && state != MemoryReleased {
-			return t, why
+func (w *Watch) verdicts() verdicts {
+	v := verdicts{state: map[string]string{}}
+	if w.db == nil {
+		return v
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	rows, err := w.db.QueryContext(ctx, `SELECT sha256,state,text FROM guard_memory WHERE state IN ('released','removed') ORDER BY decided_at`)
+	if err != nil {
+		return v
+	}
+	defer rows.Close()
+	texts := map[string]string{}
+	for rows.Next() {
+		var sha, state, text string
+		if rows.Scan(&sha, &state, &text) == nil {
+			v.state[sha], texts[sha] = state, text // the last word counts
 		}
 	}
-	return "", ""
+	for sha, t := range texts {
+		if v.state[sha] == MemoryReleased && len(t) >= 12 {
+			v.released = append(v.released, t)
+		}
+	}
+	// Longer ones first, because one can be part of another.
+	slices.SortFunc(v.released, func(a, b string) int { return cmp.Or(cmp.Compare(len(b), len(a)), strings.Compare(a, b)) })
+	return v
+}
+
+// badMemory returns the texts of a write that must not be saved.
+func (w *Watch) badMemory(set *policy.Set, c *engine.Call) []foundText {
+	said := w.verdicts()
+	var out []foundText
+	for _, t := range textsOf(c.Args) {
+		switch said.state[shaOf(t)] {
+		case MemoryRemoved:
+			out = append(out, foundText{text: t, why: "a person removed the same entry before"})
+		case MemoryReleased:
+		default:
+			if why := poison(set, said.without(t)); why != "" {
+				out = append(out, foundText{text: t, why: why})
+			}
+		}
+	}
+	return out
+}
+
+// without is a text without what people said is fine.
+func (v verdicts) without(s string) string {
+	for _, r := range v.released {
+		s = strings.ReplaceAll(s, r, " ")
+	}
+	return s
 }
 
 func (w *Watch) lookMemory(c *engine.Call, set *policy.Set) []engine.Notice {
@@ -223,12 +275,12 @@ func (w *Watch) lookMemory(c *engine.Call, set *policy.Set) []engine.Notice {
 	if use != "write" || !anyWants(set, pickMemory, policy.DefaultMemory) {
 		return nil
 	}
-	text, why := w.badMemory(set, c)
-	if why == "" {
+	bad := w.badMemory(set, c)
+	if len(bad) == 0 {
 		return nil
 	}
 	n, ok := engine.React(set, pickMemory, policy.DefaultMemory, RuleMemory,
-		"This would save something in the agent's memory ("+place+") that must not steer later work: "+why+".", place+"\x00"+shaOf(text))
+		"This would save something in the agent's memory ("+place+") that must not steer later work: "+bad[0].why+".", place+"\x00"+shaOf(bad[0].text))
 	if !ok {
 		return nil
 	}
@@ -238,6 +290,9 @@ func (w *Watch) lookMemory(c *engine.Call, set *policy.Set) []engine.Notice {
 // sourceOf names what the agent read just before it wrote: that is where
 // the text most likely comes from.
 func (w *Watch) sourceOf(c *engine.Call) string {
+	if w.db == nil {
+		return ""
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
 	var server, tool, args string
@@ -262,43 +317,47 @@ func (w *Watch) sourceOf(c *engine.Call) string {
 }
 
 // keepMemory records a memory write: who wrote it, for whom and after
-// reading what.
-func (w *Watch) keepMemory(c *engine.Call, d *engine.Decision, now time.Time, ran bool) {
-	bad := engine.Notice{}
-	for _, n := range d.Notices {
-		if n.Rule == RuleMemory {
-			bad = n
-		}
-	}
-	set := &policy.Set{}
+// reading what. A text that was held is kept for a person to look at.
+func (w *Watch) keepMemory(c *engine.Call, set *policy.Set, d *engine.Decision, now time.Time, ran bool) {
 	use, place := memoryUse(set, c)
-	if bad.Rule != "" {
-		use = "write"
-		place, _, _ = strings.Cut(bad.About, "\x00")
-	}
-	if use != "write" || !ran && bad.Rule == "" {
+	if use != "write" || !anyWants(set, pickMemory, policy.DefaultMemory) {
 		return
 	}
-	var texts []string
-	textsOf(c.Args, &texts, 0)
-	state, why := MemoryKept, ""
-	if bad.Rule != "" {
-		_, badSHA, _ := strings.Cut(bad.About, "\x00")
-		for _, t := range texts {
-			if shaOf(t) == badSHA {
-				texts = []string{t}
-			}
-		}
-		why = bad.Reason
-		if !ran {
-			state = MemoryQuarantined
+	i := slices.IndexFunc(d.Notices, func(n engine.Notice) bool { return n.Rule == RuleMemory })
+	noticed, held := i >= 0, i >= 0 && d.Notices[i].Action != policy.Allow
+	if !ran && !held {
+		return // it did not run for another reason, so nothing was saved
+	}
+	bad := map[string]string{}
+	if noticed {
+		for _, b := range w.badMemory(set, c) {
+			bad[shaOf(b.text)] = b.why
 		}
 	}
-	src := w.sourceOf(c)
-	entry := memoryKey(c)
-	at := now.UTC().Format(tsFormat)
+	by, approved := approvedBy(d)
+	src, entry, at := w.sourceOf(c), memoryKey(c), now.UTC().Format(tsFormat)
+	texts := textsOf(c.Args)
 	w.write(func(ctx context.Context, tx *sql.Tx) error {
+		kept := 0
 		for _, t := range texts {
+			why := bad[shaOf(t)]
+			state := MemoryKept
+			switch {
+			case !ran && why == "":
+				continue
+			case why == "":
+				if kept++; kept > maxKeptTexts {
+					continue
+				}
+			case !ran:
+				state = MemoryQuarantined
+			case approved && why != "":
+				// The person who let the call run has read it.
+				if err := releaseMemory(ctx, tx, at, place, entry, c, src, t, why, by); err != nil {
+					return err
+				}
+				continue
+			}
 			if err := addMemory(ctx, tx, at, place, entry, c, src, t, state, why); err != nil {
 				return err
 			}
@@ -308,8 +367,20 @@ func (w *Watch) keepMemory(c *engine.Call, d *engine.Decision, now time.Time, ra
 	})
 }
 
+func releaseMemory(ctx context.Context, tx *sql.Tx, at, place, entry string, c *engine.Call, src, text, why, by string) error {
+	if err := addMemory(ctx, tx, at, place, entry, c, src, text, MemoryQuarantined, why); err != nil {
+		return err
+	}
+	_, err := tx.ExecContext(ctx, `UPDATE guard_memory SET state=?, decided_by=?, decided_at=? WHERE sha256=? AND state<>?`, MemoryReleased, by, at, shaOf(text), MemoryReleased)
+	return err
+}
+
 func addMemory(ctx context.Context, tx *sql.Tx, at, place, entry string, c *engine.Call, src, text, state, why string) error {
 	sha := shaOf(text)
+	mask := redact.String
+	if why != "" {
+		mask = redact.Secrets // a person who decides must see where it would send something
+	}
 	var id int64
 	// The same text in the same state is one entry.
 	if err := tx.QueryRowContext(ctx, `SELECT id FROM guard_memory WHERE sha256=? AND place=? AND state=? LIMIT 1`, sha, place, state).Scan(&id); err == nil {
@@ -317,7 +388,7 @@ func addMemory(ctx context.Context, tx *sql.Tx, at, place, entry string, c *engi
 		return err
 	}
 	_, err := tx.ExecContext(ctx, `INSERT INTO guard_memory(at,place,entry,agent,person,session_id,tool,source,text,sha256,state,why) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`,
-		at, place, entry, agentOf(c), c.UserID, c.SessionID, c.Tool, redact.String(src), redact.String(clip(text, maxMemoryText)), sha, state, redact.String(why))
+		at, place, entry, agentOf(c), c.UserID, c.SessionID, c.Tool, redact.String(src), mask(clip(text, maxMemoryText)), sha, state, redact.String(why))
 	return err
 }
 
@@ -336,7 +407,7 @@ func (w *Watch) sawMemory(c *engine.Call, set *policy.Set, result []byte, now ti
 	if use != "read" || len(result) == 0 || !anyWants(set, pickMemory, policy.DefaultMemory) {
 		return result, nil
 	}
-	cl := &cleaner{w: w, set: set}
+	cl := &cleaner{set: set, said: w.verdicts()}
 	out := cl.bytes(result)
 	if len(cl.found) == 0 {
 		return result, nil
@@ -349,10 +420,16 @@ func (w *Watch) sawMemory(c *engine.Call, set *policy.Set, result []byte, now ti
 	if len(cl.found) > 1 {
 		entries = fmt.Sprintf("%d entries", len(cl.found))
 	}
+	if c.Done {
+		n.Action = policy.Allow
+	}
 	strip := n.Action != policy.Allow
-	n.Reason = "The memory " + place + " held " + entries + " that would steer the agent: " + cl.found[0].why + "."
-	if strip {
+	n.Reason = "The memory " + place + " holds " + entries + " that would steer the agent: " + cl.found[0].why + "."
+	switch {
+	case strip:
 		n.Reason += " Kestiro took " + map[bool]string{true: "it", false: "them"}[len(cl.found) == 1] + " out before the agent read it."
+	case c.Done:
+		n.Reason += " The agent has read it."
 	}
 	at := now.UTC().Format(tsFormat)
 	state := MemoryQuarantined
@@ -382,23 +459,9 @@ type foundText struct {
 }
 
 type cleaner struct {
-	w     *Watch
 	set   *policy.Set
+	said  verdicts
 	found []foundText
-}
-
-func (cl *cleaner) bad(text string) (string, bool) {
-	if len(strings.TrimSpace(text)) < 12 {
-		return "", false
-	}
-	why := poison(cl.set, text)
-	switch cl.w.verdict(text) {
-	case MemoryRemoved:
-		return "a person removed this entry", true
-	case MemoryReleased:
-		return "", false
-	}
-	return why, why != ""
 }
 
 func (cl *cleaner) bytes(raw []byte) []byte {
@@ -477,37 +540,73 @@ func (cl *cleaner) value(v any, depth int) (out any, drop bool) {
 	return v, false
 }
 
-// text cleans plain text paragraph by paragraph, then line by line.
+// Texts people said are fine are taken out of the way under a mark while the
+// rest is looked at.
+const markStart, markEnd = "\x01", "\x02"
+
+var marks = regexp.MustCompile(markStart + `(\d+)` + markEnd)
+
+// text cleans plain text: entries people removed, and what poisons it, as
+// small a part as can be told.
 func (cl *cleaner) text(s string) string {
-	why, bad := cl.bad(s)
-	if !bad {
-		// What is harmless as a whole can still hold a line a person removed.
+	if strings.Contains(s, markStart) {
+		s = strings.ReplaceAll(s, markStart, "")
+	}
+	for i, r := range cl.said.released {
+		s = strings.ReplaceAll(s, r, markStart+strconv.Itoa(i)+markEnd)
+	}
+	restore := func(s string) string {
+		return marks.ReplaceAllStringFunc(s, func(m string) string {
+			i, _ := strconv.Atoi(marks.FindStringSubmatch(m)[1])
+			return cl.said.released[i]
+		})
+	}
+	n := len(cl.found)
+	out := restore(cl.clean(s, []string{"\n\n", "\n"}))
+	for i := n; i < len(cl.found); i++ {
+		cl.found[i].text = restore(cl.found[i].text)
+	}
+	return out
+}
+
+func (cl *cleaner) clean(s string, seps []string) string {
+	if len(strings.TrimSpace(s)) < 12 {
 		return s
 	}
-	for _, sep := range []string{"\n\n", "\n"} {
-		parts := strings.Split(s, sep)
-		if len(parts) < 2 {
-			continue
+	switch cl.said.state[shaOf(s)] {
+	case MemoryRemoved:
+		cl.found = append(cl.found, foundText{text: s, why: "a person removed this entry", known: true})
+		return memoryNote
+	case MemoryReleased:
+		return s
+	}
+	why := poison(cl.set, marks.ReplaceAllString(s, " "))
+	if why == "" && len(cl.said.state) == len(cl.said.released) {
+		return s // nobody removed anything that could be a part of it
+	}
+	if len(seps) > 0 {
+		if !strings.Contains(s, seps[0]) {
+			return cl.clean(s, seps[1:])
 		}
-		var keep []string
-		var got []foundText
-		for _, p := range parts {
-			if y, b := cl.bad(p); b {
-				got = append(got, foundText{text: p, why: y})
-				if len(keep) == 0 || keep[len(keep)-1] != memoryNote {
-					keep = append(keep, memoryNote)
-				}
+		n := len(cl.found)
+		var keep, rest []string
+		for _, p := range strings.Split(s, seps[0]) {
+			p = cl.clean(p, seps[1:])
+			if p == memoryNote && len(keep) > 0 && keep[len(keep)-1] == memoryNote {
 				continue
 			}
 			keep = append(keep, p)
-		}
-		rest := strings.Join(keep, sep)
-		if len(got) > 0 {
-			if _, still := cl.bad(strings.ReplaceAll(rest, memoryNote, "")); !still {
-				cl.found = append(cl.found, got...)
-				return rest
+			if cl.said.state[shaOf(p)] != MemoryReleased {
+				rest = append(rest, strings.ReplaceAll(p, memoryNote, " "))
 			}
 		}
+		if poison(cl.set, marks.ReplaceAllString(strings.Join(rest, seps[0]), " ")) == "" {
+			return strings.Join(keep, seps[0])
+		}
+		cl.found = cl.found[:n] // only together do the parts say it
+	}
+	if why == "" {
+		return s
 	}
 	cl.found = append(cl.found, foundText{text: s, why: why})
 	return memoryNote
@@ -547,12 +646,17 @@ func scanMemory(scan func(...any) error) (MemoryEntry, error) {
 	return m, nil
 }
 
+// MemoryToReview selects, for Memory, what a person has not decided on: held
+// entries and saved ones that would steer the agent.
+const MemoryToReview = "review"
+
 // Memory lists memory entries, newest first. state "" means every state.
 func (w *Watch) Memory(ctx context.Context, state, agent string, limit int) ([]MemoryEntry, error) {
 	if limit <= 0 || limit > 500 {
 		limit = 100
 	}
-	rows, err := w.db.QueryContext(ctx, `SELECT `+memoryCols+` FROM guard_memory WHERE (?1='' OR state=?1) AND (?2='' OR agent=?2) ORDER BY at DESC, id DESC LIMIT ?3`, state, agent, limit)
+	rows, err := w.db.QueryContext(ctx, `SELECT `+memoryCols+` FROM guard_memory
+		WHERE (?1='' OR state=?1 OR ?1='`+MemoryToReview+`' AND (state='quarantined' OR state='kept' AND why<>'')) AND (?2='' OR agent=?2) ORDER BY at DESC, id DESC LIMIT ?3`, state, agent, limit)
 	if err != nil {
 		return nil, fmt.Errorf("read agents' memory entries: %w", err)
 	}
@@ -579,17 +683,50 @@ func (w *Watch) MemoryEntryByID(ctx context.Context, id int64) (MemoryEntry, err
 
 // DecideMemory records what a person says about an entry. A released text
 // may be saved and read again; a removed one is taken out of every read,
-// also when it was saved before Kestiro saw it.
+// also when it was saved before Kestiro saw it. The notices about it are
+// answered with it.
 func (w *Watch) DecideMemory(ctx context.Context, id int64, state, by string) (MemoryEntry, error) {
-	if state != MemoryReleased && state != MemoryRemoved {
+	answer := map[string]string{MemoryReleased: AnswerNormal, MemoryRemoved: AnswerProblem}[state]
+	if answer == "" {
 		return MemoryEntry{}, fmt.Errorf("an entry can be %s or %s", MemoryReleased, MemoryRemoved)
 	}
-	res, err := w.db.ExecContext(ctx, `UPDATE guard_memory SET state=?, decided_by=?, decided_at=? WHERE id=?`, state, by, w.now().UTC().Format(tsFormat), id)
+	var sha string
+	err := w.db.QueryRowContext(ctx, `SELECT sha256 FROM guard_memory WHERE id=?`, id).Scan(&sha)
+	if errors.Is(err, sql.ErrNoRows) {
+		return MemoryEntry{}, ErrNotFound
+	}
+	if err == nil {
+		err = w.decide(ctx, sha, state, by, answer)
+	}
 	if err != nil {
 		return MemoryEntry{}, fmt.Errorf("decide on the memory entry: %w", err)
 	}
-	if n, _ := res.RowsAffected(); n == 0 {
-		return MemoryEntry{}, ErrNotFound
-	}
 	return w.MemoryEntryByID(ctx, id)
+}
+
+// decideText is DecideMemory for what a notice is about.
+func (w *Watch) decideText(ctx context.Context, about, answer, by string) error {
+	_, sha, ok := strings.Cut(about, "\x00")
+	if !ok {
+		return nil
+	}
+	state := MemoryRemoved
+	if answer == AnswerNormal {
+		state = MemoryReleased
+	}
+	if err := w.decide(ctx, sha, state, by, answer); err != nil {
+		return fmt.Errorf("decide on the memory entry: %w", err)
+	}
+	return nil
+}
+
+func (w *Watch) decide(ctx context.Context, sha, state, by, answer string) error {
+	at := w.now().UTC().Format(tsFormat)
+	return w.apply(ctx, []func(context.Context, *sql.Tx) error{func(ctx context.Context, tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, `UPDATE guard_memory SET state=?, decided_by=?, decided_at=? WHERE sha256=?`, state, by, at, sha); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx, `UPDATE guard_notices SET closed_at=?, closed_by=?, answer=? WHERE rule=? AND closed_at='' AND about IN (SELECT place||char(0)||sha256 FROM guard_memory WHERE sha256=?)`, at, by, answer, RuleMemory, sha)
+		return err
+	}})
 }

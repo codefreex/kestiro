@@ -3,6 +3,7 @@
 package deps
 
 import (
+	"context"
 	"database/sql"
 	"encoding/binary"
 	"errors"
@@ -11,7 +12,9 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
+	"time"
 
 	_ "modernc.org/sqlite" // rpm keeps its database in SQLite since 2020
 )
@@ -53,6 +56,8 @@ func parseRPMHeader(b []byte) (rpmPackage, error) {
 		return p, errRPM
 	}
 	data := b[8+il*16 : 8+il*16+dl]
+	// Each entry comes once; a second one with the same tag is not read.
+	seen := map[uint32]bool{}
 	str := func(off int) string {
 		if off < 0 || off >= len(data) {
 			return ""
@@ -66,6 +71,10 @@ func parseRPMHeader(b []byte) (rpmPackage, error) {
 	for i := 0; i < il; i++ {
 		e := b[8+i*16:]
 		tag, off := binary.BigEndian.Uint32(e), int(int32(binary.BigEndian.Uint32(e[8:])))
+		if tag < 1000 || seen[tag] {
+			continue
+		}
+		seen[tag] = true
 		switch tag {
 		case 1000:
 			p.Name = str(off)
@@ -120,7 +129,7 @@ func readRPM(fsys fs.FS, name string) ([]rpmPackage, error) {
 	var blobs [][]byte
 	switch {
 	case strings.HasPrefix(string(b[:min(len(b), 16)]), "SQLite format 3"):
-		wal, _ := fs.ReadFile(fsys, name+"-wal")
+		wal, _ := readUpTo(fsys, name+"-wal", rpmMaxDB)
 		blobs, err = sqliteBlobs(b, wal)
 	case len(b) > 4 && string(b[:4]) == "RpmP":
 		blobs, err = ndbBlobs(b)
@@ -141,6 +150,9 @@ func readRPM(fsys fs.FS, name string) ([]rpmPackage, error) {
 	}
 	return out, nil
 }
+
+// plainTableRe is a table without a computed column.
+var plainTableRe = regexp.MustCompile(`(?i)^CREATE TABLE [^()]*\([\w\s,'"]*\)\s*$`)
 
 // sqliteBlobs opens a copy, so the scanned files stay as they are.
 func sqliteBlobs(b, wal []byte) ([][]byte, error) {
@@ -163,16 +175,28 @@ func sqliteBlobs(b, wal []byte) ([][]byte, error) {
 		return nil, err
 	}
 	defer db.Close()
-	rows, err := db.Query("SELECT blob FROM Packages")
+	// rpm makes a plain table. A view or a computed column of that name can
+	// give rows without end.
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	var made string
+	if err := db.QueryRowContext(ctx, "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'Packages'").Scan(&made); err != nil || !plainTableRe.MatchString(made) {
+		return nil, errRPM
+	}
+	rows, err := db.QueryContext(ctx, "SELECT blob FROM Packages")
 	if err != nil {
 		return nil, fmt.Errorf("read the package database: %w", err)
 	}
 	defer rows.Close()
 	var out [][]byte
+	left := len(b) + len(wal)
 	for rows.Next() {
 		var h []byte
 		if err := rows.Scan(&h); err != nil {
 			return nil, err
+		}
+		if left -= len(h) + 1; left < 0 {
+			return nil, errRPM
 		}
 		out = append(out, h)
 	}
@@ -191,6 +215,7 @@ func ndbBlobs(b []byte) ([][]byte, error) {
 		return nil, errRPM
 	}
 	var out [][]byte
+	left := int64(len(b)) // each byte belongs to one package at most
 	for at := 32; at+16 <= pages*4096; at += 16 {
 		if string(b[at:at+4]) != "Slot" {
 			continue
@@ -203,7 +228,7 @@ func ndbBlobs(b []byte) ([][]byte, error) {
 			return nil, errRPM
 		}
 		n := int64(le.Uint32(b[off+12:]))
-		if off+16+n > int64(len(b)) {
+		if left -= n; left < 0 || off+16+n > int64(len(b)) {
 			return nil, errRPM
 		}
 		out = append(out, b[off+16:off+16+n])
@@ -235,6 +260,7 @@ func bdbBlobs(b []byte) ([][]byte, error) {
 		return b[n*size : (n+1)*size]
 	}
 	var out [][]byte
+	left := len(b) // each byte belongs to one package at most
 	for n := 1; n <= last; n++ {
 		pg := page(n)
 		if pg == nil {
@@ -254,13 +280,16 @@ func bdbBlobs(b []byte) ([][]byte, error) {
 			}
 			switch pg[off] {
 			case 1: // the value stands here
+				if left -= end - off; left < 0 {
+					return nil, errRPM
+				}
 				out = append(out, pg[off+1:end])
 			case 3: // the value has pages of its own
 				if off+12 > size {
 					return nil, errRPM
 				}
 				next, total := int(bo.Uint32(pg[off+4:])), int(bo.Uint32(pg[off+8:]))
-				if total > len(b) {
+				if left -= total; left < 0 || total < 0 {
 					return nil, errRPM
 				}
 				v := make([]byte, 0, total)

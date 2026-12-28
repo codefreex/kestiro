@@ -113,6 +113,9 @@ type Call struct {
 	// CanMask says that whoever forwards the call sends Args (not the bytes
 	// it received) when Masked is set.
 	CanMask bool `json:"-"`
+	// Done says that the call ran already and the agent has its result: it
+	// can be looked at, not changed (reports of coding agents).
+	Done bool `json:"-"`
 	// Masked is set once a rule replaced values in the arguments.
 	Masked bool `json:"masked,omitempty"`
 }
@@ -431,10 +434,13 @@ func (e *Engine) Decide(c *Call) (d Decision) {
 	findings = append(findings, commandFindings(commandOf(c), c.Dir, set, facts)...)
 
 	// What needs more than this call: usual behaviour, other agents, ids.
-	for _, w := range e.Watchers {
-		for _, n := range w.Look(c, set, &facts, now) {
-			d.Notices = append(d.Notices, n)
-			findings = append(findings, n.findings()...)
+	if len(e.Watchers) > 0 {
+		watched := e.watchedSet(c.AgentID)
+		for _, w := range e.Watchers {
+			for _, n := range w.Look(c, watched, &facts, now) {
+				d.Notices = append(d.Notices, n)
+				findings = append(findings, n.findings()...)
+			}
 		}
 	}
 

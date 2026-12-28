@@ -76,9 +76,38 @@ type CMSLists struct {
 }
 
 const (
-	cmsTTL       = 48 * time.Hour
-	nvdQuestions = 40 // at most this many in one scan; the cache keeps the answers
+	cmsTTL = 48 * time.Hour
+	// NVD allows a few questions in a window of time, more with a key. One
+	// scan uses this many windows, about four minutes; the cache keeps the
+	// answers for the next one.
+	nvdWindows         = 8
+	nvdBurst, nvdKeyed = 5, 45
 )
+
+func (l *CMSLists) burst() int {
+	if l.NVDKey != "" {
+		return nvdKeyed
+	}
+	return nvdBurst
+}
+
+// stored gives the file of the cache for an address, and the age of the
+// answer in it when there is one.
+func (l *CMSLists) stored(u string) (file string, age time.Duration, ok bool) {
+	if l.CacheDir == "" {
+		return "", 0, false
+	}
+	now := time.Now()
+	if l.Now != nil {
+		now = l.Now()
+	}
+	file = filepath.Join(l.CacheDir, "cms", hashKey(u))
+	fi, err := os.Stat(file)
+	if err != nil {
+		return file, 0, false
+	}
+	return file, now.Sub(fi.ModTime()), true
+}
 
 func orDefault(s, d string) string {
 	if s == "" {
@@ -89,16 +118,9 @@ func orDefault(s, d string) string {
 
 // fetch reads one address through the cache.
 func (l *CMSLists) fetch(ctx context.Context, u string, header map[string]string, limit int64, wait func()) ([]byte, error) {
-	now := time.Now()
-	if l.Now != nil {
-		now = l.Now()
-	}
-	file := ""
-	if l.CacheDir != "" {
-		file = filepath.Join(l.CacheDir, "cms", hashKey(u))
-		if fi, err := os.Stat(file); err == nil && (l.Offline || now.Sub(fi.ModTime()) < cmsTTL) {
-			return os.ReadFile(file)
-		}
+	file, age, ok := l.stored(u)
+	if ok && (l.Offline || age < cmsTTL) {
+		return os.ReadFile(file)
 	}
 	if l.Offline {
 		return nil, errNotCached
@@ -154,15 +176,18 @@ type cmsRun struct {
 	st      Stats
 	missed  map[string]string // list -> why it could not be read
 	unclear int
+	failed  map[string]bool // parts that such a list was asked about
 	asked   []time.Time
-	left    int
+	left    []CMSItem     // parts that the limit of questions left out
+	old     int           // parts whose stored answer was due, but not renewed
+	oldest  time.Duration // the age of the oldest of those answers
 	broad   int
 	newest  map[string]string // plugin -> version in the directory
 }
 
 // Check implements CMSSource.
 func (l *CMSLists) Check(ctx context.Context, items []CMSItem) (map[string]CMSAnswer, Stats) {
-	r := &cmsRun{CMSLists: l, ctx: ctx, out: map[string]CMSAnswer{}, missed: map[string]string{}, newest: map[string]string{}}
+	r := &cmsRun{CMSLists: l, ctx: ctx, out: map[string]CMSAnswer{}, missed: map[string]string{}, failed: map[string]bool{}, newest: map[string]string{}}
 	by := map[string][]CMSItem{}
 	for _, c := range items {
 		by[c.System] = append(by[c.System], c)
@@ -172,9 +197,7 @@ func (l *CMSLists) Check(ctx context.Context, items []CMSItem) (map[string]CMSAn
 		// The slow list is asked about outdated plugins first.
 		sort.SliceStable(wp, func(i, j int) bool { return r.outdated(wp[i]) && !r.outdated(wp[j]) })
 		if l.WordfenceKey == "" || !r.wordfence(wp) {
-			for _, c := range wp {
-				r.nvd(c)
-			}
+			r.nvd(wp)
 		}
 	}
 	if d := by["Drupal"]; len(d) > 0 {
@@ -192,9 +215,29 @@ func (l *CMSLists) Check(ctx context.Context, items []CMSItem) (map[string]CMSAn
 		r.st.Notes = append(r.st.Notes, fmt.Sprintf("%s could not be read (%s), so some plugins or modules were not checked completely.", list, why))
 	}
 	sort.Strings(r.st.Notes)
-	if r.left > 0 {
-		r.st.Unchecked = r.left
-		r.st.Notes = append(r.st.Notes, fmt.Sprintf("%d plugins or modules were left for the next scan, because the public list answers only a few questions per minute. A free NVD key in NVD_API_KEY makes it faster.", r.left))
+	left := len(r.left)
+	if len(r.missed) > 0 {
+		// Our own limit is not a list that did not answer. But with that list
+		// more could have been checked, so these parts count as missed too.
+		for _, c := range r.left {
+			r.failed[c.Key()] = true
+		}
+	} else {
+		r.st.Unchecked, r.st.Later = r.st.Unchecked+left, left
+	}
+	r.st.Unchecked += len(r.failed)
+	limit := fmt.Sprintf("Kestiro asks the NVD list at most %d questions in one scan", nvdWindows*r.burst())
+	if left > 0 {
+		n := fmt.Sprintf("%s not looked up, because %s. The next scan on this computer asks about what is missing first and keeps the answers.", countParts(left, "was", "were"), limit)
+		if r.NVDKey == "" {
+			n += fmt.Sprintf(" With a free NVD key in NVD_API_KEY one scan can ask %d questions; a build machine that starts empty every time needs that, or Kestiro's cache folder kept between builds.", nvdWindows*nvdKeyed)
+		} else {
+			n += " A build machine that starts empty every time needs Kestiro's cache folder kept between builds, or a free Wordfence key in WORDFENCE_API_KEY."
+		}
+		r.st.Notes = append(r.st.Notes, n)
+	}
+	if r.old > 0 {
+		r.st.Notes = append(r.st.Notes, fmt.Sprintf("%s checked with stored answers that are up to %d days old, because %s. The next scans renew them.", countParts(r.old, "was", "were"), int(r.oldest.Hours()/24), limit))
 	}
 	if r.unclear > 0 {
 		r.st.Notes = append(r.st.Notes, fmt.Sprintf("%d advisories name an installed plugin or module without saying clearly which versions they mean; they were left out.", r.unclear))
@@ -204,6 +247,22 @@ func (l *CMSLists) Check(ctx context.Context, items []CMSItem) (map[string]CMSAn
 	}
 	r.st.Checked = len(items) - r.st.Unchecked
 	return r.out, r.st
+}
+
+func countParts(n int, one, many string) string {
+	if n == 1 {
+		return "1 plugin or module " + one
+	}
+	return fmt.Sprintf("%d plugins or modules %s", n, many)
+}
+
+// miss notes that a list could not be read, and the parts that were not
+// checked completely without it.
+func (r *cmsRun) miss(list string, err error, parts ...CMSItem) {
+	r.missed[list] = err.Error()
+	for _, c := range parts {
+		r.failed[c.Key()] = true
+	}
 }
 
 func (r *cmsRun) outdated(c CMSItem) bool {
@@ -250,7 +309,7 @@ func (r *cmsRun) directory(items []CMSItem) {
 				b, err := r.fetch(r.ctx, base+"/core/stable-check/1.0/", nil, 4<<20, nil)
 				if err != nil {
 					mu.Lock()
-					r.missed["The WordPress.org directory"] = err.Error()
+					r.miss("The WordPress.org directory", err, c)
 					mu.Unlock()
 					return
 				}
@@ -268,7 +327,7 @@ func (r *cmsRun) directory(items []CMSItem) {
 				b, err := r.fetch(r.ctx, base+"/plugins/info/1.0/"+url.PathEscape(c.Slug)+".json", nil, 16<<20, nil)
 				if err != nil {
 					mu.Lock()
-					r.missed["The WordPress.org directory"] = err.Error()
+					r.miss("The WordPress.org directory", err, c)
 					mu.Unlock()
 					return
 				}
@@ -356,7 +415,7 @@ func (r *cmsRun) wordfence(items []CMSItem) bool {
 		err = json.Unmarshal(b, &all)
 	}
 	if err != nil {
-		r.missed["The Wordfence list"] = err.Error()
+		r.miss("The Wordfence list", err, items...)
 		return false
 	}
 	want := map[string][]CMSItem{}
@@ -446,17 +505,14 @@ type nvdMatch struct {
 }
 
 func (r *cmsRun) wait() {
-	window, burst := r.Window, 5
+	window, burst := r.Window, r.burst()
 	if window == 0 {
 		window = 31 * time.Second
-	}
-	if r.NVDKey != "" {
-		burst = 45
 	}
 	if n := len(r.asked); n >= burst {
 		if d := window - time.Since(r.asked[n-burst]); d > 0 {
 			if r.Progress != nil && d > 5*time.Second {
-				r.Progress(fmt.Sprintf("Waiting %.0f seconds, because the NVD list answers five questions at a time", d.Seconds()))
+				r.Progress(fmt.Sprintf("Waiting %.0f seconds, because the NVD list answers %d questions at a time", d.Seconds(), burst))
 			}
 			select {
 			case <-time.After(d):
@@ -474,13 +530,9 @@ func plainName(s string) string {
 
 var nameNoise = regexp.MustCompile(`\s+(?:[–—|-]|&#8211;|&ndash;)\s.*$|\s*[:(].*$|[^\w\s.&'+-]`)
 
-// nvd asks the American database about one part. Its answers are sorted
-// out here: the slug, the product name and the version must fit.
-func (r *cmsRun) nvd(c CMSItem) {
-	if len(r.asked) >= nvdQuestions || r.ctx.Err() != nil {
-		r.left++
-		return
-	}
+// nvdAddress is the question to the American database about one part, or ""
+// when the part has no name to ask for.
+func (r *cmsRun) nvdAddress(c CMSItem) string {
 	q := url.Values{}
 	coreCPE := map[string]string{"WordPress": "wordpress:wordpress", "Drupal": "drupal:drupal", "Joomla": `joomla:joomla\!`}[c.System]
 	if c.Type == "core" {
@@ -488,26 +540,71 @@ func (r *cmsRun) nvd(c CMSItem) {
 	} else {
 		name := plainName(c.Name)
 		if name == "" {
-			return
+			return ""
 		}
 		q.Set("keywordSearch", name)
 		q.Set("keywordExactMatch", "")
 	}
-	header := map[string]string{}
-	if r.NVDKey != "" {
-		header["apiKey"] = r.NVDKey
-	}
 	// The flag has no value.
-	b, err := r.fetch(r.ctx, orDefault(r.NVD, "https://services.nvd.nist.gov")+"/rest/json/cves/2.0?noRejected&"+strings.Replace(q.Encode(), "keywordExactMatch=&", "keywordExactMatch&", 1), header, 128<<20, r.wait)
+	return orDefault(r.NVD, "https://services.nvd.nist.gov") + "/rest/json/cves/2.0?noRejected&" + strings.Replace(q.Encode(), "keywordExactMatch=&", "keywordExactMatch&", 1)
+}
+
+// nvd asks the American database about parts. Only some questions fit into
+// one scan, so those without a stored answer come first, in the given order,
+// and then the oldest answers are renewed. That way every part has its turn.
+func (r *cmsRun) nvd(items []CMSItem) {
+	type question struct {
+		part CMSItem
+		u    string
+		age  time.Duration
+		have bool
+	}
+	var list []question
+	for _, c := range items {
+		if u := r.nvdAddress(c); u != "" {
+			_, age, ok := r.stored(u)
+			list = append(list, question{c, u, age, ok})
+		}
+	}
+	sort.SliceStable(list, func(i, j int) bool {
+		if list[i].have != list[j].have {
+			return !list[i].have
+		}
+		return list[i].age > list[j].age
+	})
+	for _, q := range list {
+		r.nvdPart(q.part, q.u)
+	}
+}
+
+// nvdPart asks about one part. The answers are sorted out here: the slug, the
+// product name and the version must fit.
+func (r *cmsRun) nvdPart(c CMSItem, u string) {
+	var b []byte
+	var err error
+	file, age, have := r.stored(u)
+	switch full := len(r.asked) >= nvdWindows*r.burst() && !r.Offline && r.ctx.Err() == nil; {
+	case full && have && age >= cmsTTL:
+		if b, err = os.ReadFile(file); err == nil {
+			r.old++
+			r.oldest = max(r.oldest, age)
+		}
+	case full && !have:
+		r.left = append(r.left, c)
+		return
+	default:
+		header := map[string]string{}
+		if r.NVDKey != "" {
+			header["apiKey"] = r.NVDKey
+		}
+		b, err = r.fetch(r.ctx, u, header, 128<<20, r.wait)
+	}
 	var ans nvdAnswer
 	if err == nil && len(b) > 0 {
 		err = json.Unmarshal(b, &ans)
 	}
 	if err != nil {
-		if errors.Is(err, errNotCached) {
-			r.st.Unchecked++
-		}
-		r.missed["The NVD list"] = err.Error()
+		r.miss("The NVD list", err, c)
 		return
 	}
 	if ans.Total > len(ans.Vulnerabilities) {
@@ -694,10 +791,13 @@ func (r *cmsRun) drupal(items []CMSItem) {
 	}
 	got, st, err := r.OSV.Lookup(r.ctx, ask)
 	if err != nil {
-		r.missed["The Drupal list"] = err.Error()
+		for _, p := range ask {
+			r.miss("The Drupal list", err, from[p.Key()])
+		}
+	} else {
+		r.st.Unchecked += st.Unchecked
 	}
 	r.st.Notes = append(r.st.Notes, st.Notes...)
-	r.st.Unchecked += st.Unchecked
 	for _, p := range ask {
 		for _, a := range got[p.Key()] {
 			r.add(from[p.Key()], a)
@@ -723,7 +823,7 @@ func (r *cmsRun) drupalReleases(c CMSItem, line string) {
 		err = xml.Unmarshal(b, &doc)
 	}
 	if err != nil {
-		r.missed["The release history of drupal.org"] = err.Error()
+		r.miss("The release history of drupal.org", err, c)
 		return
 	}
 	insecure, fix := false, ""
@@ -783,10 +883,14 @@ func (r *cmsRun) joomla(items []CMSItem) {
 		err = json.Unmarshal(b, &doc)
 	}
 	if err != nil {
-		r.missed["The list of the Joomla project"] = err.Error()
+		for _, c := range items {
+			if c.Type != "core" { // the list is about extensions
+				r.miss("The list of the Joomla project", err, c)
+			}
+		}
 	}
+	r.nvd(items)
 	for _, c := range items {
-		r.nvd(c)
 		if c.Type == "core" {
 			continue
 		}

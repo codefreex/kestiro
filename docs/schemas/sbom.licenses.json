@@ -26,6 +26,39 @@
       ],
       "type": "object"
     },
+    "deps.Open": {
+      "properties": {
+        "file": {
+          "type": "string"
+        },
+        "indirect_packages_unknown": {
+          "type": "boolean"
+        },
+        "names": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "packages": {
+          "type": "integer"
+        },
+        "problem": {
+          "type": "string"
+        },
+        "what_to_do": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "file",
+        "packages"
+      ],
+      "type": "object"
+    },
     "deps.Package": {
       "properties": {
         "arch": {
@@ -116,9 +149,27 @@
         "null"
       ]
     },
+    "dependencies_not_checked": {
+      "items": {
+        "$ref": "#/$defs/deps.Open"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
     "issues": {
       "items": {
         "$ref": "#/$defs/sbom.Issue"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "notes": {
+      "items": {
+        "type": "string"
       },
       "type": [
         "array",
@@ -143,7 +194,9 @@
   },
   "required": [
     "by_class",
+    "dependencies_not_checked",
     "issues",
+    "notes",
     "packages",
     "project_license",
     "proprietary"

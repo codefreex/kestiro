@@ -70,6 +70,7 @@ func (g GitCloner) Clone(ctx context.Context, repoURL, ref, token, dest string) 
 		"SSH_ASKPASS=",
 		"GIT_ALLOW_PROTOCOL=https",
 		"GIT_LFS_SKIP_SMUDGE=1",
+		"GIT_NO_LAZY_FETCH=1",
 	}
 	if runtime.GOOS == "windows" {
 		env = append(env, "SYSTEMROOT="+os.Getenv("SYSTEMROOT"))
@@ -102,6 +103,9 @@ func (g GitCloner) Clone(ctx context.Context, repoURL, ref, token, dest string) 
 		return strings.TrimSpace(out.String()), nil
 	}
 	if shaRe.MatchString(ref) {
+		if err := onBranch(run, repoURL, ref, home); err != nil {
+			return "", err
+		}
 		if err := os.MkdirAll(dest, 0o700); err != nil {
 			return "", err
 		}
@@ -125,4 +129,31 @@ func (g GitCloner) Clone(ctx context.Context, repoURL, ref, token, dest string) 
 		}
 	}
 	return run(dest, "rev-parse", "HEAD")
+}
+
+// onBranch refuses a commit that is on no branch of the repository. A code
+// host also serves the commits of pull requests from forks, so a stranger
+// could put their own ownership file in one and name it here.
+func onBranch(run func(dir string, args ...string) (string, error), repoURL, commit, tmp string) error {
+	heads, err := run(tmp, "ls-remote", "--heads", "--", repoURL)
+	if err != nil {
+		return err
+	}
+	for _, line := range strings.Split(heads, "\n") {
+		if strings.HasPrefix(line, commit+"\t") {
+			return nil
+		}
+	}
+	// Not the newest commit of a branch: look through the history, without files.
+	history := filepath.Join(tmp, "history")
+	if _, err := run(tmp, "init", "-q", "--bare", history); err != nil {
+		return err
+	}
+	if _, err := run(history, "fetch", "-q", "--no-tags", "--filter=tree:0", "--", repoURL, "+refs/heads/*:refs/heads/*"); err != nil {
+		return err
+	}
+	if on, err := run(history, "for-each-ref", "--count=1", "--contains", commit, "refs/heads"); err != nil || on == "" {
+		return errors.New("this commit is on no branch of the repository. Push it to a branch, or choose another commit")
+	}
+	return nil
 }

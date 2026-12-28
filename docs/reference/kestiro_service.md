@@ -8,6 +8,11 @@ checks for new advisories, checks registered assets from the outside, records
 the daily health score and removes old change history. It needs no
 administrator rights where the operating system allows a per-user service.
 
+Twice a minute it asks every registered and verified web address whether it
+answers. When one goes down it opens a finding and tells you through your
+alert channels, once, and once more when it is back. Certificates and mail
+records are compared with the last check every 6 hours.
+
 Jobs still run only after a person reviewed them. Stop agents still stops
 every agent within a second.
 

@@ -283,6 +283,8 @@ export interface FindingSummary {
   title: string;
   severity: Severity;
   label: ProofLabel;
+  /** Untrusted input was followed to the line. The label does not say so. */
+  traced?: boolean;
   status: FindingStatus;
   confidence: number;
   context_score: number;

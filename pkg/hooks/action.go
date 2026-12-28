@@ -531,7 +531,7 @@ func resolve(p, cwd string) string {
 	return filepath.Join(cwd, p)
 }
 
-var kestiroControl = regexp.MustCompile(`(?i)\b(?:kestiro|kst)(?:\.exe)?["']?\s+(?:[^|;&\n]*\s)?(?:guard\s+(?:hooks\s+(?:uninstall|pause|resume|mode|install)|resume|policy\s+sign|approvals\s+(?:approve|deny)|devices\s+(?:add|remove|reset))|cloud\s+(?:link|unlink|settings\s+(?:[^|;&\n]*\s)?--(?:approvals|history|content|background|hook-wait)|phones\s+(?:trust|remove))|mcp\s+pin|uninstall)\b`)
+var kestiroControl = regexp.MustCompile(`(?i)\b(?:kestiro|kst)(?:\.exe)?["']?\s+(?:[^|;&\n]*\s)?(?:guard\s+(?:hooks\s+(?:uninstall|pause|resume|mode|install)|resume|policy\s+sign|approvals\s+(?:approve|deny)|notices\s+(?:[^|;&\n]*\s)?answer|memory\s+(?:[^|;&\n]*\s)?(?:keep|remove)|devices\s+(?:add|remove|reset))|cloud\s+(?:link|unlink|settings\s+(?:[^|;&\n]*\s)?--(?:approvals|history|content|background|hook-wait)|phones\s+(?:trust|remove))|mcp\s+pin|uninstall)\b`)
 
 // kestiroConsole matches starting the local console (kestiro ui), with any
 // flags before or after it. The console can approve held calls and lift

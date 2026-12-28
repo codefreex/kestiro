@@ -138,12 +138,15 @@ type Watch struct {
 	now func() time.Time
 	ocr OCR
 
+	flushing sync.Mutex // held while something is written
+
 	mu       sync.Mutex
 	profiles map[string]*profile
-	seen     map[string]map[int64]bool // agent -> tokens written recently
+	seen     map[string]map[int64]int64 // agent -> token -> when it was written
 	pages    map[string]*page
 	pending  []func(context.Context, *sql.Tx) error
-	buffered bool
+	buffered bool // Run writes
+	together int  // calls that write everything at their end
 	errs     int
 }
 
@@ -157,9 +160,11 @@ func WithClock(now func() time.Time) Option { return func(w *Watch) { w.now = no
 // it is installed).
 func WithOCR(o OCR) Option { return func(w *Watch) { w.ocr = o } }
 
-// New returns the checks on a Kestiro database.
+// New returns the checks on a Kestiro database. Without a database nothing is
+// kept and only what one call shows by itself is checked, which is what
+// trying out a policy needs.
 func New(db *store.DB, opts ...Option) *Watch {
-	w := &Watch{db: db, now: time.Now, ocr: Tesseract, profiles: map[string]*profile{}, seen: map[string]map[int64]bool{}, pages: map[string]*page{}}
+	w := &Watch{db: db, now: time.Now, ocr: Tesseract, profiles: map[string]*profile{}, seen: map[string]map[int64]int64{}, pages: map[string]*page{}}
 	for _, o := range opts {
 		o(w)
 	}
@@ -177,6 +182,7 @@ func (w *Watch) Run(ctx context.Context) {
 	for {
 		select {
 		case <-ctx.Done():
+			// From here on every call writes for itself again.
 			w.mu.Lock()
 			w.buffered = false
 			w.mu.Unlock()
@@ -190,8 +196,11 @@ func (w *Watch) Run(ctx context.Context) {
 	}
 }
 
-// Flush writes what waits to be written.
+// Flush writes what waits to be written, and waits for a write that is under
+// way, so nothing is lost when a program ends after it.
 func (w *Watch) Flush(ctx context.Context) {
+	w.flushing.Lock()
+	defer w.flushing.Unlock()
 	w.mu.Lock()
 	list := w.pending
 	w.pending = nil
@@ -234,15 +243,49 @@ func (w *Watch) apply(ctx context.Context, list []func(context.Context, *sql.Tx)
 // write runs f now, or with the next Flush. What is learned is never worth
 // failing a call for.
 func (w *Watch) write(f func(context.Context, *sql.Tx) error) {
+	if w.db == nil {
+		return
+	}
 	w.mu.Lock()
 	w.pending = append(w.pending, f)
-	later := w.buffered
+	later := w.buffered || w.together > 0
 	w.mu.Unlock()
 	if !later {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		w.Flush(ctx)
+		w.flushNow()
 	}
+}
+
+func (w *Watch) flushNow() {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	w.Flush(ctx)
+}
+
+// inOne writes everything do wants written in one transaction.
+func (w *Watch) inOne(do func()) {
+	w.mu.Lock()
+	w.together++
+	w.mu.Unlock()
+	defer func() {
+		w.mu.Lock()
+		w.together--
+		later := w.buffered
+		w.mu.Unlock()
+		if !later {
+			w.flushNow()
+		}
+	}()
+	do()
+}
+
+// caching reports whether something newer than the database can be in memory.
+// The caller holds w.mu.
+func (w *Watch) caching() bool { return w.buffered || w.together > 0 }
+
+// Wanted reports whether a policy asks for any of the checks.
+func Wanted(set *policy.Set) bool {
+	return set.WatchesBrowser() || wantsIDs(set) || anyWants(set, pickMemory, policy.DefaultMemory) ||
+		anyWants(set, pickConflicts, policy.DefaultConflicts) || anyWants(set, pickUnusual, policy.DefaultUnusualBehavior)
 }
 
 func (w *Watch) time(t time.Time) time.Time {
@@ -271,56 +314,84 @@ func (w *Watch) Look(c *engine.Call, set *policy.Set, f *policy.Facts, now time.
 	return out
 }
 
-// Ran implements engine.RunWatcher.
-func (w *Watch) Ran(c *engine.Call, d *engine.Decision, now time.Time) {
+// Ran implements engine.RunWatcher. A decision that still says "needs
+// approval" is one the agent's own program asked its user about.
+func (w *Watch) Ran(c *engine.Call, set *policy.Set, d *engine.Decision, now time.Time) {
 	now = w.time(now)
-	approved := strings.HasPrefix(d.RuleID, engine.RuleApproved+":")
-	w.learn(c, d, now, approved)
-	w.changed(c, d, now)
-	w.keepMemory(c, d, now, true)
-	w.stepped(c)
-	for _, n := range d.Notices {
-		outcome := OutcomeTold
-		if approved && n.Action != policy.Allow {
-			outcome = OutcomeApproved
+	w.inOne(func() {
+		by, approved := approvedBy(d)
+		if anyWants(set, pickUnusual, policy.DefaultUnusualBehavior) {
+			w.learn(c, d, now, approved)
 		}
-		w.notice(c, n, outcome, now)
+		if anyWants(set, pickConflicts, policy.DefaultConflicts) {
+			w.changed(c, d, now)
+		}
+		if d.Action == policy.RequireApproval {
+			return // what was noticed is kept already
+		}
+		w.keepMemory(c, set, d, now, true)
+		if approved && wantsIDs(set) {
+			w.approvedIDs(c, set, d, now)
+		}
+		for _, n := range d.Notices {
+			if approved && n.Action != policy.Allow {
+				w.settled(c, n, by, now)
+				continue
+			}
+			w.notice(c, n, OutcomeTold, now)
+		}
+	})
+}
+
+// approvedBy tells who let a held call run.
+func approvedBy(d *engine.Decision) (string, bool) {
+	if !strings.HasPrefix(d.RuleID, engine.RuleApproved+":") {
+		return "", false
 	}
+	by, _ := strings.CutPrefix(strings.TrimSuffix(d.Reason, "."), "Approved by ")
+	return by, true
 }
 
 // Refused implements engine.RefusedWatcher.
-func (w *Watch) Refused(c *engine.Call, d *engine.Decision, now time.Time) {
+func (w *Watch) Refused(c *engine.Call, set *policy.Set, d *engine.Decision, now time.Time) {
 	now = w.time(now)
-	w.learnRefused(c, now)
-	w.keepMemory(c, d, now, false)
-	for _, n := range d.Notices {
-		outcome := OutcomeTold
-		switch n.Action {
-		case policy.RequireApproval:
-			outcome = OutcomeHeld
-		case policy.Deny:
-			outcome = OutcomeBlocked
+	w.inOne(func() {
+		if d.Action == policy.Deny && anyWants(set, pickUnusual, policy.DefaultUnusualBehavior) {
+			w.learnRefused(c, now)
 		}
-		w.notice(c, n, outcome, now)
-	}
+		w.keepMemory(c, set, d, now, false)
+		for _, n := range d.Notices {
+			outcome := OutcomeTold
+			switch n.Action {
+			case policy.RequireApproval:
+				outcome = OutcomeHeld
+			case policy.Deny:
+				outcome = OutcomeBlocked
+			}
+			w.notice(c, n, outcome, now)
+		}
+	})
 }
 
 // Saw implements engine.ResultWatcher.
 func (w *Watch) Saw(ctx context.Context, c *engine.Call, set *policy.Set, result []byte) ([]byte, []engine.Notice) {
 	now := w.time(c.Time)
-	w.sawIDs(c, set, result, now)
 	var out []engine.Notice
-	result, ns := w.sawMemory(c, set, result, now)
-	out = append(out, ns...)
-	result, ns = w.sawPage(ctx, c, set, result, now)
-	out = append(out, ns...)
-	for _, n := range out {
-		outcome := OutcomeTold
-		if n.Action != policy.Allow {
-			outcome = OutcomeBlocked
+	w.inOne(func() {
+		w.sawIDs(c, set, result, now)
+		var ns []engine.Notice
+		result, ns = w.sawMemory(c, set, result, now)
+		out = append(out, ns...)
+		result, ns = w.sawPage(ctx, c, set, result, now)
+		out = append(out, ns...)
+		for _, n := range out {
+			outcome := OutcomeTold
+			if n.Action != policy.Allow {
+				outcome = OutcomeBlocked
+			}
+			w.notice(c, n, outcome, now)
 		}
-		w.notice(c, n, outcome, now)
-	}
+	})
 	return result, out
 }
 
@@ -352,8 +423,12 @@ type Noted struct {
 	about string
 }
 
-// repeatWithin is how long the same thing counts as one notice.
-const repeatWithin = 24 * time.Hour
+const (
+	// repeatWithin is how long the same thing counts as one notice.
+	repeatWithin = 24 * time.Hour
+	// noticesFor is how long notices are kept.
+	noticesFor = 180 * 24 * time.Hour
+)
 
 func (w *Watch) notice(c *engine.Call, n engine.Notice, outcome string, now time.Time) {
 	agent, about := agentOf(c), n.About
@@ -366,6 +441,12 @@ func (w *Watch) notice(c *engine.Call, n engine.Notice, outcome string, now time
 		var id int64
 		err := tx.QueryRowContext(ctx, `SELECT id FROM guard_notices WHERE agent=? AND rule=? AND about=? AND last_at>? AND outcome=? AND closed_at='' ORDER BY id DESC LIMIT 1`,
 			agent, n.Rule, about, now.Add(-repeatWithin).UTC().Format(tsFormat), outcome).Scan(&id)
+		if errors.Is(err, sql.ErrNoRows) && n.Rule == RuleMemory {
+			// An entry a person removed is taken out again at every read;
+			// that needs no second answer.
+			err = tx.QueryRowContext(ctx, `SELECT id FROM guard_notices WHERE agent=? AND rule=? AND about=? AND answer=? ORDER BY id DESC LIMIT 1`,
+				agent, n.Rule, about, AnswerProblem).Scan(&id)
+		}
 		switch {
 		case err == nil:
 			_, err = tx.ExecContext(ctx, `UPDATE guard_notices SET last_at=?, times=times+1, session_id=? WHERE id=?`, at, c.SessionID, id)
@@ -373,8 +454,33 @@ func (w *Watch) notice(c *engine.Call, n engine.Notice, outcome string, now time
 		case !errors.Is(err, sql.ErrNoRows):
 			return err
 		}
-		_, err = tx.ExecContext(ctx, `INSERT INTO guard_notices(at,last_at,rule,agent,service,session_id,tool,reason,outcome,about) VALUES(?,?,?,?,?,?,?,?,?,?)`,
-			at, at, n.Rule, agent, c.Server, c.SessionID, c.Tool, reason, outcome, about)
+		if _, err = tx.ExecContext(ctx, `INSERT INTO guard_notices(at,last_at,rule,agent,service,session_id,tool,reason,outcome,about) VALUES(?,?,?,?,?,?,?,?,?,?)`,
+			at, at, n.Rule, agent, c.Server, c.SessionID, c.Tool, reason, outcome, about); err != nil {
+			return err
+		}
+		_, err = tx.ExecContext(ctx, `DELETE FROM guard_notices WHERE last_at<?`, now.Add(-noticesFor).UTC().Format(tsFormat))
+		return err
+	})
+}
+
+// settled closes the notice of a held call once a person let the call run.
+func (w *Watch) settled(c *engine.Call, n engine.Notice, by string, now time.Time) {
+	agent, about, at := agentOf(c), n.About, now.UTC().Format(tsFormat)
+	if about == "" {
+		about = n.Rule
+	}
+	reason := redact.String(n.Reason)
+	w.write(func(ctx context.Context, tx *sql.Tx) error {
+		res, err := tx.ExecContext(ctx, `UPDATE guard_notices SET outcome=?, closed_at=?, closed_by=?, answer=? WHERE agent=? AND rule=? AND about=? AND outcome=? AND closed_at=''`,
+			OutcomeApproved, at, by, AnswerNormal, agent, n.Rule, about, OutcomeHeld)
+		if err != nil {
+			return err
+		}
+		if k, _ := res.RowsAffected(); k > 0 {
+			return nil
+		}
+		_, err = tx.ExecContext(ctx, `INSERT INTO guard_notices(at,last_at,rule,agent,service,session_id,tool,reason,outcome,about,closed_at,closed_by,answer) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+			at, at, n.Rule, agent, c.Server, c.SessionID, c.Tool, reason, OutcomeApproved, about, at, by, AnswerNormal)
 		return err
 	})
 }
@@ -443,8 +549,12 @@ const (
 // ErrNotFound means that there is no such notice, profile or memory entry.
 var ErrNotFound = errors.New("not found")
 
-// Close answers a notice. AnswerNormal also teaches Guard that what the
-// agent did is normal for it.
+// ErrAnswered means that somebody answered the notice before.
+var ErrAnswered = errors.New("it is answered already")
+
+// Close answers a notice. AnswerNormal also teaches Guard: what the agent did
+// is normal for it, the id exists, the memory entry is fine. AnswerProblem
+// takes a memory entry out of everything that is read.
 func (w *Watch) Close(ctx context.Context, id int64, by, answer string) (Noted, error) {
 	if answer != AnswerNormal && answer != AnswerProblem {
 		return Noted{}, fmt.Errorf("the answer must be %s or %s", AnswerNormal, AnswerProblem)
@@ -457,10 +567,22 @@ func (w *Watch) Close(ctx context.Context, id int64, by, answer string) (Noted, 
 		return n, fmt.Errorf("read what Guard noticed: %w", err)
 	}
 	now := w.now()
-	if answer == AnswerNormal && n.Rule == RuleUnusual {
-		if err := w.accept(ctx, n.about); err != nil {
-			return n, err
+	if n.ClosedAt != nil {
+		return n, ErrAnswered
+	}
+	switch {
+	case n.Rule == RuleMemory:
+		err = w.decideText(ctx, n.about, answer, by)
+	case answer == AnswerNormal && n.Rule == RuleUnusual:
+		err = w.accept(ctx, n.about)
+	case answer == AnswerNormal && n.Rule == RuleUnseenID:
+		if parts := strings.Split(n.about, "\x00"); len(parts) == 3 {
+			c := &engine.Call{AgentID: n.Agent, SessionID: n.Session}
+			w.remember(c, true, parts[2], now)
 		}
+	}
+	if err != nil {
+		return n, err
 	}
 	if _, err := w.db.ExecContext(ctx, `UPDATE guard_notices SET closed_at=?, closed_by=?, answer=? WHERE id=?`, now.UTC().Format(tsFormat), by, answer, id); err != nil {
 		return n, fmt.Errorf("answer the notice: %w", err)

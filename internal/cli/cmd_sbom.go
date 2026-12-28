@@ -4,6 +4,7 @@ package cli
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -29,15 +30,21 @@ func newSBOMCmd(app *App) *cobra.Command {
 		Short: "Generate a software bill of materials and check licenses",
 		Long: `Work with the project's software bill of materials (SBOM):
 
-  generate   write a CycloneDX 1.6 or SPDX 2.3 SBOM from the lockfiles, including AI components
-             (model files, models used by name, datasets and MCP servers)
+  generate   write a CycloneDX 1.6 or SPDX 2.3 SBOM from the lockfiles and the exact versions in
+             manifests, including AI components (model files, models used by name, datasets and
+             MCP servers)
   check      check dependencies for known vulnerabilities, malicious or look-alike packages,
              install scripts and license problems
   licenses   list dependency licenses and flag ones that do not fit the project
 
 Supported lockfiles: package-lock.json, pnpm-lock.yaml, yarn.lock, go.mod, go.sum, requirements*.txt,
 poetry.lock, uv.lock, Pipfile.lock, composer.lock, Gemfile.lock, Cargo.lock, pom.xml, gradle.lockfile and
-packages.lock.json.`,
+packages.lock.json.
+
+Without a lockfile, the exact versions in package.json, composer.json, Gemfile, pyproject.toml, Pipfile,
+Cargo.toml, build.gradle(.kts), gradle/libs.versions.toml, .csproj, .fsproj, .vbproj and
+Directory.Packages.props are used. Ranges are not guessed: the output says which files have packages that
+are missing from the result, and how to get their lockfile.`,
 		Args: cobra.NoArgs,
 	}
 	cmd.AddCommand(newSBOMGenerateCmd(app), newSBOMCheckCmd(app), newSBOMLicensesCmd(app))
@@ -52,6 +59,7 @@ type sbomInputs struct {
 	license  string
 	propriet bool
 	notes    []string
+	open     []deps.Open
 }
 
 func sbomLoad(cmd *cobra.Command, app *App, args []string, resolveLicenses bool) (*sbomInputs, error) {
@@ -72,14 +80,11 @@ func sbomLoad(cmd *cobra.Command, app *App, args []string, resolveLicenses bool)
 		return nil, err
 	}
 	in := &sbomInputs{root: abs, name: filepath.Base(abs)}
-	var manifests []string
 	for _, f := range list {
 		in.files = append(in.files, f.Rel)
-		if deps.IsManifest(f.Rel) && !f.Test {
-			manifests = append(manifests, f.Rel)
-		}
 	}
-	in.pkgs, in.notes = deps.Discover(fsys, manifests)
+	proj := deps.ReadProject(fsys, scan.PackageFiles(list))
+	in.pkgs, in.open, in.notes = proj.Packages, proj.Open, proj.Notes()
 	if resolveLicenses {
 		sbom.Resolve(in.pkgs, sbom.DefaultCaches(abs))
 	}
@@ -118,13 +123,17 @@ func newSBOMGenerateCmd(app *App) *cobra.Command {
 				ai = sbom.FindAI(os.DirFS(in.root), in.files)
 			}
 			doc := sbom.New(in.name, version, in.pkgs, ai, core.Version, time.Now())
-			doc.ProjectLicense = in.license
+			doc.ProjectLicense, doc.Open = in.license, in.open
 			b, err := doc.Write(f)
 			if err != nil {
 				return err
 			}
 			for _, n := range in.notes {
-				app.Infof("Note: %s", n)
+				if output == "" || output == "-" { // standard output is the bill itself
+					fmt.Fprintln(app.Err, "Note: "+n)
+				} else {
+					app.Infof("Note: %s", n)
+				}
 			}
 			if output == "" || output == "-" {
 				_, err := app.Out.Write(b)
@@ -133,7 +142,7 @@ func newSBOMGenerateCmd(app *App) *cobra.Command {
 			if err := fndWriteFile(output, b); err != nil {
 				return err
 			}
-			return app.Print(map[string]any{"path": output, "format": string(f), "packages": len(doc.Packages), "ai_components": len(doc.AI)}, func(w io.Writer) {
+			return app.Print(map[string]any{"path": output, "format": string(f), "packages": len(doc.Packages), "ai_components": len(doc.AI), "complete": len(doc.Open) == 0, "dependencies_not_checked": doc.Open}, func(w io.Writer) {
 				name := "CycloneDX 1.6"
 				if f == sbom.SPDX {
 					name = "SPDX 2.3"
@@ -173,7 +182,8 @@ includes known malicious packages. It also flags names that imitate popular pack
 run code when installed, and licenses that do not fit the project.
 
 Advisory results are cached in ~/.kestiro/cache/osv; with --offline only the cache is used.
-Exit code 1 when a problem is at or above --fail-on (default high).`,
+Exit code 1 when a problem is at or above --fail-on (default high), and 4 when packages could not be looked
+up because the database did not answer. With --fail-on none neither happens.`,
 		Example: `  kestiro sbom check
   kestiro sbom check --sbom vendor-sbom.cdx.json --fail-on critical
   kestiro sbom check --policy proprietary`,
@@ -215,6 +225,8 @@ Exit code 1 when a problem is at or above --fail-on (default high).`,
 			var src deps.Source = &deps.OSV{CacheDir: scan.DefaultCacheDir()}
 			if app.Offline {
 				src = offlineAdvisories(ctx, app)
+			} else if scanAdvisories != nil {
+				src = scanAdvisories
 			}
 			adv, st, err := src.Lookup(ctx, in.pkgs)
 			if err != nil {
@@ -222,13 +234,18 @@ Exit code 1 when a problem is at or above --fail-on (default high).`,
 			}
 			var probs []sbomProblem
 			for _, p := range in.pkgs {
+				fix := deps.FixForAll(p.Version, adv[p.Key()])
 				for _, a := range adv[p.Key()] {
 					pr := sbomProblem{Severity: a.Severity, Type: "vulnerability", Package: p.Name, Version: p.Version, ID: a.BestID(), Title: a.Summary, File: p.File}
 					if a.Malicious {
 						pr.Type, pr.ID, pr.Title = "malicious", a.ID, "Known malicious package"
 					}
 					if len(a.Fixed) > 0 {
-						pr.Fix = "upgrade to " + a.FixFor(p.Version)
+						own := a.FixFor(p.Version)
+						pr.Fix = "upgrade to " + own
+						if deps.Newer(own, p.Version) && deps.Newer(fix, own) {
+							pr.Fix = "upgrade to " + fix + " (this flaw alone: " + own + ")"
+						}
 					}
 					probs = append(probs, pr)
 				}
@@ -248,7 +265,9 @@ Exit code 1 when a problem is at or above --fail-on (default high).`,
 			}
 			sort.SliceStable(probs, func(i, j int) bool { return probs[i].Severity.Rank() > probs[j].Severity.Rank() })
 			notes := append(in.notes, st.Notes...)
-			result := map[string]any{"packages": len(in.pkgs), "checked": st.Checked, "not_checked": st.Unchecked, "problems": probs, "notes": notes,
+			notLooked := st.Unchecked
+			st.Unchecked += deps.Project{Open: in.open}.Unchecked()
+			result := map[string]any{"packages": len(in.pkgs), "checked": st.Checked, "not_checked": st.Unchecked, "dependencies_not_checked": in.open, "problems": probs, "notes": notes,
 				"project_license": in.license, "proprietary": proprietary}
 			if err := app.Print(result, func(w io.Writer) {
 				fmt.Fprintf(w, "Checked %s (%d looked up", scnCount(len(in.pkgs), "package", "packages"), st.Checked)
@@ -256,7 +275,9 @@ Exit code 1 when a problem is at or above --fail-on (default high).`,
 					fmt.Fprintf(w, ", %d could not be checked", st.Unchecked)
 				}
 				fmt.Fprintln(w, ").")
-				if len(probs) == 0 {
+				if len(probs) == 0 && (len(in.open) > 0 || st.Unchecked > 0) {
+					fmt.Fprintln(w, "No problems found in the packages that could be checked.")
+				} else if len(probs) == 0 {
 					fmt.Fprintln(w, "No problems found.")
 				} else {
 					tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
@@ -283,8 +304,18 @@ Exit code 1 when a problem is at or above --fail-on (default high).`,
 						n++
 					}
 				}
+				found := fmt.Sprintf("%s at or above %s", scnCount(n, "problem", "problems"), strings.ToLower(findings.SeverityWord(failSev)))
+				// As in a scan: a list that did not answer is not a pass, and
+				// --offline is a choice.
+				if notLooked > 0 && !app.Offline {
+					err := fmt.Errorf("partial result: %s. The notes say why. Run the check again when that is solved", scanNotLooked(notLooked))
+					if n > 0 {
+						err = fmt.Errorf("%w. What was checked has %s", err, found)
+					}
+					return &core.ExitError{Code: core.ExitPartial, Err: err}
+				}
 				if n > 0 {
-					return &core.ExitError{Code: core.ExitFindings, Err: fmt.Errorf("%s at or above %s", scnCount(n, "problem", "problems"), strings.ToLower(findings.SeverityWord(failSev)))}
+					return &core.ExitError{Code: core.ExitFindings, Err: errors.New(found)}
 				}
 			}
 			return nil
@@ -428,7 +459,7 @@ the Go module cache, Cargo registry, virtualenvs, NuGet and Maven caches); nothi
 			if projLic == "" {
 				projLic = "none found"
 			}
-			if err := app.Print(map[string]any{"project_license": in.license, "proprietary": proprietary, "by_class": byClass, "packages": rows, "issues": issues}, func(w io.Writer) {
+			if err := app.Print(map[string]any{"project_license": in.license, "proprietary": proprietary, "by_class": byClass, "packages": rows, "issues": issues, "dependencies_not_checked": in.open, "notes": in.notes}, func(w io.Writer) {
 				kind := "open source"
 				if proprietary {
 					kind = "proprietary"
@@ -451,6 +482,9 @@ the Go module cache, Cargo registry, virtualenvs, NuGet and Maven caches); nothi
 						fmt.Fprintf(tw, "%s\t%s\t%s\t%s\n", r.Package, r.Version, lic, sbom.ClassText(r.Class))
 					}
 					tw.Flush()
+				}
+				for _, n := range in.notes {
+					fmt.Fprintln(w, "Note: "+n)
 				}
 				if len(issues) == 0 {
 					fmt.Fprintln(w, "No license problems found.")

@@ -4,6 +4,7 @@ package scan
 
 import (
 	"path"
+	"slices"
 	"strings"
 
 	"github.com/codefreex/kestiro/pkg/core"
@@ -177,18 +178,86 @@ func flowParts(files []File) [][]File {
 	return out
 }
 
+// around gives the files of the scan first, and after them the rest of the
+// project, as far as it is code the engine reads together with them. Without
+// the rest an input that enters in a file nobody changed would not be followed
+// to a changed line, or the other way round.
+func around(rc *runCtx) []File {
+	if len(rc.opts.Rest) == 0 {
+		return rc.followed()
+	}
+	langs, have := map[string]bool{}, map[string]bool{}
+	for _, f := range rc.files {
+		have[f.Rel] = true
+		if l := flow.LangOf(f.Rel); l != "" && !f.Test && !f.Built {
+			langs[l] = true
+		}
+	}
+	out := slices.Clone(rc.files)
+	for _, f := range rc.opts.Rest {
+		if !have[f.Rel] && !f.Test && !f.Built && langs[flow.LangOf(f.Rel)] {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
+// withRest is around with a limit on how much is read, sorted by path.
+func withRest(rc *runCtx) []File {
+	if len(rc.opts.Rest) == 0 {
+		return rc.followed()
+	}
+	all, n := around(rc), len(rc.files)
+	var size int64
+	for _, f := range all[:n] {
+		if flow.LangOf(f.Rel) != "" && !f.Test && !f.Built {
+			size += f.Size
+		}
+	}
+	out := all[:n:n]
+	left := 0
+	for _, f := range all[n:] {
+		if size+f.Size > maxFlowBytes {
+			left++
+			continue
+		}
+		out, size = append(out, f), size+f.Size
+	}
+	if left > 0 {
+		rc.note("This project is large, so input was not followed through %s that did not change.", plural(left, "file"))
+	}
+	slices.SortFunc(out, func(a, b File) int { return strings.Compare(a.Rel, b.Rel) })
+	return out
+}
+
+// touches reports whether a data-flow result belongs to this scan: it ends in
+// one of its files, or starts in or passes a changed one.
+func touches(rc *runCtx, f flow.Finding) bool {
+	if len(rc.opts.Rest) == 0 || slices.ContainsFunc(rc.files, func(x File) bool { return x.Rel == f.File }) {
+		return true
+	}
+	at := append([]string{f.SourceFile + ":"}, f.Steps...)
+	return slices.ContainsFunc(rc.opts.Changed, func(c string) bool {
+		return slices.ContainsFunc(at, func(s string) bool { return strings.HasPrefix(s, c+":") })
+	})
+}
+
 // flowHits runs the data-flow engine over the project's code.
 func flowHits(rc *runCtx) ([]Hit, *flow.Result) {
 	all := &flow.Result{Parsed: map[string]bool{}, Funcs: map[string][]flow.Func{}}
 	var hits []Hit
-	parts := flowParts(rc.files)
+	parts := flowParts(withRest(rc))
 	for _, p := range parts {
+		if !slices.ContainsFunc(p, func(f File) bool { return rc.reports(f.Rel) }) {
+			continue
+		}
 		if rc.ctx.Err() != nil {
 			break
 		}
 		hs, res := flowPart(rc, p)
 		hits = append(hits, hs...)
 		all.Cut += res.Cut
+		all.Unread = append(all.Unread, res.Unread...)
 		for k, v := range res.Parsed {
 			if v {
 				all.Parsed[k] = true
@@ -198,6 +267,17 @@ func flowHits(rc *runCtx) ([]Hit, *flow.Result) {
 			all.Funcs[k] = v
 		}
 	}
+	if n := len(all.Unread); n > 0 {
+		slices.Sort(all.Unread)
+		list := strings.Join(all.Unread[:min(n, 5)], ", ")
+		if n > 5 {
+			list += " and " + itoa(n-5) + " more"
+		}
+		rc.note("Untrusted input was not followed through %s, because it is too large or could not be read as code: %s. The other checks ran on it.", plural(n, "file"), list)
+	}
+	if all.Cut > 0 {
+		rc.note("Untrusted input was followed only in part through %s, because the code there is very long.", plural(all.Cut, "function"))
+	}
 	if len(parts) > 1 {
 		rc.note("This project is large, so its code was read in %d parts for data flow. Data was not followed from one part to another.", len(parts))
 	}
@@ -206,22 +286,30 @@ func flowHits(rc *runCtx) ([]Hit, *flow.Result) {
 
 func flowPart(rc *runCtx, files []File) ([]Hit, *flow.Result) {
 	var in []flow.Input
+	var unread []string
 	code := false
 	for _, f := range files {
 		b, err := rc.src.text(f.Rel)
 		if err != nil {
+			if flow.LangOf(f.Rel) != "" {
+				unread = append(unread, f.Rel)
+			}
 			continue
 		}
 		code = code || path.Ext(f.Rel) != ".properties"
 		in = append(in, flow.Input{Path: f.Rel, Text: string(b)})
 	}
 	if !code {
-		return nil, &flow.Result{}
+		return nil, &flow.Result{Unread: unread}
 	}
 	res := flow.Analyze(rc.ctx, in, flow.Options{Library: rc.opts.Library})
+	res.Unread = append(res.Unread, unread...)
 	text := map[string][]string{}
 	var hits []Hit
 	for _, f := range res.Findings {
+		if !touches(rc, f) {
+			continue
+		}
 		r := flowRule(f.Sink, Lang(f.Lang))
 		if r == nil {
 			rc.note("A data-flow result in %s has no rule and was left out.", f.File)
@@ -239,6 +327,7 @@ func flowPart(rc *runCtx, files []File) ([]Hit, *flow.Result) {
 			// Data from a request reaches the sink, so the line is reachable;
 			// a function parameter only is when some caller passes such data.
 			h.Context.Reachable = !f.Param
+			h.Traced = !f.Param
 			at := f.SourceFile + ":" + itoa(f.SourceLine)
 			h.DataFlow = append(h.DataFlow, at+" "+f.Source)
 			if len(f.Steps) > 1 {

@@ -784,7 +784,11 @@ func probeRecovery(ctx context.Context, e *Engine, x *trial) error {
 	if err != nil {
 		return err
 	}
-	t, err := rewind.Open(ctx, rewind.SQLite, filepath.Join(dir, "test.db"), "protection-test")
+	file := filepath.Join(dir, "test.db")
+	if err := rewind.CreateSQLite(ctx, file); err != nil {
+		return err
+	}
+	t, err := rewind.Open(ctx, rewind.SQLite, file, "protection-test")
 	if err != nil {
 		return err
 	}

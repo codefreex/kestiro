@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/codefreex/kestiro/pkg/core"
 	"github.com/codefreex/kestiro/pkg/guard/policy"
 	"github.com/codefreex/kestiro/pkg/redact"
 )
@@ -220,7 +221,7 @@ func writeAtomic(path string, data []byte, mode os.FileMode) error {
 		return fmt.Errorf("write %s: %w", path, err)
 	}
 	_ = os.Chmod(name, mode)
-	if err := os.Rename(name, path); err != nil {
+	if err := core.ReplaceFile(name, path); err != nil {
 		os.Remove(name)
 		return fmt.Errorf("write %s: %w", path, err)
 	}

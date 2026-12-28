@@ -5,6 +5,22 @@
         "agent": {
           "type": "string"
         },
+        "browser": {
+          "additionalProperties": {},
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "detect": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
         "forced_monitor": {
           "type": "boolean"
         },

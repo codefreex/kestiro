@@ -42,7 +42,7 @@ export const fallbackLocations: RunLocation[] = [
     code_goes: "Your code stays on this computer. Kestiro sends the parts it reads to the model you choose, with secrets removed.",
     result: "Changes stay on a local branch. Nothing is pushed or opened without your click.",
   },
-  { id: "kestiro_cloud", label: "Kestiro Cloud", available: false, reason: "Kestiro could not check this place yet.", code_goes: "A copy of the project goes to a separate server Kestiro runs for your organization.", result: "Answers come back here." },
+  { id: "kestiro_cloud", label: "Kestiro Cloud", available: false, reason: "Kestiro could not check this place yet.", code_goes: "Kestiro Cloud clones your repository onto a separate server. This computer sends no code.", result: "The thread stays in Kestiro Cloud, with its answers, findings and drafted changes." },
   { id: "repository", label: "GitHub repository", available: false, reason: "Kestiro could not check this place yet.", code_goes: "Kestiro Cloud clones the repository onto a separate server.", result: "A pull request opens only when you click Open pull request." },
 ];
 

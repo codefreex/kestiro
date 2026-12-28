@@ -249,6 +249,8 @@ export interface RunLocation {
   label: string;
   available: boolean;
   reason?: string;
+  /** The page in Kestiro Cloud where threads there are started. */
+  url?: string;
   code_goes: string;
   result: string;
   organization?: string;

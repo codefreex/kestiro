@@ -315,7 +315,7 @@ function Findings({
           const open = r.rule_id === ruleId;
           const retesting = retest.isPending && retest.variables?.rule_id === r.rule_id;
           return (
-            <li key={r.rule_id} className="rounded-lg border border-line bg-surface-1 p-4">
+            <li key={r.rule_id} className="rounded-lg border border-border-1 bg-card p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <SeverityBadge severity={r.severity} />
@@ -434,7 +434,7 @@ function AttackMapView({ query }: { query: ReturnType<typeof useAttackMap> }) {
 function Checks({ data }: { data: PentestRun }) {
   return (
     <Section title="Checks">
-      <ul className="divide-y divide-line" aria-label="Checks">
+      <ul className="divide-y divide-border-1" aria-label="Checks">
         {data.checks.map((c) => (
           <li key={c.check} className="flex items-center justify-between gap-3 py-2">
             <span className="text-text">{c.title ?? c.check}</span>

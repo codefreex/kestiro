@@ -14,18 +14,15 @@ telemetry is sent unless you turn it on.
 | --- | --- |
 | Linux, macOS | `curl -fsSL https://kestiro.io/install.sh -o install-kestiro.sh && sh install-kestiro.sh` |
 | Windows (PowerShell) | `iwr -useb https://kestiro.io/install.ps1 -OutFile install-kestiro.ps1; .\install-kestiro.ps1` |
-| npm (any system) | `npm install -g kestiro`, or without installing `npx kestiro scan` |
-| Homebrew | `brew install kestiro/tap/kestiro` |
-| Scoop | `scoop bucket add kestiro https://github.com/kestiro/scoop-bucket; scoop install kestiro` |
-| winget | `winget install Codefreex.Kestiro` |
 | Debian, Ubuntu; Fedora, RHEL; Alpine | the `.deb`, `.rpm` or `.apk` file of the [release](https://github.com/codefreex/kestiro/releases) |
-| Arch Linux | `kestiro-bin` from the AUR |
-| Container | `docker run --rm -v "$PWD:/work" ghcr.io/codefreex/kestiro scan` |
+
+You can also [build it from source](#build-from-source). Kestiro is not in npm,
+Homebrew, Scoop, winget or another package store yet. A package named Kestiro
+that you find there is not ours.
 
 The install scripts download `checksums.txt` and its signature from the
 release, check that the list is signed with the Kestiro release key (Ed25519),
-then check the archive's SHA-256 against the signed list. The npm package holds
-the program itself and runs no script when it is installed. If a check fails,
+then check the archive's SHA-256 against the signed list. If a check fails,
 nothing is installed.
 
 `install.sh` needs OpenSSL 3 or Perl to check the signature; every macOS and
@@ -64,13 +61,30 @@ Go 1.27 or newer, no C compiler needed. From the folder that contains `go.mod`:
 go build -o kestiro ./cmd/kestiro
 ```
 
+That builds the command-line program. The web console that `kestiro ui` opens
+(findings, code map, threads, agents, approvals, recovery) is built first, with
+Node.js and pnpm, and then becomes part of the program:
+
+```sh
+pnpm install
+pnpm --filter "@kestiro/console..." build
+go build -o kestiro ./cmd/kestiro
+./kestiro ui
+```
+
+`make build-console` runs the first three steps. On Windows, name the program
+`kestiro.exe` and start it with `.\kestiro.exe ui`.
+
 ## Runtime libraries and editor plugins
 
 The `sdks` folder holds the protection libraries for Node, Python, PHP, Go,
 Java, .NET and Ruby. They talk only to the local Kestiro program.
 
 The `editors` folder holds the VS Code and JetBrains plugins. Each plugin
-starts `kestiro lsp` on this computer and shows the same findings as
+starts `kestiro lsp` on this computer and shows what the built-in checks of
+`kestiro scan` find in the files you have open, saved or not. The editor never
+goes online: known flaws in packages come from data that an earlier scan
+stored. AI review, saved searches and old commits are only part of
 `kestiro scan`.
 
 ## Quick start
@@ -91,7 +105,7 @@ its options. Run `kestiro --help` for the full list.
 | Code | Meaning |
 | --- | --- |
 | 0 | Success |
-| 1 | Findings at or above `--fail-on` |
+| 1 | Findings at or above `--fail-on` that are Likely, Confirmed or reached by untrusted input |
 | 2 | Usage error |
 | 3 | Refused by a safety rule (for example a release signature that does not match) |
 | 4 | Partly done |
@@ -107,8 +121,11 @@ kestiro ci init --provider all --print  # show the files without writing them
 
 The workflow installs Kestiro with the signature-checking installer, scans
 every pull or merge request and every push to your default branch, and fails
-when a confirmed or likely finding is at or above `--fail-on` (default
-`high`). On GitHub the results go to code scanning.
+when a finding at or above `--fail-on` (default `high`) is Likely, Confirmed or
+reached by untrusted input. This needs no AI model. Other open findings at that
+severity are Unconfirmed: the log says how many there are, and
+`--fail-on-unconfirmed` fails the job on them too. On GitHub the results go to
+code scanning.
 
 ## Updating
 
@@ -121,8 +138,8 @@ The update is refused, and nothing changes, if the checksum list is not
 signed by the release key built into your binary, if the archive does not
 match its signed checksum, or if the new binary fails to start.
 `KESTIRO_NO_UPDATE=1` or `--offline` turns update checks off completely: no
-network request is made. Installs made with Homebrew, Scoop or npm should be
-updated with that tool.
+network request is made. A `.deb`, `.rpm` or `.apk` install is updated with the
+file of the new release.
 
 ## Alerts
 

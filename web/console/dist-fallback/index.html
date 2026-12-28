@@ -21,12 +21,12 @@
     <main>
       <h1>The Kestiro console is not part of this build</h1>
       <p>This copy of <code>kestiro</code> was built before the console. The local API is running; to get the console,
-        build it and then build <code>kestiro</code> again:</p>
+        build it and then build <code>kestiro</code> again, from the folder that contains <code>go.mod</code>.
+        You need Node.js and pnpm:</p>
       <pre>pnpm install
 pnpm --filter "@kestiro/console..." build
-cd cli
 go build -o kestiro ./cmd/kestiro</pre>
-      <p>Or run <code>make console build</code> in the <code>cli</code> folder.</p>
+      <p>Or run <code>make build-console</code> in the same folder. Then start <code>kestiro ui</code> again.</p>
     </main>
   </body>
 </html>

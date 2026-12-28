@@ -63,6 +63,7 @@ const dpkgParts = "var/lib/dpkg/status.d" // images without a package manager
 // HasSystemPackages says whether a folder holds the packages of a Linux
 // system.
 func HasSystemPackages(fsys fs.FS) bool {
+	fsys = newInside(fsys)
 	for _, root := range systemRoots {
 		for _, db := range append([]string{dpkgParts}, systemDBs...) {
 			if _, err := fs.Stat(fsys, path.Join(root, db)); err == nil {
@@ -77,6 +78,7 @@ var systemRoots = []string{".", "rootfs"}
 
 // SystemPackages lists the system packages of an image or root folder.
 func SystemPackages(fsys fs.FS) ([]SystemSet, []string) {
+	fsys = newInside(fsys)
 	var sets []SystemSet
 	var notes []string
 	for _, root := range systemRoots {

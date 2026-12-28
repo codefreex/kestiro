@@ -447,7 +447,7 @@ describe("a finding about a connected account", () => {
 
   it("shows the account and what was seen, and is tried from outside instead of run", async () => {
     const user = userEvent.setup();
-    const api = about({ "POST posture/findings/fnd_4/prove": { body: { finding: "KST-4", confirmed: false, tries: [], summary: "It was not reproduced." } } });
+    const api = about({ "POST posture/findings/fnd_4/prove": { body: { finding: "KST-4", confirmed: false, tried: [{ address: "https://shop-uploads.example.com/", open: false, result: "access was refused" }], message: "It did not work from this computer." } } });
     renderApp("/findings/fnd_4");
     expect(await screen.findByRole("link", { name: "Shop production" })).toHaveAttribute("href", "/accounts/acc_1");
     expect(within(screen.getByRole("list", { name: "What Kestiro saw" })).getByText("The bucket policy allows everyone to read")).toBeInTheDocument();
@@ -458,6 +458,8 @@ describe("a finding about a connected account", () => {
     await user.click(within(dialog).getByRole("checkbox"));
     await user.click(within(dialog).getByRole("button", { name: /^Try/ }));
     await waitFor(() => expect(api.calls.some((c) => c.method === "POST" && c.path === "posture/findings/fnd_4/prove")).toBe(true));
+    expect(await within(dialog).findByText("Not reproduced")).toBeInTheDocument();
+    expect(within(dialog).getByRole("list", { name: "What was tried" })).toHaveTextContent("https://shop-uploads.example.com/: access was refused");
   });
 
   it("says when the account is gone", async () => {

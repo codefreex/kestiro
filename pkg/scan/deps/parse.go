@@ -4,18 +4,22 @@ package deps
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
 	"encoding/xml"
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
 	"net/url"
 	"path"
 	"regexp"
+	"slices"
 	"sort"
+	"strconv"
 	"strings"
 
-	"go.yaml.in/yaml/v3"
+	"github.com/codefreex/kestiro/pkg/safeyaml"
 )
 
 // MaxLockSize bounds how much of one lockfile is read.
@@ -31,15 +35,16 @@ var parsers = map[string]parser{
 	"bun.lock":            parseBunLock,
 	"go.mod":              parseGoMod,
 	"go.sum":              parseGoSum,
-	"requirements.txt":    parseRequirements,
+	"requirements.txt":    nil, // see requirementLines
 	"poetry.lock":         parsePoetryLock,
 	"uv.lock":             parseUVLock,
 	"pdm.lock":            parsePoetryLock,
 	"Pipfile.lock":        parsePipfileLock,
 	"composer.lock":       parseComposerLock,
 	"Gemfile.lock":        parseGemfileLock,
+	"gems.locked":         parseGemfileLock,
 	"Cargo.lock":          parseCargoLock,
-	"pom.xml":             parsePom,
+	"pom.xml":             nil, // needs its parents, see reader.pom
 	"gradle.lockfile":     parseGradleLock,
 	"packages.lock.json":  parseNuGetLock,
 }
@@ -50,75 +55,84 @@ func IsManifest(name string) bool {
 	if _, ok := parsers[base]; ok {
 		return true
 	}
-	return isRequirementsName(base)
+	return isRequirementsName(name)
 }
 
-func isRequirementsName(base string) bool {
-	return strings.HasPrefix(base, "requirements") && strings.HasSuffix(base, ".txt")
-}
-
-func parserFor(name string) parser {
+// isRequirementsName knows requirements.txt, dev-requirements.txt,
+// requirements.in and requirements/base.txt.
+func isRequirementsName(name string) bool {
 	base := path.Base(name)
-	if p, ok := parsers[base]; ok {
-		return p
-	}
-	if isRequirementsName(base) {
-		return parseRequirements
-	}
-	return nil
+	return (strings.HasSuffix(base, ".txt") || strings.HasSuffix(base, ".in")) && (strings.Contains(base, "requirements") || path.Base(path.Dir(name)) == "requirements")
 }
 
-// Discover parses every supported manifest among files.
+// IsRequirements reports whether a file is a list of requirements by its name.
+func IsRequirements(name string) bool { return isRequirementsName(name) }
+
+// Discover reads the packages of the given files, whatever else the project
+// has: lock files, and the exact versions in manifests, with a note for each
+// file in which nobody can tell. See ReadProject for a whole project.
 func Discover(fsys fs.FS, files []string) ([]Package, []string) {
-	var pkgs []Package
-	var notes []string
-	hasGoMod := map[string]bool{}
-	for _, f := range files {
-		if path.Base(f) == "go.mod" {
-			hasGoMod[path.Dir(f)] = true
-		}
-	}
-	for _, f := range files {
-		p := parserFor(f)
-		if p == nil {
-			continue
-		}
-		if path.Base(f) == "go.sum" && hasGoMod[path.Dir(f)] {
-			continue // go.mod lists every module the build needs
-		}
-		b, err := readCapped(fsys, f)
-		if err != nil {
-			notes = append(notes, fmt.Sprintf("Could not read %s: %v", f, err))
-			continue
-		}
-		got, err := p(string(b), f)
-		if err != nil {
-			notes = append(notes, fmt.Sprintf("Could not parse %s: %v", f, err))
-			continue
-		}
-		pkgs = append(pkgs, got...)
-	}
-	sort.SliceStable(pkgs, func(i, j int) bool {
-		if pkgs[i].File != pkgs[j].File {
-			return pkgs[i].File < pkgs[j].File
-		}
-		return pkgs[i].Name < pkgs[j].Name
-	})
+	pkgs, _, notes := DiscoverAll(fsys, files)
 	return pkgs, notes
 }
 
-func readCapped(fsys fs.FS, name string) ([]byte, error) {
+// DiscoverAll also gives the packages that a manifest names without an exact
+// version. A file that a scan does not know by its name was named by another
+// file, so it is read as a list of requirements.
+func DiscoverAll(fsys fs.FS, files []string) (pkgs, open []Package, notes []string) {
+	r := newReader(context.Background(), fsys)
+	var manual []string
+	for _, f := range files {
+		if !IsPackageFile(f) || isRequirementsName(f) {
+			r.reqs[f] = true
+		}
+		if !IsManifest(f) && !r.reqs[f] {
+			manual = append(manual, f)
+			continue
+		}
+		if path.Base(f) == "go.sum" && slices.Contains(files, path.Join(path.Dir(f), "go.mod")) {
+			continue // go.mod lists every module the build needs
+		}
+		l := r.lock(f)
+		if l.err != nil {
+			notes = append(notes, l.err.Error())
+			continue
+		}
+		if l.note != "" {
+			notes = append(notes, l.note)
+		}
+		pkgs = append(pkgs, l.pkgs...)
+		for _, n := range l.open {
+			open = append(open, Package{Ecosystem: Maven, Name: n, File: f, Line: 1, Direct: true})
+		}
+	}
+	list, bad := r.declared(manual)
+	for _, f := range sortedKeys(bad) {
+		notes = append(notes, bad[f])
+	}
+	for _, d := range list {
+		if d.Version != "" {
+			pkgs = append(pkgs, d.pkg())
+		} else {
+			open = append(open, d.pkg())
+		}
+	}
+	sortPackages(pkgs)
+	return pkgs, open, notes
+}
+
+func readUpTo(fsys fs.FS, name string, most int64) ([]byte, error) {
 	f, err := fsys.Open(name)
 	if err != nil {
 		return nil, err
 	}
 	defer f.Close()
-	b, err := io.ReadAll(io.LimitReader(f, MaxLockSize+1))
+	b, err := io.ReadAll(io.LimitReader(f, most+1))
 	if err != nil {
 		return nil, err
 	}
-	if len(b) > MaxLockSize {
-		return nil, fmt.Errorf("larger than %d MB", MaxLockSize>>20)
+	if int64(len(b)) > most {
+		return nil, fmt.Errorf("larger than %d MB", most>>20)
 	}
 	return b, nil
 }
@@ -277,9 +291,15 @@ func parseNPMLock(text, file string) ([]Package, error) {
 	}
 	var walk func(m map[string]npmV1Dep, top bool)
 	walk = func(m map[string]npmV1Dep, top bool) {
-		for n, d := range m {
+		for key, d := range m {
+			n := key
+			if alias, ok := strings.CutPrefix(d.Version, "npm:"); ok { // "x": {"version": "npm:real@1.0.0"}
+				if i := strings.LastIndex(alias, "@"); i > 0 {
+					n, d.Version = alias[:i], alias[i+1:]
+				}
+			}
 			if d.Version != "" && !strings.Contains(d.Version, ":") {
-				out = append(out, Package{Ecosystem: NPM, Name: n, Version: d.Version, File: file, Line: lf.find(`"`+n+`"`, "{"), Direct: top, Dev: d.Dev,
+				out = append(out, Package{Ecosystem: NPM, Name: n, Version: d.Version, File: file, Line: lf.find(`"`+key+`"`, "{"), Direct: top, Dev: d.Dev,
 					Requires: rawKeys(d.Requires), Private: elsewhere(d.Resolved, "registry.npmjs.org", "registry.yarnpkg.com")})
 			}
 			walk(d.Dependencies, false)
@@ -291,12 +311,23 @@ func parseNPMLock(text, file string) ([]Package, error) {
 
 // ---- pnpm ----
 
-// parsePNPMLock reads every document of the file: newer versions of pnpm put
-// what the package manager itself needs into one of its own, before the
-// project's.
 func parsePNPMLock(text, file string) ([]Package, error) {
 	lf := newLineFinder(text)
+	docs, err := pnpmDocs(text)
+	if err != nil {
+		return nil, err
+	}
 	var out []Package
+	for _, doc := range docs {
+		out = append(out, pnpmPackages(doc, lf, file)...)
+	}
+	return dedupe(out), nil
+}
+
+// pnpmDocs reads every document of the file: newer versions of pnpm put what
+// the package manager itself needs into one of its own, before the project's.
+func pnpmDocs(text string) ([]map[string]any, error) {
+	var out []map[string]any
 	for _, part := range yamlDocRe.Split(text, -1) {
 		if strings.TrimSpace(part) == "" {
 			continue
@@ -306,14 +337,14 @@ func parsePNPMLock(text, file string) ([]Package, error) {
 		if t := strings.TrimSpace(part); t[0] == '{' { // since version 13: JSON with commas after the last entry
 			err = json.Unmarshal([]byte(lastCommaRe.ReplaceAllString(t, "$1$2")), &doc)
 		} else {
-			err = yaml.Unmarshal([]byte(part), &doc)
+			err = safeyaml.Unmarshal([]byte(part), &doc)
 		}
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, pnpmPackages(doc, lf, file)...)
+		out = append(out, doc)
 	}
-	return dedupe(out), nil
+	return out, nil
 }
 
 var (
@@ -364,11 +395,16 @@ func pnpmPackages(doc map[string]any, lf *lineFinder, file string) []Package {
 	var out []Package
 	for key, v := range pkgs {
 		name, ver := splitPNPMKey(key)
+		m, _ := v.(map[string]any)
+		if name == "" { // from an address: the entry has the name
+			name, _ = m["name"].(string)
+			ver, _ = m["version"].(string)
+		}
 		if name == "" || ver == "" {
 			continue
 		}
 		dev := self
-		if m, ok := v.(map[string]any); ok {
+		if m != nil {
 			if d, ok := m["dev"].(bool); ok {
 				dev = d
 			}
@@ -382,30 +418,34 @@ func pnpmPackages(doc map[string]any, lf *lineFinder, file string) []Package {
 }
 
 // splitPNPMKey handles the v5 (/name/1.0.0_peer), v6 (/name@1.0.0(peer))
-// and v9 (name@1.0.0) key forms.
+// and v9 (name@1.0.0) key forms. A v5 key of another registry starts with its
+// host.
 func splitPNPMKey(key string) (string, string) {
 	k := strings.Trim(key, `"'`)
-	k = strings.TrimPrefix(k, "/")
 	if i := strings.Index(k, "("); i > 0 {
 		k = k[:i]
 	}
-	at := strings.LastIndex(k, "@")
-	if at > 0 {
-		name, ver := k[:at], k[at+1:]
-		if strings.Contains(ver, ":") || strings.Contains(ver, "/") {
+	k, slash := strings.CutPrefix(k, "/")
+	if host, rest, ok := strings.Cut(k, "/"); ok && !slash && strings.Contains(host, ".") && !strings.ContainsAny(host, "@:") {
+		k = rest
+	}
+	from := 0
+	if strings.HasPrefix(k, "@") {
+		from = strings.Index(k, "/") + 1
+		if from == 0 {
 			return "", ""
 		}
-		return name, ver
 	}
-	// v5: name/version_peer
-	if i := strings.Index(k, "_"); i > 0 {
-		k = k[:i]
-	}
-	slash := strings.LastIndex(k, "/")
-	if slash <= 0 {
+	i := strings.IndexAny(k[from:], "/@")
+	if i <= 0 {
 		return "", ""
 	}
-	return k[:slash], k[slash+1:]
+	name, ver := k[:from+i], k[from+i+1:]
+	ver, _, _ = strings.Cut(ver, "_")
+	if ver == "" || strings.ContainsAny(ver, ":/") || strings.Contains(name, ":") {
+		return "", ""
+	}
+	return name, ver
 }
 
 // ---- bun ----
@@ -527,41 +567,58 @@ func parseYarnLock(text, file string) ([]Package, error) {
 
 // ---- Go ----
 
-var goReqRe = regexp.MustCompile(`^\s*(?:require\s+)?([^\s()]+)\s+(v[^\s]+)(\s*//\s*indirect)?`)
+var goReqRe = regexp.MustCompile(`^([^\s()]+)\s+(v[^\s]+)(\s*//\s*indirect)?`)
 var goDirectiveRe = regexp.MustCompile(`^\s*(go|toolchain)\s+(?:go)?(\d+\.\d+(?:\.\d+)?)`)
+
+var goBlockRe = regexp.MustCompile(`^(require|replace|exclude|retract|tool|ignore|godebug)\s*\(`)
+
+// goListsAll reports whether a go.mod also names the packages that others
+// bring in, as it does from Go 1.17 on.
+func goListsAll(text string) bool {
+	for _, l := range strings.Split(text, "\n") {
+		if m := goDirectiveRe.FindStringSubmatch(l); m != nil && m[1] == "go" {
+			major, minor, _ := strings.Cut(m[2], ".")
+			minor, _, _ = strings.Cut(minor, ".")
+			n, _ := strconv.Atoi(minor)
+			return major != "1" || n >= 17
+		}
+	}
+	return false
+}
 
 func parseGoMod(text, file string) ([]Package, error) {
 	var out []Package
-	replace := map[string]string{}
-	inReq, inRep := false, false
-	goVer, toolchain := "", ""
+	type module struct{ name, version string }
+	replace := map[module]module{} // without a version on the left: every version
+	goVer, toolchain, named := "", "", false
 	lines := strings.Split(text, "\n")
-	for _, raw := range lines {
-		l := strings.TrimSpace(raw)
-		switch {
-		case strings.HasPrefix(l, "replace ("):
-			inRep = true
-			continue
-		case strings.HasPrefix(l, "require ("):
-			inReq = true
-			continue
-		case l == ")":
-			inReq, inRep = false, false
-			continue
-		}
-		if inRep || strings.HasPrefix(l, "replace ") {
-			body := strings.TrimPrefix(l, "replace ")
-			if from, to, ok := strings.Cut(body, "=>"); ok {
-				fp := strings.Fields(from)
-				tp := strings.Fields(to)
-				if len(fp) >= 1 && len(tp) == 2 {
-					replace[fp[0]] = tp[1]
-				} else if len(fp) >= 1 && len(tp) == 1 {
-					replace[fp[0]] = "local"
-				}
+	// each gives the lines of one kind, from a block or with the word before.
+	each := func(kind string, do func(line int, l string)) {
+		block := ""
+		for i, raw := range lines {
+			l := strings.TrimSpace(raw)
+			if m := goBlockRe.FindStringSubmatch(l); m != nil {
+				block = m[1]
+			} else if strings.HasPrefix(l, ")") {
+				block = ""
+			} else if block == kind {
+				do(i+1, l)
+			} else if rest, ok := strings.CutPrefix(l, kind); ok && block == "" && strings.TrimLeft(rest, " \t") != rest {
+				do(i+1, strings.TrimSpace(rest))
 			}
 		}
-		if m := goDirectiveRe.FindStringSubmatch(raw); m != nil && !inReq {
+	}
+	each("replace", func(_ int, l string) {
+		l, _, _ = strings.Cut(l, "//")
+		from, to, _ := strings.Cut(l, "=>")
+		f, t := append(strings.Fields(from), ""), append(strings.Fields(to), "")
+		if len(f) > 1 && len(t) > 1 {
+			replace[module{f[0], f[1]}] = module{t[0], t[1]} // without a version on the right: a folder
+		}
+	})
+	each("module", func(int, string) { named = true })
+	for _, raw := range lines {
+		if m := goDirectiveRe.FindStringSubmatch(raw); m != nil {
 			if m[1] == "go" {
 				goVer = m[2]
 			} else {
@@ -569,31 +626,29 @@ func parseGoMod(text, file string) ([]Package, error) {
 			}
 		}
 	}
-	for i, raw := range lines {
-		l := strings.TrimSpace(raw)
-		switch {
-		case strings.HasPrefix(l, "require ("):
-			inReq = true
-			continue
-		case l == ")":
-			inReq = false
-			continue
-		}
-		if !inReq && !strings.HasPrefix(l, "require ") {
-			continue
-		}
-		m := goReqRe.FindStringSubmatch(raw)
+	each("require", func(line int, l string) {
+		m := goReqRe.FindStringSubmatch(l)
 		if m == nil {
-			continue
+			return
 		}
-		mod, ver := m[1], m[2]
-		if r, ok := replace[mod]; ok {
-			if r == "local" {
-				continue
+		p := Package{Ecosystem: Go, Name: strings.Trim(m[1], `"`), Version: goVersion(m[2]), File: file, Line: line, Direct: m[3] == ""}
+		to, ok := replace[module{m[1], m[2]}]
+		if !ok {
+			to, ok = replace[module{m[1], ""}]
+		}
+		if ok {
+			if to.version == "" {
+				return
 			}
-			ver = r
+			if to.name != p.Name {
+				p.Import = p.Name
+			}
+			p.Name, p.Version = to.name, goVersion(to.version)
 		}
-		out = append(out, Package{Ecosystem: Go, Name: mod, Version: goVersion(ver), File: file, Line: i + 1, Direct: m[3] == ""})
+		out = append(out, p)
+	})
+	if !named && len(out) == 0 && goVer == "" && strings.TrimSpace(text) != "" {
+		return nil, errors.New("it has no module line")
 	}
 	if v := toolchain; v != "" || strings.Count(goVer, ".") == 2 {
 		if v == "" {
@@ -622,34 +677,132 @@ func parseGoSum(text, file string) ([]Package, error) {
 
 // ---- Python ----
 
-var reqLineRe = regexp.MustCompile(`^([A-Za-z0-9][A-Za-z0-9._\-]*)(?:\[[^\]]*\])?\s*(===?|~=|>=|<=|!=|>|<)?\s*([A-Za-z0-9.*+!_\-]+)?`)
+const reqSpec = `(?:===?|~=|!=|<=|>=|<|>)\s*[A-Za-z0-9.*+!_\-]+`
 
-func parseRequirements(text, file string) ([]Package, error) {
-	var out []Package
-	for i, raw := range strings.Split(text, "\n") {
-		l := strings.TrimSpace(raw)
-		if j := strings.Index(l, " #"); j >= 0 {
-			l = strings.TrimSpace(l[:j])
-		}
-		if l == "" || strings.HasPrefix(l, "#") || strings.HasPrefix(l, "-") || strings.Contains(l, "://") {
-			continue
-		}
-		if j := strings.Index(l, ";"); j >= 0 {
-			l = strings.TrimSpace(l[:j])
-		}
-		m := reqLineRe.FindStringSubmatch(l)
-		if m == nil {
-			continue
-		}
-		p := Package{Ecosystem: PyPI, Name: m[1], File: file, Line: i + 1, Direct: true}
-		if m[2] == "==" || m[2] == "===" {
-			if !strings.Contains(m[3], "*") {
-				p.Version = m[3]
-			}
-		}
-		out = append(out, p)
+var (
+	// reqLineRe is a whole line that pip takes for a package: name[extra],
+	// versions, a condition and options.
+	reqLineRe = regexp.MustCompile(`^([A-Za-z0-9](?:[A-Za-z0-9._\-]*[A-Za-z0-9])?)\s*(\[[^\]]*\])?\s*((?:` + reqSpec + `|\(\s*` + reqSpec + `)(?:\s*,\s*` + reqSpec + `)*\s*,?\s*\)?)?` + reqEnd + `$`)
+	reqPinRe  = regexp.MustCompile(`(?:^|[^=<>!~])===?\s*([A-Za-z0-9.+!_\-]+)\s*(?:[,)]|$)`)
+	// reqURLRe is an address, alone or after the name of its package.
+	reqURLRe    = regexp.MustCompile(`^(?:[A-Za-z0-9][A-Za-z0-9._\-]*\s*(?:\[[^\]]*\])?\s*@\s*)?[A-Za-z][A-Za-z0-9+.\-]*://\S+` + reqEnd + `$`)
+	reqFolderRe = regexp.MustCompile(`^(?:[A-Za-z0-9][A-Za-z0-9._\-]*\s*(?:\[[^\]]*\])?\s*@\s*)?(?:\.{1,2}(?:\[[^\]]*\])?|\S*[/\\]\S*|\S+\.(?:whl|zip|tar\.gz|tar\.bz2|tgz))` + reqEnd + `$`)
+	reqOptionRe = regexp.MustCompile(`^(?:-[rcefi]|--[a-z])`)
+	reqNoteRe   = regexp.MustCompile(`(?:^|\s)#`)
+)
+
+// reqEnd is what can come after a package: when it is needed, and options.
+const reqEnd = `(\s*;\s*[(\s]*(?:python_|os_name|sys_platform|platform_|implementation_|extra\b|["']).*)?(\s+--[a-z]\S*.*)?`
+
+var (
+	reqAtRe  = regexp.MustCompile(`^([A-Za-z0-9][A-Za-z0-9._\-]*)\s*(?:\[[^\]]*\])?\s*@`)
+	reqEggRe = regexp.MustCompile(`[#&]egg=([A-Za-z0-9][A-Za-z0-9._\-]*)`)
+)
+
+// reqAddress names a package that comes from an address or a git repository.
+// The address itself is not repeated: it may hold a password.
+func reqAddress(l string) string {
+	if strings.Contains(l, "file://") {
+		return ""
 	}
-	return out, nil
+	if m := reqAtRe.FindStringSubmatch(l); m != nil {
+		return m[1]
+	}
+	if m := reqEggRe.FindStringSubmatch(l); m != nil {
+		return m[1]
+	}
+	u, err := url.Parse(strings.Fields(l)[0])
+	if err != nil {
+		return "a package from an address"
+	}
+	name, _, _ := strings.Cut(path.Base(u.Path), "@")
+	if name = strings.TrimSuffix(name, ".git"); name == "" || name == "." || name == "/" {
+		return "a package from an address"
+	}
+	return name
+}
+
+// reqLines gives the lines of a list, with the ones that end in a backslash
+// put together, without comments.
+func reqLines(text string, each func(line int, l string)) {
+	lines := strings.Split(text, "\n")
+	var parts []string
+	from := 0
+	for i, l := range lines {
+		l = strings.TrimSpace(l)
+		if len(parts) == 0 {
+			from = i + 1
+		}
+		if strings.HasPrefix(l, "#") {
+			l = ""
+		}
+		open := strings.HasSuffix(l, `\`)
+		if parts = append(parts, strings.TrimSuffix(l, `\`)); open && i+1 < len(lines) {
+			continue
+		}
+		l = strings.Join(parts, " ")
+		parts = parts[:0]
+		if at := reqNoteRe.FindStringIndex(l); at != nil {
+			l = l[:at[0]]
+		}
+		if l = strings.TrimSpace(l); l != "" {
+			each(from, l)
+		}
+	}
+}
+
+// requirementLines reads a list of requirements. A text for people can have
+// the name of a list, or be named by one, and each of its words would look
+// like a package. So a line only counts when all of it is one, and next to
+// lines that are none, without more lines that can only be packages, only the
+// exact versions count. other is the number of lines that are none.
+func requirementLines(text, file string) (pkgs []Package, other int) {
+	sure := 0
+	reqLines(text, func(line int, l string) {
+		if rest, ok := cutAny(l, "-e ", "--editable ", "--editable="); ok && strings.Contains(rest, "://") {
+			l = strings.TrimSpace(rest)
+		}
+		p := Package{Ecosystem: PyPI, File: file, Line: line, Direct: true}
+		if m := reqLineRe.FindStringSubmatch(l); m != nil {
+			if p.Name = m[1]; m[2]+m[3]+m[4]+m[5] != "" {
+				sure++
+			}
+			if v := reqPinRe.FindStringSubmatch(m[3]); v != nil {
+				p.Version = v[1]
+			}
+			pkgs = append(pkgs, p)
+			return
+		}
+		switch {
+		case reqURLRe.MatchString(l):
+			if reqAtRe.MatchString(l) || strings.HasPrefix(l, "git+") {
+				sure++
+			}
+			if p.Name, p.Private = reqAddress(l), true; p.Name != "" {
+				pkgs = append(pkgs, p)
+			}
+		case reqOptionRe.MatchString(l) || reqFolderRe.MatchString(l):
+		default:
+			other++
+		}
+	})
+	if other > 0 && sure <= other {
+		pkgs = slices.DeleteFunc(pkgs, func(p Package) bool { return p.Version == "" })
+	}
+	return pkgs, other
+}
+
+// requirementsNote says that a file has lines that are no packages.
+func requirementsNote(file string, pkgs []Package, other int) string {
+	switch {
+	case other == 0:
+		return ""
+	case len(pkgs) == 0:
+		return file + " could not be read as a list of packages, so nothing in it was checked."
+	case other == 1:
+		return file + " has 1 line that is no package, so only its exact versions were checked."
+	}
+	return fmt.Sprintf("%s has %d lines that are no packages, so only its exact versions were checked.", file, other)
 }
 
 var tomlDepRe = regexp.MustCompile(`^(?:\{\s*name\s*=\s*"([^"]+)"|"([^" ]+))`)
@@ -663,9 +816,15 @@ func tomlPackages(text string) []map[string]string {
 	var out []map[string]string
 	var cur, last map[string]string
 	table, array := false, false
+	var needs []string
 	need := func(n string) {
 		if n = strings.Trim(n, `"' `); n != "" && last != nil {
-			last[" requires"] = strings.TrimSpace(last[" requires"] + " " + n)
+			needs = append(needs, n)
+		}
+	}
+	done := func() {
+		if len(needs) > 0 {
+			last[" requires"], needs = strings.Join(needs, " "), nil
 		}
 	}
 	for _, raw := range strings.Split(text, "\n") {
@@ -679,6 +838,7 @@ func tomlPackages(text string) []map[string]string {
 			continue
 		}
 		if l == "[[package]]" {
+			done()
 			cur = map[string]string{}
 			last, table = cur, false
 			out = append(out, cur)
@@ -711,32 +871,50 @@ func tomlPackages(text string) []map[string]string {
 		if _, seen := cur[k]; seen {
 			continue
 		}
-		if strings.HasPrefix(v, `"`) {
-			if end := strings.Index(v[1:], `"`); end >= 0 {
+		if v != "" && (v[0] == '"' || v[0] == '\'') {
+			if end := strings.IndexByte(v[1:], v[0]); end >= 0 {
 				v = v[1 : end+1]
 			}
 		}
 		cur[k] = v
 	}
+	done()
 	return out
+}
+
+// tomlLock is tomlPackages for a lock file, which has at least one setting.
+func tomlLock(text string) ([]map[string]string, error) {
+	if strings.TrimSpace(text) != "" && !strings.Contains(text, "=") {
+		return nil, errors.New("it is not a lock file")
+	}
+	return tomlPackages(text), nil
+}
+
+func tomlLine(lf *lineFinder, name string) int {
+	if n := lf.find(`name = "` + name + `"`); n > 0 {
+		return n
+	}
+	return lf.find(`name = '` + name + `'`)
 }
 
 func parsePoetryLock(text, file string) ([]Package, error) {
 	lf := newLineFinder(text)
+	list, err := tomlLock(text)
 	var out []Package
-	for _, t := range tomlPackages(text) {
+	for _, t := range list {
 		if t["name"] == "" || t["version"] == "" {
 			continue
 		}
-		out = append(out, Package{Ecosystem: PyPI, Name: t["name"], Version: t["version"], File: file, Line: lf.find(`name = "` + t["name"] + `"`), Dev: t["category"] == "dev", Requires: strings.Fields(t[" requires"])})
+		out = append(out, Package{Ecosystem: PyPI, Name: t["name"], Version: t["version"], File: file, Line: tomlLine(lf, t["name"]), Dev: t["category"] == "dev", Requires: strings.Fields(t[" requires"])})
 	}
-	return out, nil
+	return out, err
 }
 
 func parseUVLock(text, file string) ([]Package, error) {
 	lf := newLineFinder(text)
+	list, err := tomlLock(text)
 	var out []Package
-	for _, t := range tomlPackages(text) {
+	for _, t := range list {
 		src := t["source"]
 		if strings.Contains(src, "registry") && !strings.Contains(src, "pypi.org") || strings.Contains(src, "git") {
 			t["private"] = "true"
@@ -744,9 +922,9 @@ func parseUVLock(text, file string) ([]Package, error) {
 		if t["name"] == "" || t["version"] == "" || strings.Contains(src, "editable") || strings.Contains(src, "virtual") {
 			continue
 		}
-		out = append(out, Package{Ecosystem: PyPI, Name: t["name"], Version: t["version"], File: file, Line: lf.find(`name = "` + t["name"] + `"`), Requires: strings.Fields(t[" requires"]), Private: t["private"] != ""})
+		out = append(out, Package{Ecosystem: PyPI, Name: t["name"], Version: t["version"], File: file, Line: tomlLine(lf, t["name"]), Requires: strings.Fields(t[" requires"]), Private: t["private"] != ""})
 	}
-	return out, nil
+	return out, err
 }
 
 func parsePipfileLock(text, file string) ([]Package, error) {
@@ -888,56 +1066,79 @@ func parseGemfileLock(text, file string) ([]Package, error) {
 
 func parseCargoLock(text, file string) ([]Package, error) {
 	lf := newLineFinder(text)
+	list, err := tomlLock(text)
 	var out []Package
-	for _, t := range tomlPackages(text) {
+	for _, t := range list {
 		if t["name"] == "" || t["version"] == "" || t["source"] == "" {
 			continue // crates in this workspace have no source
 		}
-		out = append(out, Package{Ecosystem: Crates, Name: t["name"], Version: t["version"], File: file, Line: lf.find(`name = "` + t["name"] + `"`), Requires: strings.Fields(t[" requires"]), Private: !strings.Contains(t["source"], "crates.io-index")})
+		out = append(out, Package{Ecosystem: Crates, Name: t["name"], Version: t["version"], File: file, Line: tomlLine(lf, t["name"]), Requires: strings.Fields(t[" requires"]), Private: !strings.Contains(t["source"], "crates.io-index")})
 	}
-	return out, nil
+	return out, err
 }
 
 // ---- Java and .NET ----
 
-func parsePom(text, file string) ([]Package, error) {
-	var doc struct {
-		Properties struct {
-			Entries []struct {
-				XMLName xml.Name
-				Value   string `xml:",chardata"`
-			} `xml:",any"`
-		} `xml:"properties"`
-		Version      string `xml:"version"`
-		Dependencies struct {
-			Dependency []struct {
-				GroupID    string `xml:"groupId"`
-				ArtifactID string `xml:"artifactId"`
-				Version    string `xml:"version"`
-				Scope      string `xml:"scope"`
-			} `xml:"dependency"`
-		} `xml:"dependencies"`
-	}
-	if err := xml.Unmarshal([]byte(text), &doc); err != nil {
-		return nil, err
-	}
-	props := map[string]string{"project.version": doc.Version}
-	for _, e := range doc.Properties.Entries {
-		props[e.XMLName.Local] = strings.TrimSpace(e.Value)
-	}
-	lf := newLineFinder(text)
-	var out []Package
-	for _, d := range doc.Dependencies.Dependency {
-		v := strings.TrimSpace(d.Version)
-		if strings.HasPrefix(v, "${") && strings.HasSuffix(v, "}") {
-			v = props[v[2:len(v)-1]]
+type pomDependency struct {
+	Group    string `xml:"groupId"`
+	Artifact string `xml:"artifactId"`
+	Version  string `xml:"version"`
+	Scope    string `xml:"scope"`
+}
+
+type pomDoc struct {
+	Group      string `xml:"groupId"`
+	Artifact   string `xml:"artifactId"`
+	Version    string `xml:"version"`
+	Properties struct {
+		Entries []struct {
+			XMLName xml.Name
+			Value   string `xml:",chardata"`
+		} `xml:",any"`
+	} `xml:"properties"`
+	Parent struct {
+		Group    string  `xml:"groupId"`
+		Artifact string  `xml:"artifactId"`
+		Version  string  `xml:"version"`
+		Path     *string `xml:"relativePath"`
+	} `xml:"parent"`
+	Dependencies struct {
+		Dependency []pomDependency `xml:"dependency"`
+	} `xml:"dependencies"`
+	Management struct {
+		Dependency []pomDependency `xml:"dependencies>dependency"`
+	} `xml:"dependencyManagement"`
+	Profiles struct {
+		Dependency []pomDependency `xml:"profile>dependencies>dependency"`
+		Managed    []pomDependency `xml:"profile>dependencyManagement>dependencies>dependency"`
+	} `xml:"profiles"`
+}
+
+// xmlDecoder also reads the older encodings of XML files. UTF-16 is decoded
+// before, see plainText.
+func xmlDecoder(text string) *xml.Decoder {
+	d := xml.NewDecoder(strings.NewReader(text))
+	d.CharsetReader = func(name string, in io.Reader) (io.Reader, error) {
+		switch strings.ToLower(name) {
+		case "utf-16", "utf-16le", "utf-16be", "us-ascii", "ascii":
+			return in, nil
+		case "iso-8859-1", "iso-8859-15", "windows-1252", "latin1": // they only differ in signs that no name has
+			b, err := io.ReadAll(in)
+			r := make([]rune, len(b))
+			for i, c := range b {
+				r[i] = rune(c)
+			}
+			return strings.NewReader(string(r)), err
 		}
-		if d.GroupID == "" || d.ArtifactID == "" || v == "" || strings.ContainsAny(v, "$[(,") {
-			continue
-		}
-		out = append(out, Package{Ecosystem: Maven, Name: d.GroupID + ":" + d.ArtifactID, Version: v, File: file, Line: lf.find("<artifactId>" + d.ArtifactID + "</artifactId>"), Direct: true, Dev: d.Scope == "test"})
+		return nil, fmt.Errorf("the encoding %s is not known", name)
 	}
-	return out, nil
+	return d
+}
+
+func readPom(text string) (pomDoc, error) {
+	var doc pomDoc
+	err := xmlDecoder(text).Decode(&doc)
+	return doc, err
 }
 
 func parseGradleLock(text, file string) ([]Package, error) {

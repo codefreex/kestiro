@@ -146,12 +146,13 @@ func (w *Watcher) Run(ctx context.Context) (*WatchResult, error) {
 		rel, _ := filepath.Rel(w.Root, f)
 		rel = filepath.ToSlash(rel)
 		for _, d := range deps {
+			to := w.upgradeTo(d)
 			for _, o := range w.DB.Lookup(d.Ecosystem, d.Name, d.Version) {
 				m := WatchMatch{Dependency: d, Advisory: o.DisplayID(), Summary: o.Summary, Severity: severityOf(o),
 					Malicious: o.Malicious(), FixedIn: fixedFor(o, d.Ecosystem, d.Name, d.Version)}
 				m.File = rel
 				res.Matches = append(res.Matches, m)
-				inputs = append(inputs, w.input(m, o))
+				inputs = append(inputs, w.input(m, o, to))
 			}
 		}
 	}
@@ -206,14 +207,33 @@ func cutText(s string, n int) string {
 	return s[:cut] + "..."
 }
 
-func (w *Watcher) input(m WatchMatch, o *OSV) findings.Input {
+// upgradeTo is the lowest later version of d without a known flaw.
+func (w *Watcher) upgradeTo(d Dependency) string {
+	newer := func(a, b string) bool { c, ok := Compare(d.Ecosystem, a, b); return ok && c > 0 }
+	return deps.UpgradeTo(d.Version, newer, []func(string) string{func(v string) string {
+		to := ""
+		for _, o := range w.DB.Vulnerabilities(d.Ecosystem, d.Name, v) {
+			if f := fixedFor(o, d.Ecosystem, d.Name, v); f != "" && (to == "" || newer(f, to)) {
+				to = f
+			}
+		}
+		return to
+	}})
+}
+
+// input is the finding for one match; to closes every known flaw of the
+// package.
+func (w *Watcher) input(m WatchMatch, o *OSV, to string) findings.Input {
 	title := fmt.Sprintf("%s %s has a known vulnerability", m.Name, m.Version)
 	if o.Summary != "" {
 		title += ": " + o.Summary
 	}
 	remediation := "No fixed release is published yet. Consider replacing the package, or limit how it is used until a fix ships."
 	if m.FixedIn != "" {
-		remediation = fmt.Sprintf("Upgrade %s to %s or later.", m.Name, m.FixedIn)
+		if to == "" {
+			to = m.FixedIn
+		}
+		remediation = fmt.Sprintf("Upgrade %s to %s or later.", m.Name, to) + deps.AloneNote(m.FixedIn, to)
 	}
 	label := core.LabelLikely
 	if m.Malicious {
@@ -255,6 +275,7 @@ func (w *Watcher) input(m WatchMatch, o *OSV) findings.Input {
 			Remediation: remediation,
 			References:  refs,
 		},
+		Aliases:    deps.OtherNames(m.Advisory, append([]string{o.ID}, o.Aliases...)),
 		CVSSVector: cvss4(o),
 		Source:     WatchSource,
 	}

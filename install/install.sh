@@ -69,6 +69,18 @@ case "$(uname -m)" in
   aarch64|arm64) arch=arm64 ;;
   *) fail "unsupported processor $(uname -m); Kestiro ships amd64 and arm64 builds" ;;
 esac
+# Git Bash on an ARM computer can be an x64 program that Windows emulates. It
+# then names the emulated processor, so ask for the real one.
+if [ "$os" = "windows" ] && [ "$arch" = "amd64" ]; then
+  case "$(uname -s)" in
+    *-ARM64*) arch=arm64 ;;
+    *)
+      if MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' reg query 'HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Environment' /v PROCESSOR_ARCHITECTURE 2>/dev/null | grep -qi 'ARM64'; then
+        arch=arm64
+      fi
+      ;;
+  esac
+fi
 if [ "$os" = "darwin" ] && [ "$arch" = "amd64" ] && [ "$(sysctl -n sysctl.proc_translated 2>/dev/null || echo 0)" = "1" ]; then
   arch=arm64 # Rosetta shell on Apple silicon: install the native build
 fi
@@ -310,7 +322,15 @@ if [ "$ext" = "zip" ]; then
     zip="$(cygpath -w "$zip")"
     dest="$(cygpath -w "$dest")"
   fi
+  # Git Bash can come without unzip, and its own tar reads no zip files. The
+  # tar that comes with Windows does.
+  win_tar=""
+  if command -v cygpath >/dev/null 2>&1; then
+    win_tar="$(cygpath -S)/tar.exe"
+  fi
   if command -v unzip >/dev/null 2>&1 && unzip -q -o "$zip" "$bin" -d "$dest"; then
+    :
+  elif [ -x "$win_tar" ] && "$win_tar" -xf "$zip" -C "$dest" "$bin"; then
     :
   else
     tar -xf "$tmp/$archive" -C "$tmp/x" "$bin" || fail "could not unpack $archive"

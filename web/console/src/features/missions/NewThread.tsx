@@ -41,6 +41,8 @@ export function NewThread() {
     ? "Add a project first: run kestiro scan in your project folder, or add it on the Scans page."
     : noModel
       ? "Connect a model first, just above."
+    : blocked?.url
+      ? `${blocked.reason} Choose This computer to start the thread here.`
     : blocked
       ? `${placeLabel(place, locations.data?.items)} cannot take this thread: ${blocked.reason ?? "it is not available."} Choose This computer, or set it up on the Computers page.`
       : undefined;

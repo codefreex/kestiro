@@ -10,8 +10,15 @@ kestiro runtime receiver
 kestiro runtime apps add shop --language php
 ```
 
-The second command prints two settings. Copy this folder to the server and name its start file in `php.ini`, or in
-`.user.ini` next to `index.php`:
+The second command prints two settings. Copy the library to the server. It is not on Packagist; it comes from the source
+of Kestiro, put beside your app:
+
+```sh
+git clone --depth 1 https://github.com/codefreex/kestiro ../kestiro
+cp -R ../kestiro/sdks/php /opt/kestiro-php
+```
+
+Then name its start file in `php.ini`, or in `.user.ini` next to `index.php`:
 
 ```ini
 auto_prepend_file = /opt/kestiro-php/register.php

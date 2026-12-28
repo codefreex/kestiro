@@ -19,6 +19,7 @@ import (
 
 	"github.com/codefreex/kestiro/pkg/approvals"
 	"github.com/codefreex/kestiro/pkg/cloudclient"
+	"github.com/codefreex/kestiro/pkg/core"
 	"github.com/codefreex/kestiro/pkg/guard"
 	"github.com/codefreex/kestiro/pkg/guard/killswitch"
 	"github.com/codefreex/kestiro/pkg/guard/recorder"
@@ -425,7 +426,7 @@ func writeAtomic(path string, data []byte) error {
 		err = cerr
 	}
 	if err == nil {
-		err = cloudclient.ReplaceFile(f.Name(), path)
+		err = core.ReplaceFile(f.Name(), path)
 	}
 	if err != nil {
 		os.Remove(f.Name())

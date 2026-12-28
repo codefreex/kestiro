@@ -69,6 +69,11 @@ const (
 	EventRestoreFailed    = "recovery.check_failed"
 	EventFindingOverdue   = "finding.due_soon"
 	EventAttackSeen       = "attack.seen"
+	// A registered site stopped answering, works again, or has a problem that
+	// a check from the outside saw (its certificate is about to expire).
+	EventServiceDown    = "service.down"
+	EventServiceBack    = "service.back"
+	EventServiceProblem = "service.problem"
 	// EventTest is sent when a person checks that a channel works.
 	EventTest = "kestiro.test"
 )
@@ -99,6 +104,7 @@ var knownEvents = map[string]bool{
 	EventApprovalReminder: true, EventApprovalExpired: true, EventApprovalAnswered: true,
 	EventAdvisoryUrgent: true, EventIncidentOpened: true, EventBudgetWarning: true, EventBudgetReached: true,
 	EventJobFailed: true, EventJobPaused: true, EventJobResult: true, EventRestoreFailed: true, EventFindingOverdue: true, EventAttackSeen: true,
+	EventServiceDown: true, EventServiceBack: true, EventServiceProblem: true,
 }
 
 // KnownEvent reports whether t is one of the documented event types.

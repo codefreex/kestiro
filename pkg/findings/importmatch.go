@@ -10,8 +10,9 @@ import (
 
 // matchAdvisory finds one existing dependency finding that names the same
 // advisory under another id (a CVE for a GHSA, or the reverse). Two matches
-// are left alone: merging the wrong pair would hide a finding.
-func (s *Store) matchAdvisory(ctx context.Context, tx dbtx, projectID string, in Input) (uid string, seq int64, label, status, source, flow string, ok bool) {
+// are left alone: merging the wrong pair would hide a finding. So is one that
+// this scan reports itself: two findings of one scan are two flaws.
+func (s *Store) matchAdvisory(ctx context.Context, tx dbtx, projectID, scanID string, own *batch, in Input) (uid string, seq int64, label, status, source, flow string, ok bool) {
 	if !strings.EqualFold(in.Kind, "deps") {
 		return "", 0, "", "", "", "", false
 	}
@@ -19,19 +20,23 @@ func (s *Store) matchAdvisory(ctx context.Context, tx dbtx, projectID string, in
 	if len(want) == 0 {
 		return "", 0, "", "", "", "", false
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT uid, seq, label, status, source, data_flow_hash, rule_id, refs, file, snippet
-		FROM findings WHERE project_id=? AND kind='deps'`, projectID)
+	rows, err := tx.QueryContext(ctx, `SELECT uid, seq, label, status, source, data_flow_hash, rule_id, refs, file, snippet, fingerprint
+		FROM findings WHERE project_id=? AND kind='deps'
+		AND NOT EXISTS(SELECT 1 FROM scan_findings l WHERE l.scan_id=? AND l.finding_uid=findings.uid)`, projectID, scanID)
 	if err != nil {
 		return "", 0, "", "", "", "", false
 	}
 	defer rows.Close()
 	n := 0
 	for rows.Next() {
-		var id, rule, refs, file, snippet string
+		var id, rule, refs, file, snippet, print string
 		var nseq int64
 		var nlabel, nstatus, nsource, nflow string
-		if err := rows.Scan(&id, &nseq, &nlabel, &nstatus, &nsource, &nflow, &rule, &refs, &file, &snippet); err != nil {
+		if err := rows.Scan(&id, &nseq, &nlabel, &nstatus, &nsource, &nflow, &rule, &refs, &file, &snippet, &print); err != nil {
 			return "", 0, "", "", "", "", false
+		}
+		if own.prints[print] || own.seen[id] {
+			continue
 		}
 		if in.Location.File != "" && file != "" && !strings.EqualFold(file, in.Location.File) {
 			continue
@@ -54,6 +59,23 @@ func (s *Store) matchAdvisory(ctx context.Context, tx dbtx, projectID string, in
 	return uid, seq, label, status, source, flow, n == 1
 }
 
+// batch is what one call of Ingest reports: the fingerprints of its findings,
+// and the stored findings that were matched to one of them.
+type batch struct{ prints, seen map[string]bool }
+
+func newBatch(ps []*prepared) *batch {
+	b := &batch{prints: map[string]bool{}, seen: map[string]bool{}}
+	for _, p := range ps {
+		if p != nil {
+			b.prints[p.fingerprint] = true
+		}
+	}
+	return b
+}
+
+// advisorySet is the advisory's own id and its other names. References hold
+// the names too (see Input.Aliases), each on its own; an id inside a link is
+// often another advisory, so links are not read.
 func advisorySet(rule string, aliases, refs []string) map[string]bool {
 	out := map[string]bool{}
 	add := func(s string) {
@@ -66,7 +88,9 @@ func advisorySet(rule string, aliases, refs []string) map[string]bool {
 		add(a)
 	}
 	for _, r := range refs {
-		add(r)
+		if r = strings.TrimSpace(r); advisoryRe.FindString(r) == r {
+			add(r)
+		}
 	}
 	return out
 }

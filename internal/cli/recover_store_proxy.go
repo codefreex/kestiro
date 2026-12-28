@@ -79,7 +79,7 @@ the store past Kestiro.`,
 			defer gw.EndSessions(context.Background())
 			o := storeproxy.Options{Capture: c, Store: conn, Backend: gw.Derive(storeproxy.Layer), Identity: ident, Hold: hold, AllowUnrecorded: unrecorded, Logf: logf}
 			if tokens {
-				o.Auth = &gateway.StoreAuth{Tokens: gateway.NewTokenStore(rt.DB)}
+				o.Auth = &gateway.StoreAuth{Tokens: gateway.NewTokenStore(rt.DB), Logf: logf}
 			}
 			if err := startRecoveryUpkeep(lctx, rt.DB, logf); err != nil {
 				return err

@@ -48,7 +48,7 @@ func TestThreads_RunLocationsSayWhereCodeGoesAndRefuseWhatIsNotAvailable(t *test
 	if !locs[RunsOnThisComputer].Available {
 		t.Error("this computer should be available")
 	}
-	if l := locs[RunsOnCloud]; l.Available || !strings.Contains(l.Reason, "kestiro cloud link") {
+	if l := locs[RunsOnCloud]; l.Available || !strings.Contains(l.Reason, "kestiro cloud link") || l.URL != "" {
 		t.Errorf("Kestiro Cloud without a link: %+v", l)
 	}
 	if l := locs[RunsOnRepository]; l.Available || !strings.Contains(l.Reason, "no repository address") {
@@ -64,11 +64,12 @@ func TestThreads_RunLocationsSayWhereCodeGoesAndRefuseWhatIsNotAvailable(t *test
 		t.Fatal(err)
 	}
 	locs = e.locations(e.projectID)
-	if l := locs[RunsOnCloud]; l.Available || l.Organization != "Acme" || !strings.Contains(l.Reason, "not available yet") {
+	const page = "https://cloud.example/threads"
+	if l := locs[RunsOnCloud]; l.Available || l.Organization != "Acme" || l.URL != page || !strings.Contains(l.Reason, "is linked to Kestiro Cloud") || !strings.Contains(l.Reason, page) {
 		t.Errorf("linked Kestiro Cloud: %+v", l)
 	}
 	repo := locs[RunsOnRepository]
-	if repo.Repository == nil || repo.Repository.Name != "acme/api" || repo.Repository.Branch != "main" || repo.Label != "acme/api" {
+	if repo.Repository == nil || repo.Repository.Name != "acme/api" || repo.Repository.Branch != "main" || repo.Label != "acme/api" || repo.Available || repo.URL != page || !strings.Contains(repo.Reason, "are started in Kestiro Cloud") {
 		t.Errorf("repository: %+v", repo)
 	}
 	if !strings.Contains(repo.Result, "only when you click") {
@@ -84,7 +85,7 @@ func TestThreads_RunLocationsSayWhereCodeGoesAndRefuseWhatIsNotAvailable(t *test
 	// Refused, with the reason, and no thread is created.
 	for _, place := range []string{RunsOnCloud, RunsOnRepository} {
 		pr := e.startThread(map[string]any{"prompt": "check the login code", "runs_on": place, "scope": map[string]any{"project_id": e.projectID}})
-		if pr.Status != 409 || pr.Code != "conflict" || !strings.Contains(pr.Detail, "Nothing was sent") {
+		if pr.Status != 409 || pr.Code != "conflict" || !strings.Contains(pr.Detail, "Nothing was sent") || !strings.Contains(pr.Detail, page) {
 			t.Errorf("%s: %+v", place, pr)
 		}
 	}
@@ -114,6 +115,20 @@ func TestThreads_RunLocationsSayWhereCodeGoesAndRefuseWhatIsNotAvailable(t *test
 	_ = json.Unmarshal(res.body, &th)
 	if th.RunsOn != RunsOnThisComputer || !strings.HasPrefix(th.ID, "thr_") {
 		t.Fatalf("thread: %s", res.body)
+	}
+}
+
+func TestThreadsPage(t *testing.T) {
+	for in, want := range map[string]string{
+		"":                             "https://app.kestiro.io/threads",
+		cloudclient.DefaultServer:      "https://app.kestiro.io/threads",
+		"https://kestiro.example/":     "https://kestiro.example/threads",
+		"https://u:pw@kestiro.example": "https://kestiro.example/threads",
+		"http://127.0.0.1:8080":        "http://127.0.0.1:8080/threads",
+	} {
+		if got := threadsPage(in); got != want {
+			t.Errorf("threadsPage(%q) = %q, want %q", in, got, want)
+		}
 	}
 }
 

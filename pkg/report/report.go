@@ -19,6 +19,7 @@ import (
 	"github.com/codefreex/kestiro/pkg/core"
 	"github.com/codefreex/kestiro/pkg/findings"
 	"github.com/codefreex/kestiro/pkg/findings/sarif"
+	"github.com/codefreex/kestiro/pkg/scan/deps"
 )
 
 // Format is an output format.
@@ -107,6 +108,10 @@ type Report struct {
 	SampleData bool
 	// Filters describes what was selected, in plain words, e.g. "open, high and above".
 	Filters string
+	// FailOn is the result of --fail-on, for the JSON format.
+	FailOn *findings.FailOn
+	// NotChecked lists the files with packages that the scan could not check.
+	NotChecked []deps.Open
 }
 
 // Footer is the line every human-readable report ends with.
@@ -227,7 +232,9 @@ type jsonReport struct {
 	Project     *findings.Project  `json:"project,omitempty"`
 	Scan        *findings.Scan     `json:"scan,omitempty"`
 	Summary     Summary            `json:"summary"`
+	FailOn      *findings.FailOn   `json:"fail_on,omitempty"`
 	Findings    []findings.Finding `json:"findings"`
+	NotChecked  []deps.Open        `json:"dependencies_not_checked,omitempty"`
 	Footer      string             `json:"footer"`
 }
 
@@ -237,8 +244,8 @@ func writeJSON(w io.Writer, r *Report) error {
 		fs = []findings.Finding{}
 	}
 	doc := jsonReport{Schema: JSONSchema, Title: r.title(), Generator: "Kestiro v" + r.version(), GeneratedAt: r.generated(),
-		SampleData: r.SampleData, Filters: r.Filters, Project: r.Project, Scan: r.Scan, Summary: Summarize(fs), Findings: fs,
-		Footer: Footer(r.version())}
+		SampleData: r.SampleData, Filters: r.Filters, Project: r.Project, Scan: r.Scan, Summary: Summarize(fs), FailOn: r.FailOn, Findings: fs,
+		NotChecked: r.NotChecked, Footer: Footer(r.version())}
 	enc := json.NewEncoder(w)
 	enc.SetIndent("", "  ")
 	return enc.Encode(doc)
@@ -349,6 +356,9 @@ func scanLine(sc *findings.Scan) string {
 		parts = append(parts, "the scan did not finish")
 	case findings.ScanRunning:
 		parts = append(parts, "still running")
+	}
+	if sc.Note != "" { // such as packages that were not checked
+		parts = append(parts, sc.Note)
 	}
 	return strings.Join(parts, " · ")
 }

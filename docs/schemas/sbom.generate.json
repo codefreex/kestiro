@@ -1,4 +1,39 @@
 {
+  "$defs": {
+    "deps.Open": {
+      "properties": {
+        "file": {
+          "type": "string"
+        },
+        "indirect_packages_unknown": {
+          "type": "boolean"
+        },
+        "names": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "packages": {
+          "type": "integer"
+        },
+        "problem": {
+          "type": "string"
+        },
+        "what_to_do": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "file",
+        "packages"
+      ],
+      "type": "object"
+    }
+  },
   "$id": "https://kestiro.io/schemas/cli/sbom.generate.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "anyOf": [
@@ -6,6 +41,18 @@
       "properties": {
         "ai_components": {
           "type": "integer"
+        },
+        "complete": {
+          "type": "boolean"
+        },
+        "dependencies_not_checked": {
+          "items": {
+            "$ref": "#/$defs/deps.Open"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
         },
         "format": {
           "type": "string"
@@ -19,6 +66,8 @@
       },
       "required": [
         "ai_components",
+        "complete",
+        "dependencies_not_checked",
         "format",
         "packages",
         "path"

@@ -27,7 +27,8 @@ Examples:
 
 Flags:
       --branch string            default branch to scan on push (default: from git)
-      --fail-on string           fail the job on findings at or above this severity (default "high")
+      --fail-on string           fail the job on findings at or above this severity that are Likely, Confirmed or reached by untrusted input (default "high")
+      --fail-on-unconfirmed      fail the job on Unconfirmed findings at that severity too
       --force                    replace files Kestiro wrote before, or your own CI file
       --kestiro-version string   Kestiro release the job installs (default: this version, or latest for development builds)
       --print                    print the files instead of writing them

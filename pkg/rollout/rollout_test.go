@@ -98,6 +98,20 @@ func answers(d time.Duration, badShare float64) http.HandlerFunc {
 	}
 }
 
+// failsEvery fails one request in n, never two in a row: by chance three could
+// fail in a row, which is another reason to go back.
+func failsEvery(n int64, d time.Duration) http.HandlerFunc {
+	var asked atomic.Int64
+	ok := answers(d, 0)
+	return func(w http.ResponseWriter, r *http.Request) {
+		if asked.Add(1)%n == 0 {
+			w.WriteHeader(500)
+			return
+		}
+		ok(w, r)
+	}
+}
+
 func quick(t *testing.T) Options {
 	st := Store{t.TempDir()}
 	return Options{Hold: 700 * time.Millisecond, Ready: 3 * time.Second, Every: 12 * time.Millisecond, Save: st.Save}
@@ -142,7 +156,7 @@ func TestREQ_FIX011_BadVersionGoesBackByItself(t *testing.T) {
 		maxShare int
 	}{
 		{"always fails", answers(0, 1), nil, "answers with status 500", 10},
-		{"fails sometimes", answers(2*time.Millisecond, 0.08), func(_ *fake, o *Options) { o.Hold = 4 * time.Second }, "requests to the new version fail", 50},
+		{"fails sometimes", failsEvery(12, 2*time.Millisecond), func(_ *fake, o *Options) { o.Hold = 4 * time.Second }, "requests to the new version fail", 50},
 		// Long enough for the 20 answers of each version that a comparison needs,
 		// also on a busy machine.
 		{"twice as slow", answers(25*time.Millisecond, 0), func(_ *fake, o *Options) { o.Hold = 4 * time.Second }, "slower", 10},

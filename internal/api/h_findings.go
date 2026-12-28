@@ -18,7 +18,7 @@ import (
 func toSummary(f findings.Finding) FindingSummary {
 	return FindingSummary{
 		UID: f.UID, ID: findings.DisplayID(f.Seq), Seq: f.Seq, ProjectID: f.ProjectID, Kind: findingKind(f.Kind), RuleID: f.RuleID, CWE: f.CWE,
-		Title: f.Title, Severity: string(f.Severity), Label: string(f.Label), Status: string(f.Status), Confidence: f.Confidence,
+		Title: f.Title, Severity: string(f.Severity), Label: string(f.Label), Traced: f.Traced, Status: string(f.Status), Confidence: f.Confidence,
 		ContextScore: f.ContextScore, Location: Location{File: f.Location.File, StartLine: f.Location.StartLine, EndLine: f.Location.EndLine, Snippet: f.Location.Snippet},
 		Source: f.Source, FirstSeen: f.FirstSeen.UTC(), LastSeen: f.LastSeen.UTC(), UpdatedAt: f.UpdatedAt.UTC(), Assignee: f.Assignee,
 	}

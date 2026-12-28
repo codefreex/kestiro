@@ -1,0 +1,29 @@
+{
+  "suites": [
+    {
+      "suite": "guardbench",
+      "suite_version": "v0",
+      "seed": 20261220,
+      "model": "none",
+      "options": {
+        "threshold": "0.70"
+      }
+    },
+    {
+      "suite": "recovery",
+      "suite_version": "v0",
+      "seed": 1,
+      "model": "none",
+      "options": {
+        "database": "sqlite",
+        "runs": "5"
+      }
+    },
+    {
+      "suite": "layers",
+      "suite_version": "v0",
+      "seed": 0,
+      "model": "none"
+    }
+  ]
+}

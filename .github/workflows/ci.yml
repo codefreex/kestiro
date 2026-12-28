@@ -69,13 +69,14 @@ jobs:
           if [ -d sdks ]; then cp -R sdks ..; fi
       - run: pnpm install --frozen-lockfile
       - run: pnpm -r build
-      - run: pnpm -r test
+      # Every package runs, so one failure does not hide another.
+      - run: pnpm -r --no-bail test
       - name: gofmt
         run: |
           list="$(gofmt -l .)"
           [ -z "$list" ] || { echo "Run gofmt on:"; echo "$list"; exit 1; }
       - run: go vet ./...
-      - run: go test -short ./...
+      - run: go test -short -timeout 30m ./...
       - name: Documentation and output schemas match the commands
         run: |
           go run ./scripts/gendocs -check

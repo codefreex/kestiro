@@ -50,6 +50,28 @@ func TestREQ_DET004_WindowsFindTheSame(t *testing.T) {
 	}
 }
 
+// TestREQ_DET004_LongLinesFindTheSame does the same for texts with few or no
+// line breaks, such as a packed script or a picture written as text.
+func TestREQ_DET004_LongLinesFindTheSame(t *testing.T) {
+	packed := strings.Repeat("const total=items.reduce((sum,item)=>sum+item.price,0);", 80)
+	picture := al(6000, 7)
+	for _, p := range providerPatterns {
+		for i, text := range []string{
+			packed + p.sample + packed,
+			packed + " " + p.sample + " " + packed + "\n" + p.sample,
+			picture + "\"" + p.sample + "\"" + picture,
+			picture + p.sample + "\u212a " + p.sample + "\u00e9" + picture + "\r\n",
+			strings.Repeat(p.sample+",", 40),
+			packed + strings.Repeat("token:secret:key:password:=", 300) + p.sample,
+		} {
+			want := p.re.FindAllStringSubmatchIndex(text, -1)
+			if got := newTextIndex(text).find(p.re, p.pf); !reflect.DeepEqual(got, want) {
+				t.Errorf("%s, text %d: %v, want %v", p.id, i, got, want)
+			}
+		}
+	}
+}
+
 func TestREQ_DET004_WindowEdges(t *testing.T) {
 	pad := strings.Repeat("0123456789abcdef\n", 300)
 	for _, c := range []struct{ re, text string }{

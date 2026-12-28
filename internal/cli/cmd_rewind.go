@@ -474,7 +474,7 @@ func (e errWaiting) Error() string { return "waiting for approval " + e.id }
 func newRcvCaptureCmd(app *App) *cobra.Command {
 	var sqlitePath, pgURL, myURL, name, tables, keep, hold, envName, method string
 	var appendOnly, checks, money, pii []string
-	var stop bool
+	var stop, move bool
 	cmd := &cobra.Command{
 		Use:   "capture",
 		Short: "Start recording a database's change history",
@@ -488,10 +488,14 @@ MariaDB the Guard database proxy does this (kestiro guard db-proxy --engine mysq
 Programs that connect without the proxy can mark their work with a Kestiro session helper; see the
 integrations folder. Work without a mark is recorded as made by a person.
 
+The first database is named main. Give every other one a name of its own with --name. A name is never
+taken over by another database: when a database was moved or renamed, say so with --move.
+
 Examples:
   kestiro recover capture --postgres "$DATABASE_URL" --tables orders,customers
   kestiro recover capture --mysql "mysql://app:secret@db.internal/shop?tls=true"
   kestiro recover capture --sqlite ./app.db --keep 14d
+  kestiro recover capture --sqlite ./data/app.db --name main --move
   kestiro recover capture --postgres "$DATABASE_URL" --check "stock never negative=SELECT id FROM products WHERE stock < 0"
   kestiro recover capture --postgres "$DATABASE_URL" --money "orders:amount=total_cents,currency=currency,customer=customer_id,status=status,paid=paid|captured"`,
 		Args: cobra.NoArgs,
@@ -517,25 +521,26 @@ Examples:
 				src = rewind.Source{Engine: rewind.SQLite, DSN: sqlitePath}
 			case pgURL != "":
 				src = rewind.Source{Engine: rewind.Postgres, DSN: pgURL}
-			case name != "":
-				if src, err = local.Source(ctx, name); err != nil {
-					return core.Usage("no captured database is named %q; give --postgres, --mysql or --sqlite", name)
-				}
-			default:
+			case name == "":
 				return core.Usage("say which database: --postgres <url>, --mysql <url> or --sqlite <file>")
 			}
-			if name == "" {
-				name = src.Name
+			if move && stop {
+				return core.Usage("give either --move or --stop")
 			}
-			if name == "" {
-				name = "main"
+			place, err := rcvPick(ctx, local, src, name, stop, move)
+			if err != nil {
+				return err
 			}
-			src.Name = name
+			src, name = place.src, place.src.Name
 			if envName != "" {
 				src.Env = envName
 			}
 			if !stop {
-				captureProductionNotice(app, envName, name, sqlitePath != "")
+				environment := envName
+				if environment == "" && src.Env != "" && !isProduction(src.Env) {
+					environment = src.Env
+				}
+				captureProductionNotice(app, environment, name, src.Engine == rewind.SQLite)
 			}
 			t, err := rewind.Open(ctx, src.Engine, src.DSN, src.Name)
 			if err != nil {
@@ -547,7 +552,10 @@ Examples:
 				if tables != "" {
 					list = strings.Split(tables, ",")
 				}
-				if err := t.Uncapture(ctx, list); err != nil {
+				if _, err := t.Settings(ctx); errors.Is(err, rewind.ErrNotCaptured) {
+					return core.Usage("%s: no changes are recorded there, so there is nothing to stop", name)
+				}
+				if err := rcvWriteErr(src, t.Uncapture(ctx, list)); err != nil {
 					return err
 				}
 				return app.Print(map[string]any{"source": name, "stopped": true}, func(w io.Writer) {
@@ -555,8 +563,23 @@ Examples:
 				})
 			}
 			settings, err := t.Settings(ctx)
-			if err != nil && !errors.Is(err, rewind.ErrNotCaptured) {
+			fresh := errors.Is(err, rewind.ErrNotCaptured)
+			if err != nil && !fresh {
 				return err
+			}
+			hasTables := true
+			if fresh && src.Engine == rewind.SQLite {
+				if hasTables, err = t.HasTables(ctx); err != nil {
+					return err
+				}
+			}
+			if fresh && place.was != nil && !move && place.was.RelativePath() {
+				// The file in this folder only has the same name.
+				return core.Usage("%s has no change history, so it is not the database that %s stands for. Nothing was changed.\n  %s\n  To record this file as well, give it a name of its own with --name.",
+					src.DSN, name, place.was.MoveHint())
+			}
+			if !hasTables {
+				return core.Usage("%s has no tables, so there is nothing to record. Check that this is the right file, or create the tables first and run this again", src.DSN)
 			}
 			how, err := rewind.ParseMethod(method)
 			if err != nil {
@@ -625,13 +648,20 @@ Examples:
 			}
 			rep, err := t.Capture(ctx, rewind.CaptureOptions{Tables: list, Settings: &settings, Method: how})
 			if err != nil {
-				return err
+				return rcvWriteErr(src, err)
+			}
+			if place.moved && fresh {
+				rep.Notes = append(rep.Notes, fmt.Sprintf("This database had no change history, so its history starts now. Earlier changes were recorded in %s.", place.was.Display))
 			}
 			if err := local.SaveSource(ctx, src); err != nil {
 				return err
 			}
 			return app.Print(rep, func(w io.Writer) {
-				fmt.Fprintf(w, "Recording changes to %s (%s): %s\n", name, rep.Engine.Label(), strings.Join(rep.Tables, ", "))
+				if len(rep.Tables) == 0 {
+					fmt.Fprintf(w, "No changes are recorded for %s (%s) yet: no table can be recorded. Run this again when that is solved.\n", name, rep.Engine.Label())
+				} else {
+					fmt.Fprintf(w, "Recording changes to %s (%s): %s\n", name, rep.Engine.Label(), strings.Join(rep.Tables, ", "))
+				}
 				for _, s := range rep.Skipped {
 					fmt.Fprintf(w, "  Not recorded: %s (%s)\n", s.Table, s.Reason)
 				}
@@ -657,7 +687,8 @@ Examples:
 	f.StringVar(&method, "method", "", "how changes are recorded: triggers (default), log (PostgreSQL only: read the database's own log) or auto (log where it is possible)")
 	f.StringVar(&pgURL, "postgres", "", "PostgreSQL connection URL")
 	f.StringVar(&myURL, "mysql", "", "MySQL or MariaDB connection URL: mysql://user:password@host:3306/database?tls=true")
-	f.StringVar(&name, "name", "", "a short name for this database (default main)")
+	f.StringVar(&name, "name", "", "a short name for this database (default: the name it already has, otherwise main)")
+	f.BoolVar(&move, "move", false, "the database that --name stands for was moved or renamed: record it at the place given now")
 	f.StringVar(&tables, "tables", "", "comma-separated tables to record (default: every table with a primary key)")
 	f.StringVar(&keep, "keep", "", "undo window: how long change history is kept (default 30d)")
 	f.StringVar(&hold, "hold-schema-changes", "", "hold schema changes and truncates for approval: agents (default), all or off")
@@ -750,10 +781,10 @@ func newRcvSessionsCmd(app *App) *cobra.Command {
 			}
 			defer env.close()
 			var list []rewind.SessionSummary
-			for _, t := range env.targets {
+			for i, t := range env.targets {
 				ss, err := t.Sessions(ctx, from)
 				if errors.Is(err, rewind.ErrNotCaptured) {
-					app.Infof("%s: change history is not set up; run kestiro recover capture --name %s", t.Name, t.Name)
+					app.Infof("%s: %s", t.Name, rcvNotSetUp(env.sources[i]))
 					continue
 				}
 				if err != nil {
@@ -1258,10 +1289,10 @@ func newRcvVerifyCmd(app *App) *cobra.Command {
 			defer env.close()
 			var list []*rewind.Health
 			ok := true
-			for _, t := range env.targets {
+			for i, t := range env.targets {
 				hl, err := t.Health(ctx)
 				if errors.Is(err, rewind.ErrNotCaptured) {
-					hl = &rewind.Health{Source: t.Name, Engine: t.Engine, Problems: []string{"Change history is not set up; run kestiro recover capture --name " + t.Name}}
+					hl = &rewind.Health{Source: t.Name, Engine: t.Engine, Problems: []string{rcvNotSetUp(env.sources[i])}}
 				} else if err != nil {
 					return fmt.Errorf("%s: %w", t.Name, err)
 				}

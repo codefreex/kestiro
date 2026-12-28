@@ -270,6 +270,8 @@ type Compiled struct {
 	toolExact map[string]ToolSpec
 	toolGlobs []toolGlob
 	redact    map[string]bool
+	// browserRules is set when a rule asks about a browser.
+	browserRules bool
 }
 
 type compiledRule struct {
@@ -355,6 +357,7 @@ func Compile(p *Policy, raw []byte, source string) (*Compiled, error) {
 			return nil, fmt.Errorf("rule %s: %w", r.ID, err)
 		}
 		c.rules = append(c.rules, compiledRule{id: r.ID, when: w, then: t})
+		c.browserRules = c.browserRules || namesBrowser(r.When)
 	}
 	for _, k := range p.Redact {
 		c.redact[k] = true

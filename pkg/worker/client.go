@@ -42,7 +42,12 @@ func IsCode(err error, code string) bool {
 type client struct {
 	base string
 	http *http.Client
+	// slow is http with time for a model to write its answer.
+	slow *http.Client
 }
+
+// modelTimeout is the longest one model call of a thread may take.
+const modelTimeout = 5 * time.Minute
 
 func newClient(base string, hc *http.Client) (*client, error) {
 	u, err := url.Parse(strings.TrimRight(base, "/"))
@@ -60,7 +65,9 @@ func newClient(base string, hc *http.Client) (*client, error) {
 	// Never follow redirects: a token must not be replayed to another host.
 	cp := *hc
 	cp.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
-	return &client{base: u.String(), http: &cp}, nil
+	slow := cp
+	slow.Timeout = modelTimeout
+	return &client{base: u.String(), http: &cp, slow: &slow}, nil
 }
 
 func loopbackHost(h string) bool {
@@ -73,6 +80,10 @@ func loopbackHost(h string) bool {
 
 // do sends a JSON request. out may be nil. It returns the status code.
 func (c *client) do(ctx context.Context, method, path string, header map[string]string, in, out any) (int, error) {
+	return c.send(ctx, c.http, method, path, header, in, out)
+}
+
+func (c *client) send(ctx context.Context, hc *http.Client, method, path string, header map[string]string, in, out any) (int, error) {
 	var body io.Reader
 	if in != nil {
 		b, err := json.Marshal(in)
@@ -93,7 +104,7 @@ func (c *client) do(ctx context.Context, method, path string, header map[string]
 	for k, v := range header {
 		req.Header.Set(k, v)
 	}
-	res, err := c.http.Do(req)
+	res, err := hc.Do(req)
 	if err != nil {
 		return 0, fmt.Errorf("reach Kestiro Cloud: %w", scrub(err))
 	}
@@ -168,6 +179,17 @@ func (c *client) start(ctx context.Context, job, tok string, req wire.StartReque
 
 func (c *client) logs(ctx context.Context, job, tok string, lines []wire.LogLine) error {
 	_, err := c.do(ctx, http.MethodPost, "/api/v1/workers/jobs/"+url.PathEscape(job)+"/logs", jobHeader(tok), wire.LogsRequest{Lines: lines}, nil)
+	return err
+}
+
+func (c *client) model(ctx context.Context, job, tok string, req wire.ModelRequest) (wire.ModelResponse, error) {
+	var out wire.ModelResponse
+	_, err := c.send(ctx, c.slow, http.MethodPost, "/api/v1/workers/jobs/"+url.PathEscape(job)+"/model", jobHeader(tok), req, &out)
+	return out, err
+}
+
+func (c *client) events(ctx context.Context, job, tok string, events []wire.ThreadEvent) error {
+	_, err := c.do(ctx, http.MethodPost, "/api/v1/workers/jobs/"+url.PathEscape(job)+"/events", jobHeader(tok), wire.EventsRequest{Events: events}, nil)
 	return err
 }
 

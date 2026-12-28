@@ -7,6 +7,9 @@ Run one imagined call through Guard's checks and print the decision, the rule th
 Nothing is called, recorded or counted against limits. By default the policies Guard loads now are used;
 --file tests one file as if it were signed and enforcing.
 
+One call alone cannot show unusual behaviour, ids the agent was not shown, two agents changing the same
+thing, the page a browser is on, or a daily limit. When your policy uses one of these, the answer says so.
+
 Usage:
   kestiro guard policy test --tool <name> [flags]
 

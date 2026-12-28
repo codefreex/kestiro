@@ -342,10 +342,15 @@ func (t replayTool) Spec() agenttools.Spec {
 	return agenttools.Spec{Name: t.name, Action: autonomy.ActScan, Verb: t.name}
 }
 
-func (t replayTool) Run(context.Context, agenttools.Call) (agenttools.Result, error) {
+func (t replayTool) Run(ctx context.Context, _ agenttools.Call) (agenttools.Result, error) {
 	c, ok := t.p.current(t.name)
 	if !ok {
 		return agenttools.Result{}, errTurnOver
+	}
+	if c.State == CallStopped {
+		// It never gave a result: the thread was stopped while it ran.
+		<-ctx.Done()
+		return agenttools.Result{}, ctx.Err()
 	}
 	if c.State == CallFailed {
 		return agenttools.Result{}, errors.New(orText(c.failure))

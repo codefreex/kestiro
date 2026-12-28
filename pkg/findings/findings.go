@@ -33,7 +33,11 @@ type Finding struct {
 	ContextScore float64        `json:"context_score"`
 	DataFlowHash string         `json:"data_flow_hash,omitempty"`
 	// DataFlow is the way from where untrusted input enters to the flaw.
-	DataFlow           []FlowStep  `json:"data_flow,omitempty"`
+	DataFlow []FlowStep `json:"data_flow,omitempty"`
+	// Traced says that a scan of Kestiro followed untrusted input over those
+	// steps to the line of the flaw. The proof label does not change: nobody
+	// reproduced the flaw yet.
+	Traced             bool        `json:"traced,omitempty"`
 	Source             string      `json:"source"`
 	EvidenceKeyID      string      `json:"evidence_key_id,omitempty"`
 	EvidenceVerifiedAt *time.Time  `json:"evidence_verified_at,omitempty"`
@@ -72,6 +76,9 @@ type Input struct {
 	// DataFlow is the ordered list of steps (file:line or symbol) from
 	// source to sink, when the scanner knows it.
 	DataFlow []string
+	// Traced says that Kestiro itself followed untrusted input over those
+	// steps to the line. It is not taken from an import.
+	Traced bool
 	// DataFlowHash is the identity of the flow in an export of Kestiro. It
 	// wins over the one worked out from DataFlow.
 	DataFlowHash string
@@ -92,6 +99,9 @@ type Input struct {
 type IngestOptions struct {
 	Actor  string
 	Import bool // record "imported" instead of "created" in history
+	// Part says that the scan read only some files, so what it did not
+	// follow this time still counts as traced.
+	Part bool
 }
 
 // IngestResult summarises an ingest.
@@ -444,11 +454,12 @@ func (s *Store) Ingest(ctx context.Context, projectID, scanID string, inputs []I
 	}
 	defer tx.Rollback()
 	now := s.now()
+	own := newBatch(preps)
 	for i, p := range preps {
 		if p == nil {
 			continue
 		}
-		id, err := s.ingestOne(ctx, tx, proj.ID, scanID, actor, o, p, now, res)
+		id, err := s.ingestOne(ctx, tx, proj.ID, scanID, actor, o, own, p, now, res)
 		if err != nil {
 			return nil, err
 		}
@@ -471,7 +482,7 @@ func (s *Store) Ingest(ctx context.Context, projectID, scanID string, inputs []I
 	return res, nil
 }
 
-func (s *Store) ingestOne(ctx context.Context, tx dbtx, projectID, scanID, actor string, o IngestOptions, p *prepared, now time.Time, res *IngestResult) (string, error) {
+func (s *Store) ingestOne(ctx context.Context, tx dbtx, projectID, scanID, actor string, o IngestOptions, own *batch, p *prepared, now time.Time, res *IngestResult) (string, error) {
 	in := p.in
 	var uid string
 	var seq int64
@@ -493,7 +504,7 @@ func (s *Store) ingestOne(ctx context.Context, tx dbtx, projectID, scanID, actor
 		}
 	}
 	if errors.Is(err, sql.ErrNoRows) {
-		if uid2, seq2, label2, status2, source2, flow2, ok := s.matchAdvisory(ctx, tx, projectID, in); ok {
+		if uid2, seq2, label2, status2, source2, flow2, ok := s.matchAdvisory(ctx, tx, projectID, scanID, own, in); ok {
 			uid, seq, oldLabel, oldStatus, oldSource, oldFlow = uid2, seq2, label2, status2, source2, flow2
 			err = nil
 		}
@@ -528,6 +539,7 @@ func (s *Store) ingestOne(ctx context.Context, tx dbtx, projectID, scanID, actor
 
 	// Known finding: refresh what the scanner sees now.
 	res.Seen++
+	own.seen[uid] = true
 	label := core.ProofLabel(oldLabel)
 	sets := []string{"last_seen=?", "start_line=?", "end_line=?"}
 	args := []any{ts(now), in.Location.StartLine, in.Location.EndLine}
@@ -540,20 +552,52 @@ func (s *Store) ingestOne(ctx context.Context, tx dbtx, projectID, scanID, actor
 		args = append(args, in.Location.Snippet)
 	}
 	if (oldFlow == "" || renew) && p.flowHash != "" {
-		sets = append(sets, "data_flow_hash=?")
-		args = append(args, p.flowHash)
-	}
-	if renew {
-		sets = append(sets, "fingerprint=?")
-		args = append(args, p.fingerprint)
+		// The fingerprint covers the flow, and the next scan looks for that
+		// one. A package matched by its advisory keeps its own.
+		sets = append(sets, "data_flow_hash=?", "fingerprint=CASE WHEN loc_key=? THEN ? ELSE fingerprint END")
+		args = append(args, p.flowHash, p.locKey, p.fingerprint)
 	}
 	if p.flow != "" {
 		sets = append(sets, "data_flow=?")
 		args = append(args, p.flow)
 	}
+	if scanID != "" && !o.Import {
+		if in.Traced {
+			sets = append(sets, "traced=1")
+		} else if !o.Part {
+			// Another result of the same scan may have traced it already.
+			sets = append(sets, "traced=CASE WHEN last_seen_scan=? THEN traced ELSE 0 END")
+			args = append(args, scanID)
+		}
+	}
+	// When Kestiro and another scanner see the same flaw, the higher severity
+	// stands, so that an import does not hide from --fail-on what a scan found.
+	var stored core.Severity
+	if err := tx.QueryRowContext(ctx, `SELECT severity FROM findings WHERE uid=?`, uid).Scan(&stored); err != nil {
+		return "", fmt.Errorf("read finding: %w", err)
+	}
+	severity := in.Severity
+	if o.Import && oldSource == in.Source && stored.Rank() > severity.Rank() {
+		var scanned bool
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM scan_findings l JOIN scans s ON s.id=l.scan_id WHERE l.finding_uid=? AND s.source=?)`,
+			uid, SystemActor).Scan(&scanned); err != nil {
+			return "", fmt.Errorf("read scans of the finding: %w", err)
+		}
+		if scanned {
+			severity = stored
+		}
+	}
+	if scanID != "" && !o.Import && oldSource != in.Source && severity.Rank() > stored.Rank() {
+		sets = append(sets, "severity=?")
+		args = append(args, string(severity))
+		if in.CVSSVector != "" {
+			sets = append(sets, "cvss_vector=?")
+			args = append(args, in.CVSSVector)
+		}
+	}
 	if oldSource == in.Source {
 		sets = append(sets, "title=?", "description=?", "severity=?", "confidence=?", "remediation=?", "refs=?", "context_json=?")
-		args = append(args, in.Title, in.Description, string(in.Severity), in.Confidence, in.Remediation, p.refs, p.ctxJSON)
+		args = append(args, in.Title, in.Description, string(severity), in.Confidence, in.Remediation, p.refs, p.ctxJSON)
 		if in.CVSSVector != "" {
 			sets = append(sets, "cvss_vector=?")
 			args = append(args, in.CVSSVector)
@@ -651,13 +695,13 @@ func (s *Store) insertFinding(ctx context.Context, tx dbtx, projectID, scanID, a
 	_, err = tx.ExecContext(ctx, `INSERT INTO findings(uid,project_id,seq,fingerprint,loc_key,data_flow_hash,kind,rule_id,cwe,title,description,
 		severity,cvss_vector,context_json,context_score,label,status,confidence,file,start_line,end_line,snippet,remediation,refs,source,
 		evidence_ref,evidence_key_id,evidence_verified_at,accept_reason,accept_approver,accept_expires_at,accepted_at,accepted_by,
-		first_seen,last_seen,first_seen_scan,last_seen_scan,updated_at,business_impact,business_impact_by,business_impact_at,data_flow)
-		VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+		first_seen,last_seen,first_seen_scan,last_seen_scan,updated_at,business_impact,business_impact_by,business_impact_at,data_flow,traced)
+		VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 		uid, projectID, seq, p.fingerprint, p.locKey, p.flowHash, in.Kind, in.RuleID, in.CWE, in.Title, in.Description,
 		string(in.Severity), in.CVSSVector, p.ctxJSON, score, string(in.Label), string(in.Status), in.Confidence,
 		in.Location.File, in.Location.StartLine, in.Location.EndLine, in.Location.Snippet, in.Remediation, p.refs, in.Source,
 		evRef, p.keyID, verifiedAt, acc.Reason, acc.Approver, accExp, accAt, acc.AcceptedBy,
-		ts(firstSeen), ts(now), scanID, scanID, ts(now), in.BusinessImpact, impactBy, impactAt, p.flow)
+		ts(firstSeen), ts(now), scanID, scanID, ts(now), in.BusinessImpact, impactBy, impactAt, p.flow, in.Traced && !o.Import)
 	if err != nil {
 		return "", fmt.Errorf("save finding: %w", err)
 	}
@@ -755,7 +799,7 @@ const findingCols = `f.uid,f.project_id,f.seq,f.fingerprint,f.data_flow_hash,f.k
 	f.cvss_vector,f.context_json,f.context_score,f.label,f.status,f.confidence,f.file,f.start_line,f.end_line,f.snippet,f.remediation,
 	f.refs,f.source,f.evidence_ref,f.evidence_key_id,f.evidence_verified_at,f.accept_reason,f.accept_approver,f.accept_expires_at,
 	f.accepted_at,f.accepted_by,f.first_seen,f.last_seen,f.first_seen_scan,f.last_seen_scan,f.updated_at,
-	f.assignee,f.owner_source,f.owner_why,f.business_impact,f.business_impact_by,f.business_impact_at,f.data_flow`
+	f.assignee,f.owner_source,f.owner_why,f.business_impact,f.business_impact_by,f.business_impact_at,f.data_flow,f.traced`
 
 func readFinding(r rowScanner) (*Finding, error) {
 	var f Finding
@@ -766,7 +810,7 @@ func readFinding(r rowScanner) (*Finding, error) {
 		&f.CVSSVector, &cj, &f.ContextScore, &label, &status, &f.Confidence, &f.Location.File, &f.Location.StartLine, &f.Location.EndLine,
 		&f.Location.Snippet, &f.Remediation, &refs, &f.Source, &f.EvidenceRef, &f.EvidenceKeyID, &verifiedAt, &accReason, &accApprover,
 		&accExp, &accAt, &accBy, &firstSeen, &lastSeen, &f.FirstSeenScan, &f.LastSeenScan, &updated,
-		&f.Assignee, &f.OwnerSource, &f.OwnerWhy, &f.BusinessImpact, &f.BusinessImpactBy, &impactAt, &flow)
+		&f.Assignee, &f.OwnerSource, &f.OwnerWhy, &f.BusinessImpact, &f.BusinessImpactBy, &impactAt, &flow, &f.Traced)
 	if err != nil {
 		return nil, err
 	}

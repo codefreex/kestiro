@@ -10,10 +10,12 @@ kestiro runtime receiver
 kestiro runtime apps add shop --language node
 ```
 
-The second command prints two settings. Set them, and start the app with one more flag:
+The second command prints two settings. Set them, and start the app with one more flag. The library is not on npm; it comes from the source of
+Kestiro, put beside your app:
 
 ```sh
-npm install ./sdks/node
+git clone --depth 1 https://github.com/codefreex/kestiro ../kestiro
+npm install ../kestiro/sdks/node
 export KESTIRO_APP_URL=... KESTIRO_APP_TOKEN=...
 node --require @kestiro/protect/register server.js
 ```

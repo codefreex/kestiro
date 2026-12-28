@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/codefreex/kestiro/pkg/core"
 	"github.com/codefreex/kestiro/pkg/guard"
 	"github.com/codefreex/kestiro/pkg/guard/policy"
 )
@@ -187,7 +188,7 @@ func (p Policies) Add(id string, raw []byte) (PolicyChoice, error) {
 	if err := os.WriteFile(tmp, raw, 0o600); err != nil {
 		return PolicyChoice{}, fmt.Errorf("save the policy: %w", err)
 	}
-	if err := os.Rename(tmp, p.file(id)); err != nil {
+	if err := core.ReplaceFile(tmp, p.file(id)); err != nil {
 		_ = os.Remove(tmp)
 		return PolicyChoice{}, fmt.Errorf("save the policy: %w", err)
 	}

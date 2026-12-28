@@ -645,7 +645,12 @@ var maxAccessBytes int64 = 16 << 20
 func accessAnalyzer(rc *runCtx) []Hit {
 	files := rc.files
 	var only map[string]bool
-	if rc.opts.Files != nil {
+	if rc.open != "" {
+		if rc.near != nil || !access.Wants(rc.open) {
+			return nil
+		}
+		only = map[string]bool{rc.open: true}
+	} else if rc.opts.Files != nil {
 		only = map[string]bool{}
 		for _, f := range rc.files {
 			if access.Wants(f.Rel) {

@@ -10,10 +10,12 @@ kestiro runtime receiver
 kestiro runtime apps add shop --language python
 ```
 
-The second command prints two settings. Set them, and start the library before the rest of the app loads:
+The second command prints two settings. Set them, and start the library before the rest of the app loads. The library is
+not on PyPI; it comes from the source of Kestiro, put beside your app:
 
 ```sh
-pip install ./sdks/python
+git clone --depth 1 https://github.com/codefreex/kestiro ../kestiro
+pip install ../kestiro/sdks/python
 export KESTIRO_APP_URL=... KESTIRO_APP_TOKEN=...
 ```
 

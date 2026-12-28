@@ -96,7 +96,7 @@ args = ["mcp-server-time==0.6.2"]
 	r := Audit(inv, Options{})
 	cases := []want{
 		{RuleAgentAutoRun, agents.ClaudeCode, "", core.SevHigh},
-		{RuleHookDangerous, agents.ClaudeCode, "", core.SevHigh},
+		{RuleHookDangerous, agents.ClaudeCode, "", core.SevCritical},
 		{RuleUnpinnedPackage, agents.ClaudeCode, "files", core.SevMedium},
 		{RuleBroadFiles, agents.ClaudeCode, "files", core.SevHigh},
 		{RuleHiddenText, "", "", core.SevHigh},
@@ -143,7 +143,7 @@ args = ["mcp-server-time==0.6.2"]
 			t.Errorf("a reference was reported as a secret: %+v", f)
 		}
 	}
-	if r.Worst() != core.SevHigh || r.AtLeast(core.SevHigh) < 8 {
+	if r.Worst() != core.SevCritical || r.AtLeast(core.SevHigh) < 8 {
 		t.Errorf("worst %s, high+ %d", r.Worst(), r.AtLeast(core.SevHigh))
 	}
 }

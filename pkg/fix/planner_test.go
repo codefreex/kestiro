@@ -219,3 +219,62 @@ func TestHashes(t *testing.T) {
 		t.Fatalf("%+v", u)
 	}
 }
+
+// TestREQ_FIX007_ManifestWithoutLockFile: a flaw in an exact version is fixed
+// in the manifest itself, and no lock file is made that the project never had.
+func TestREQ_FIX007_ManifestWithoutLockFile(t *testing.T) {
+	for _, c := range []struct {
+		file, text, pkg, from, to, want string
+	}{
+		{"package.json", "{\n  \"dependencies\": {\"lodash\": \"4.17.15\", \"x\": \"^1\"}\n}\n", "lodash", "4.17.15", "4.17.21", `"lodash": "4.17.21", "x": "^1"`},
+		{"composer.json", `{"require":{"guzzlehttp/psr7":"1.8.3"}}`, "guzzlehttp/psr7", "1.8.3", "1.8.4", `"guzzlehttp/psr7":"1.8.4"`},
+		{"Gemfile", "source 'https://rubygems.org'\ngem 'rack', '2.2.3'\n", "rack", "2.2.3", "2.2.6.4", "gem 'rack', '2.2.6.4'"},
+		{"Cargo.toml", "[package]\nname = \"x\"\n\n[dependencies]\nregex = \"=1.5.4\"\n", "regex", "1.5.4", "1.5.5", "regex = \"=1.5.5\""},
+		{"pyproject.toml", "[project]\nname = \"x\"\ndependencies = [\"requests==2.30.0\"]\n", "requests", "2.30.0", "2.31.0", `"requests==2.31.0"`},
+		{"requirements.in", "requests==2.30.0\n", "requests", "2.30.0", "2.31.0", "requests==2.31.0"},
+		{"build.gradle", "dependencies {\n  implementation 'org.apache.logging.log4j:log4j-core:2.14.1'\n}\n", "org.apache.logging.log4j:log4j-core", "2.14.1", "2.15.0", "log4j-core:2.15.0'"},
+		{"app/build.gradle.kts", "val v = \"2.14.1\"\ndependencies { implementation(\"org.apache.logging.log4j:log4j-core:$v\") }\n", "org.apache.logging.log4j:log4j-core", "2.14.1", "2.15.0", `v = "2.15.0"`},
+		{"gradle/libs.versions.toml", "[versions]\nlog4j = \"2.14.1\"\n[libraries]\nlog4j = { module = \"org.apache.logging.log4j:log4j-core\", version.ref = \"log4j\" }\n", "org.apache.logging.log4j:log4j-core", "2.14.1", "2.15.0", `log4j = "2.15.0"`},
+		{"app/app.csproj", "<Project>\n  <ItemGroup>\n    <PackageReference Include=\"Newtonsoft.Json\" Version=\"12.0.1\" />\n  </ItemGroup>\n</Project>\n", "Newtonsoft.Json", "12.0.1", "13.0.1", `Version="13.0.1"`},
+	} {
+		t.Run(c.file, func(t *testing.T) {
+			dir := project(t, map[string]string{c.file: c.text})
+			f := depFinding(c.file, c.pkg, c.from, c.to)
+			f.Remediation = "Upgrade " + c.pkg + " to " + c.to + " or later in " + filepath.Base(c.file) + "."
+			u := PlanUpgrade(dir, f)
+			if u == nil {
+				t.Fatal("no upgrade planned")
+			}
+			if !u.Direct || u.Refresh != "" || len(u.Files) > 0 || len(u.Edits) != 1 || u.Edits[0].Path != c.file {
+				t.Fatalf("%+v", u)
+			}
+			if _, err := ApplyEdits(dir, u.Edits, nil); err != nil {
+				t.Fatal(err)
+			}
+			b, _ := os.ReadFile(filepath.Join(dir, filepath.FromSlash(c.file)))
+			if !strings.Contains(string(b), c.want) || strings.Contains(string(b), c.from) {
+				t.Errorf("%s", b)
+			}
+			e := &engine{f: f}
+			f.Kind = "deps"
+			if gone, checked := e.proofGone(t.Context(), dir); !gone || !checked {
+				t.Errorf("gone=%v checked=%v", gone, checked)
+			}
+		})
+	}
+	// Files whose change is not worked out are left to a person.
+	for file, text := range map[string]string{"Pipfile": "[packages]\nrequests = \"==2.30.0\"\n", "Directory.Packages.props": `<Project><PackageVersion Include="requests" Version="2.30.0" /></Project>`} {
+		if u := PlanUpgrade(project(t, map[string]string{file: text}), depFinding(file, "requests", "2.30.0", "2.31.0")); u != nil && len(u.Edits) == 0 {
+			t.Errorf("%s: an upgrade that changes nothing: %+v", file, u)
+		}
+	}
+	// A file of the same name in another format is not changed instead.
+	for _, c := range []struct{ file, text, other, otherText, pkg, from, to string }{
+		{"gems.rb", "gem 'rack', '2.2.3'\n", "Gemfile", "gem 'rack', '2.2.3'\n", "rack", "2.2.3", "2.2.6.4"},
+		{"packages.config", `<packages><package id="Newtonsoft.Json" version="12.0.1" /></packages>`, "a.csproj", `<Project><PackageReference Include="Newtonsoft.Json" Version="12.0.1" /></Project>`, "Newtonsoft.Json", "12.0.1", "13.0.1"},
+	} {
+		if u := PlanUpgrade(project(t, map[string]string{c.file: c.text, c.other: c.otherText}), depFinding(c.file, c.pkg, c.from, c.to)); u != nil {
+			t.Errorf("%s: %+v", c.file, u.Edits)
+		}
+	}
+}

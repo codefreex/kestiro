@@ -131,7 +131,7 @@ var storeReadOnly = map[string]bool{
 	"id": true, "_links": true, "date_created": true, "date_created_gmt": true,
 	"date_modified": true, "date_modified_gmt": true, "created_at": true, "updated_at": true,
 	"admin_graphql_api_id": true, "number": true, "order_number": true, "order_key": true,
-	"refunds": true, "line_items_count": true, "cart_hash": true,
+	"refunds": true, "line_items_count": true, "cart_hash": true, "file_number": true,
 }
 
 // storeVolatile fields change on every save, or on every read as
@@ -139,7 +139,7 @@ var storeReadOnly = map[string]bool{
 // as a person's edit.
 var storeVolatile = map[string]bool{
 	"_links": true, "date_modified": true, "date_modified_gmt": true, "updated_at": true,
-	"admin_graphql_api_id": true, "cart_hash": true, "related_ids": true, "version_id": true,
+	"admin_graphql_api_id": true, "cart_hash": true, "related_ids": true, "version_id": true, "file_number": true,
 }
 
 func writable(fields Row) Row {

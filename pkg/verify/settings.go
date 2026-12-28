@@ -106,7 +106,7 @@ func writeYAML(p string, v any) error {
 	if err := os.WriteFile(tmp, b, 0o600); err != nil {
 		return fmt.Errorf("save settings: %w", err)
 	}
-	if err := os.Rename(tmp, p); err != nil {
+	if err := core.ReplaceFile(tmp, p); err != nil {
 		os.Remove(tmp)
 		return fmt.Errorf("save settings: %w", err)
 	}

@@ -1,0 +1,74 @@
+{
+  "$defs": {
+    "watch.MemoryEntry": {
+      "properties": {
+        "agent": {
+          "type": "string"
+        },
+        "at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "decided_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "decided_by": {
+          "type": "string"
+        },
+        "entry": {
+          "type": "string"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "person": {
+          "type": "string"
+        },
+        "place": {
+          "type": "string"
+        },
+        "session_id": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "tool": {
+          "type": "string"
+        },
+        "why": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "agent",
+        "at",
+        "id",
+        "place",
+        "state",
+        "text"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/guard.memory.keep.json",
+  "$ref": "#/$defs/watch.MemoryEntry",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Let an entry be saved and read again",
+  "title": "kestiro guard memory keep --json",
+  "x-kestiro-output": "document"
+}

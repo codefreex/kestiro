@@ -140,11 +140,7 @@ func swapValue(v string, from, to Credential) (string, error) {
 	if !strings.Contains(v, from.Value) {
 		return "", errors.New("it does not hold the credential")
 	}
-	v = strings.ReplaceAll(v, from.Value, to.Value)
-	if from.ID != "" && to.ID != "" {
-		v = strings.ReplaceAll(v, from.ID, to.ID)
-	}
-	return v, nil
+	return putInPlace(v, from, to), nil
 }
 
 // AWSSecretsStore writes a new version of a secret in AWS Secrets Manager. It

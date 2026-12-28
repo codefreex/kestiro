@@ -4,7 +4,6 @@ Kestiro finds security flaws, proves and fixes them, guards AI agents while
 they run, and undoes the damage when something gets through.
 
 ```sh
-npm install -g kestiro
 kestiro init
 ```
 

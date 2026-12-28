@@ -146,6 +146,32 @@ func TestREQ_GAP003_OpenSourceProgramStandsAlone(t *testing.T) {
 	}
 }
 
+// TestProductionUseIsFree: neither the note nor the published page says that
+// using the program in production is owed for, limited or not allowed. The
+// Apache License 2.0 allows every use.
+func TestProductionUseIsFree(t *testing.T) {
+	t.Setenv("KESTIRO_HOME", t.TempDir())
+	var errOut bytes.Buffer
+	captureProductionNotice(&App{Err: &errOut, Out: &bytes.Buffer{}}, "", "shop", false)
+	page, err := os.ReadFile(filepath.Join("..", "..", "FREE-FEATURES.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	bad := regexp.MustCompile(`(?i)\b(needs?|requires?|buy|must|only for|limited to|meant for|asked to|not allowed|evaluation|trial|enforce\w*|self-hosted licen[cs]e|one test system|your own work|already have a plan)\b`)
+	for name, text := range map[string]string{"the note": errOut.String(), "FREE-FEATURES.md": string(page[bytes.Index(page, []byte("## What a plan is for")):])} {
+		words := strings.Join(strings.Fields(text), " ")
+		if m := bad.FindString(words); m != "" {
+			t.Errorf("%s says %q:\n%s", name, m, text)
+		}
+		if !strings.Contains(words, "free for") || !strings.Contains(strings.ToLower(words), "no plan is required") {
+			t.Errorf("%s does not say that this use is free:\n%s", name, text)
+		}
+	}
+	if n := strings.Count(errOut.String(), "\n"); n > 3 {
+		t.Errorf("the note has %d lines", n)
+	}
+}
+
 // TestREQ_GAP035_ProductionPrintsANoteAndStillEnforces: a production agent
 // without a plan gets the note, and Guard decides exactly as it does without
 // it, or with an organization.
@@ -160,7 +186,7 @@ func TestREQ_GAP035_ProductionPrintsANoteAndStillEnforces(t *testing.T) {
 	for env, want := range map[string]bool{"production": true, "Prod": true, "live": true, "staging": false, "lab": false, "": false} {
 		if got := note(func(a *App) { productionNotice(a, env, "the agent billing-bot") }); (got != "") != want {
 			t.Errorf("%q: %q", env, got)
-		} else if want && (!strings.Contains(got, "billing-bot") || !strings.Contains(got, "protection stays fully on")) {
+		} else if want && (!strings.Contains(got, "billing-bot") || !strings.Contains(got, "protection is fully on")) {
 			t.Errorf("%q: %s", env, got)
 		}
 	}

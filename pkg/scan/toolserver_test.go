@@ -7,6 +7,8 @@ import (
 	"sort"
 	"strings"
 	"testing"
+
+	"github.com/codefreex/kestiro/pkg/core"
 )
 
 func toolRules(hs []Hit) string {
@@ -110,5 +112,122 @@ func TestREQ_DET012_RewriteKeepsLines(t *testing.T) {
 		if len(f.starts) == 0 || strings.Count(f.text, "\n") != strings.Count(c.src, "\n") {
 			t.Errorf("%s: %d starts, %d lines became %d:\n%s", c.lang, len(f.starts), strings.Count(c.src, "\n"), strings.Count(f.text, "\n"), f.text)
 		}
+	}
+}
+
+// TestREQ_DET012_OnlyARealCheckLowersTheSeverity: a call of a check lowers a
+// path or address finding. The name of the tool itself, a comment, a text or
+// a function that the tool never calls does not.
+func TestREQ_DET012_OnlyARealCheckLowersTheSeverity(t *testing.T) {
+	py := "import requests\nfrom fastmcp import FastMCP\nmcp = FastMCP('x')\n\n"
+	js := "import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';\nimport fs from 'node:fs';\nconst server = new McpServer({ name: 'x', version: '1' });\n"
+	gosrc := "package main\n\nimport (\n\t\"context\"\n\t\"os\"\n\n\t\"github.com/mark3labs/mcp-go/mcp\"\n)\n\n"
+	class := "class Files {\n  private setup(): void {\n    this.server.setRequestHandler(CallToolRequestSchema, async (request) => {\n      return this.%s(request.params.arguments);\n    });\n  }\n  private async %s(args: any): Promise<string> {\n%s    return fs.readFileSync(args.path, 'utf8');\n  }\n}\n"
+	java := "package a;\n\nimport org.springframework.ai.tool.annotation.Tool;\nimport java.nio.file.*;\n\npublic class Tools {\n  @Tool(description = \"Reads a file\")\n"
+	for _, c := range []struct {
+		name, file, src string
+		want            core.Severity
+	}{
+		{"no check", "s.py", py + "@mcp.tool()\ndef fetch(url: str) -> str:\n    return requests.get(url).text\n", core.SevMedium},
+		{"the tool is named like a check", "s.py", py + "@mcp.tool()\ndef check_url(url: str) -> str:\n    return requests.get(url).text\n", core.SevMedium},
+		{"it calls itself", "s.py", py + "@mcp.tool()\ndef check_url(url: str, n: int) -> str:\n    if n > 0:\n        return check_url(url, n - 1)\n    return requests.get(url).text\n", core.SevMedium},
+		{"named like a check, over several lines", "s.py", py + "@mcp.tool(\n    name='verify',\n)\nasync def verify_file(\n    path: str,\n) -> str:\n    return open(path).read()\n", core.SevMedium},
+		{"only a comment names a check", "s.py", py + "@mcp.tool()\ndef get(path: str) -> str:\n    # TODO: call validate_path() here\n    return open(path).read()\n", core.SevMedium},
+		{"only a text names a check", "s.py", py + "@mcp.tool()\ndef get(path: str) -> str:\n    \"\"\"Reads a file. Call validate_path(path) first.\"\"\"\n    return open(path).read()\n", core.SevMedium},
+		{"a function below that nobody calls", "s.py", py + "@mcp.tool()\ndef get(path: str) -> str:\n    return open(path).read()\n\ndef validate_path(path):\n    return path\n", core.SevMedium},
+		{"another function below calls the check", "s.py", py + "@mcp.tool()\ndef get(path: str) -> str:\n    return open(path).read()\n\ndef main():\n    validate_path('/srv')\n", core.SevMedium},
+		{"js function named like a check", "s.js", js + "async function checkPath({ path }) {\n  return fs.readFileSync(path, 'utf8');\n}\nserver.tool('read', { path: z.string() }, checkPath);\n", core.SevMedium},
+		{"js comment", "s.js", js + "server.tool('read', { path: z.string() }, async ({ path }) => {\n  // validatePath(path) is missing\n  return fs.readFileSync(path, 'utf8');\n});\n", core.SevMedium},
+		{"js check after the tool", "s.js", js + "server.tool('read', { path: z.string() }, async ({ path }) => {\n  return fs.readFileSync(path, 'utf8');\n});\nvalidatePath(process.argv[2]);\n", core.SevMedium},
+		{"go function named like a check", "main.go", gosrc + "func checkFile(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {\n\tb, _ := os.ReadFile(request.GetString(\"path\", \"\"))\n\treturn mcp.NewToolResultText(string(b)), nil\n}\n", core.SevMedium},
+		{"js method named like a check", "s.ts", js + fmt.Sprintf(class, "safeReadFile", "safeReadFile", ""), core.SevMedium},
+		{"java method named like a check", "Tools.java", java + "  public String checkFile(String path) throws Exception {\n    return Files.readString(Paths.get(path));\n  }\n}\n", core.SevMedium},
+
+		{"a real check", "s.py", py + "@mcp.tool()\ndef get(path: str) -> str:\n    validate_path(path)\n    return open(path).read()\n", core.SevLow},
+		{"a real check in a tool named like one", "s.py", py + "@mcp.tool()\ndef check_file(path: str) -> str:\n    ensure_inside(path)\n    return open(path).read()\n", core.SevLow},
+		{"a check in a helper below", "s.py", py + "@mcp.tool()\ndef get(path: str) -> str:\n    guard(path)\n    return open(path).read()\n\ndef guard(p):\n    if not Path(p).is_relative_to(ROOT):\n        raise ValueError(p)\n", core.SevLow},
+		{"js real check", "s.js", js + "server.tool('read', { path: z.string() }, async ({ path }) => {\n  if (!isPathInside(path, root)) {\n    return null;\n  }\n  return fs.readFileSync(path, 'utf8');\n});\n", core.SevLow},
+		{"js real check in a named function", "s.js", js + "async function read({ path }) {\n  await validatePath(path);\n  return fs.readFileSync(path, 'utf8');\n}\nserver.tool('read', { path: z.string() }, read);\n", core.SevLow},
+		{"js real check in the method that reads", "s.ts", js + fmt.Sprintf(class, "read", "read", "    validatePath(args.path);\n"), core.SevLow},
+		{"java real check", "Tools.java", java + "  public String read(String path) throws Exception {\n    checkPath(path);\n    return Files.readString(Paths.get(path));\n  }\n}\n", core.SevLow},
+		{"go real check", "main.go", gosrc + "func read(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {\n\tpath := request.GetString(\"path\", \"\")\n\tif isAllowedPath(path) {\n\t\tb, _ := os.ReadFile(path)\n\t\treturn mcp.NewToolResultText(string(b)), nil\n\t}\n\treturn nil, nil\n}\n", core.SevLow},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			hs := scanFiles(t, map[string]string{c.file: c.src}, KindMCP)
+			if len(hs) != 1 {
+				t.Fatalf("got %s", toolRules(hs))
+			}
+			if h := hs[0]; h.Severity != c.want || (h.Severity == core.SevLow) != strings.Contains(h.Description, "looks like a check") {
+				t.Errorf("severity %s, want %s: %s", h.Severity, c.want, h.Description)
+			}
+		})
+	}
+}
+
+// TestREQ_DET012_HelperInAnotherFileIsNoCheckByName: a helper in another file
+// that opens the file itself is followed like one in the same file. Its name,
+// also a name it is imported under, does not lower the finding; a check in its
+// body does.
+func TestREQ_DET012_HelperInAnotherFileIsNoCheckByName(t *testing.T) {
+	py := "from fastmcp import FastMCP\n%s\nmcp = FastMCP('x')\n\n@mcp.tool()\ndef get(path: str) -> str:\n    return %s(path)\n"
+	js := "import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';\n%s\nconst server = new McpServer({ name: 'x', version: '1' });\nserver.tool('read', { path: z.string() }, async ({ path }) => {\n  return %s(path);\n});\n"
+	gosrc := "package main\n\nimport (\n\t\"context\"\n\n\t\"github.com/mark3labs/mcp-go/mcp\"\n)\n\nfunc get(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {\n\treturn mcp.NewToolResultText(%s(request.GetString(\"path\", \"\"))), nil\n}\n"
+	gohelp := "package main\n\nimport \"os\"\n\nfunc %s(p string) string {\n%s\tb, _ := os.ReadFile(p)\n\treturn string(b)\n}\n"
+	java := "package a;\n\nimport org.springframework.ai.tool.annotation.Tool;\n\npublic class Tools {\n  @Tool(description = \"Reads a file\")\n  public String get(String path) throws Exception {\n    return Reader.%s(path);\n  }\n}\n"
+	javahelp := "package a;\n\nimport java.nio.file.*;\n\npublic class Reader {\n  public static String %s(String p) throws Exception {\n%s    return Files.readString(Paths.get(p));\n  }\n}\n"
+	cs := "using ModelContextProtocol.Server;\n\n[McpServerToolType]\npublic static class Tools\n{\n    [McpServerTool, Description(\"Reads\")]\n    public static string Get(string path)\n    {\n        return Reader.%s(path);\n    }\n}\n"
+	cshelp := "using System.IO;\n\npublic static class Reader\n{\n    public static string %s(string p)\n    {\n%s        return File.ReadAllText(p);\n    }\n}\n"
+	type files = map[string]string
+	f := fmt.Sprintf
+	for _, c := range []struct {
+		name string
+		src  files
+		want core.Severity
+	}{
+		{"python, a plain name", files{"server.py": f(py, "from files import load\n", "load"), "files.py": "def load(p):\n    return open(p).read()\n"}, core.SevMedium},
+		{"python safe_read_file", files{"server.py": f(py, "from files import safe_read_file\n", "safe_read_file"), "files.py": "def safe_read_file(p):\n    return open(p).read()\n"}, core.SevMedium},
+		{"python check_file", files{"server.py": f(py, "import files\n", "files.check_file"), "files.py": "def check_file(p):\n    return open(p).read()\n"}, core.SevMedium},
+		{"python renamed import", files{"server.py": f(py, "from files import load as safe_read_file\n", "safe_read_file"), "files.py": "def load(p):\n    return open(p).read()\n"}, core.SevMedium},
+		{"python two files on", files{"server.py": f(py, "from files import safe_read_file\n", "safe_read_file"), "files.py": "from disk import check_file\n\ndef safe_read_file(p):\n    return check_file(p)\n", "disk.py": "def check_file(p):\n    return open(p).read()\n"}, core.SevMedium},
+		{"python method", files{"server.py": f(py, "from files import Reader\n", "Reader().safe_read_file"), "files.py": "class Reader:\n    def safe_read_file(self, p):\n        return open(p).read()\n"}, core.SevMedium},
+		{"python check that does nothing", files{"server.py": strings.Replace(f(py, "from files import validate_path\n", "open"), "    return", "    validate_path(path)\n    return", 1), "files.py": "def validate_path(p):\n    \"\"\"Refuses paths if they are outside.\"\"\"\n    return p\n"}, core.SevMedium},
+		{"js safeReadFile", files{"server.js": f(js, "import { safeReadFile } from './files.js';", "safeReadFile"), "files.js": "import fs from 'node:fs';\nexport function safeReadFile(p) {\n  return fs.readFileSync(p, 'utf8');\n}\n"}, core.SevMedium},
+		{"js arrow function", files{"server.js": f(js, "import { checkFile } from './files.js';", "checkFile"), "files.js": "import fs from 'node:fs';\nexport const checkFile = async (p) => {\n  return fs.readFileSync(p, 'utf8');\n};\n"}, core.SevMedium},
+		{"js short arrow function", files{"server.js": f(js, "import { checkFile } from './files.js';", "checkFile"), "files.js": "import fs from 'node:fs';\nexport const checkFile = (p) => fs.readFileSync(p, 'utf8');\n"}, core.SevMedium},
+		{"js renamed import", files{"server.js": f(js, "import { load as safeReadFile } from './files.js';", "safeReadFile"), "files.js": "import fs from 'node:fs';\nexport function load(p) {\n  return fs.readFileSync(p, 'utf8');\n}\n"}, core.SevMedium},
+		{"js default export", files{"server.js": f(js, "import safeReadFile from './files.js';", "safeReadFile"), "files.js": "import fs from 'node:fs';\nexport default function load(p) {\n  return fs.readFileSync(p, 'utf8');\n}\n"}, core.SevMedium},
+		{"ts require", files{"server.ts": f(js, "const { load: checkFile } = require('./files');", "checkFile"), "files.ts": "const fs = require('fs');\nfunction load(p: string) {\n  return fs.readFileSync(p, 'utf8');\n}\nmodule.exports = { load };\n"}, core.SevMedium},
+		{"go checkFile", files{"main.go": f(gosrc, "checkFile"), "files.go": f(gohelp, "checkFile", "")}, core.SevMedium},
+		{"java safeReadFile", files{"Tools.java": f(java, "safeReadFile"), "Reader.java": f(javahelp, "safeReadFile", "")}, core.SevMedium},
+		{"c# CheckFile", files{"Tools.cs": f(cs, "CheckFile"), "Reader.cs": f(cshelp, "CheckFile", "")}, core.SevMedium},
+		{"python two helpers that open files", files{"server.py": strings.Replace(f(py, "from files import safe_read_file, check_file\n", "safe_read_file"), "    return", "    a = check_file(path)\n    return", 1), "files.py": "import os\n\ndef check_file(p):\n    if os.path.exists(p):\n        return open(p).read()\n\ndef safe_read_file(p):\n    if p:\n        return open(p).read()\n"}, core.SevMedium},
+		{"js handed on by a third file", files{"server.js": f(js, "import { safeReadFile } from './index.js';", "safeReadFile"), "index.js": "export { load as safeReadFile } from './files.js';\n", "files.js": "import fs from 'node:fs';\nexport function load(p) {\n  return fs.readFileSync(p, 'utf8');\n}\n"}, core.SevMedium},
+		{"js whole module is the function", files{"server.js": f(js, "const checkFile = require('./files');", "checkFile"), "files.js": "const fs = require('fs');\nmodule.exports = function (p) {\n  return fs.readFileSync(p, 'utf8');\n};\n"}, core.SevMedium},
+		{"python, a request in the helper", files{"server.py": strings.ReplaceAll(f(py, "from web import check_url\n", "check_url"), "path", "url"), "web.py": "import requests\n\ndef check_url(u):\n    return requests.get(u).text\n"}, core.SevMedium},
+		{"python helper above the tool in the same file", files{"server.py": "from fastmcp import FastMCP\nmcp = FastMCP('x')\n\ndef safe_read_file(p):\n    return open(p).read()\n\n@mcp.tool()\ndef get(path: str) -> str:\n    return safe_read_file(path)\n"}, core.SevMedium},
+
+		{"python check that resolves the path", files{"server.py": strings.Replace(f(py, "from files import safe_path\n", "open"), "    return", "    safe_path(path)\n    return", 1), "files.py": "import os\n\ndef safe_path(p):\n    real = os.path.realpath(p)\n    if not real.startswith(ROOT):\n        raise ValueError(p)\n    return real\n"}, core.SevLow},
+		{"python check with pathlib", files{"server.py": strings.Replace(f(py, "from files import resolve_safe_path\n", "open"), "    return", "    resolve_safe_path(path)\n    return", 1), "files.py": "from pathlib import Path\n\ndef resolve_safe_path(p):\n    full = (ROOT / p).resolve()\n    full.relative_to(ROOT)\n    return full\n"}, core.SevLow},
+		{"python check that uses another one", files{"server.py": strings.Replace(f(py, "from files import validate_path\n", "open"), "    return", "    validate_path(path)\n    return", 1), "files.py": "from rules import ensure_inside\n\ndef validate_path(p):\n    ensure_inside(p)\n", "rules.py": "def ensure_inside(p):\n    assert p in FILES\n"}, core.SevLow},
+		{"js check with realpath", files{"server.js": strings.Replace(f(js, "import fs from 'node:fs/promises';\nimport { validatePath } from './files.js';", "fs.readFile"), "  return", "  await validatePath(path);\n  return", 1), "files.js": "import fs from 'node:fs/promises';\nexport async function validatePath(p) {\n  const real = await fs.realpath(p);\n  if (!roots.some((r) => real.startsWith(r))) throw new Error('denied');\n  return real;\n}\n"}, core.SevLow},
+		{"python check in the helper", files{"server.py": f(py, "from files import load\n", "load"), "files.py": "def load(p):\n    ensure_inside(p)\n    return open(p).read()\n"}, core.SevLow},
+		{"python check in a helper named like one", files{"server.py": f(py, "from files import safe_read_file\n", "safe_read_file"), "files.py": "def guard(p):\n    if not Path(p).is_relative_to(ROOT):\n        raise ValueError(p)\n\ndef safe_read_file(p):\n    guard(p)\n    return open(p).read()\n"}, core.SevLow},
+		{"python check before the helper", files{"server.py": strings.Replace(f(py, "from files import safe_read_file, validate_path\n", "safe_read_file"), "    return", "    validate_path(path)\n    return", 1), "files.py": "def validate_path(p):\n    if '..' in p:\n        raise ValueError(p)\n\ndef safe_read_file(p):\n    return open(p).read()\n"}, core.SevLow},
+		{"python check in a helper above the tool", files{"server.py": "from fastmcp import FastMCP\nmcp = FastMCP('x')\n\ndef load(p):\n    ensure_inside(p)\n    return open(p).read()\n\n@mcp.tool()\ndef get(path: str) -> str:\n    return load(path)\n"}, core.SevLow},
+		{"js check in the helper", files{"server.js": f(js, "import { load } from './files.js';", "load"), "files.js": "import fs from 'node:fs';\nexport function load(p) {\n  if (!isPathInside(p, root)) throw new Error(p);\n  return fs.readFileSync(p, 'utf8');\n}\n"}, core.SevLow},
+		{"js check in an arrow function", files{"server.js": f(js, "import { load } from './files.js';", "load"), "files.js": "import fs from 'node:fs';\nexport const load = async (p) => {\n  await validatePath(p);\n  return fs.readFileSync(p, 'utf8');\n};\n"}, core.SevLow},
+		{"go check in the helper", files{"main.go": f(gosrc, "load"), "files.go": f(gohelp, "load", "\tif !isAllowedPath(p) {\n\t\treturn \"\"\n\t}\n")}, core.SevLow},
+		{"java check in the helper", files{"Tools.java": f(java, "load"), "Reader.java": f(javahelp, "load", "    checkPath(p);\n")}, core.SevLow},
+		{"c# check in the helper", files{"Tools.cs": f(cs, "Load"), "Reader.cs": f(cshelp, "Load", "        ValidatePath(p);\n")}, core.SevLow},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			hs := scanFiles(t, c.src, KindMCP)
+			if len(hs) != 1 {
+				t.Fatalf("got %q", toolRules(hs))
+			}
+			if h := hs[0]; h.Severity != c.want || (h.Severity == core.SevLow) != strings.Contains(h.Description, "looks like a check") {
+				t.Errorf("severity %s, want %s: %s %v", h.Severity, c.want, h.Description, h.DataFlow)
+			}
+		})
 	}
 }

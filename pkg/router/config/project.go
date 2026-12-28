@@ -18,6 +18,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/codefreex/kestiro/pkg/safeyaml"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -88,6 +89,9 @@ func LoadProject(home, dir string, allowRepo bool) (*Project, string, error) {
 		}
 		if err != nil {
 			return nil, "", fmt.Errorf("read %s: %w", path, err)
+		}
+		if err := safeyaml.Check(b); err != nil {
+			return nil, "", fmt.Errorf("project settings %s: %w", path, err)
 		}
 		var proj Project
 		dec := yaml.NewDecoder(bytes.NewReader(b))

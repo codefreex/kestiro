@@ -104,6 +104,11 @@ func (p *planner) find(name string) []string {
 	return out
 }
 
+// catalog reports whether the finding is in Gradle's version catalogue.
+func (p *planner) catalog() bool {
+	return strings.HasSuffix(p.file, ".versions.toml") && path.Base(path.Dir(p.file)) == "gradle"
+}
+
 func (p *planner) plan() bool {
 	if !plainName.MatchString(p.u.Name) || strings.Contains(p.u.Name, "..") {
 		return false
@@ -122,6 +127,10 @@ func (p *planner) plan() bool {
 			return p.uv()
 		case "pipfile.lock":
 			return p.pipenv()
+		}
+		if base == "pyproject.toml" {
+			_, _, ok := p.pyproject()
+			return ok && p.u.Direct
 		}
 		return p.requirements()
 	case deps.Maven:
@@ -533,7 +542,7 @@ func pyName(name string) string {
 
 func (p *planner) requirements() bool {
 	req := p.file
-	if !strings.HasSuffix(strings.ToLower(req), ".txt") {
+	if low := strings.ToLower(req); !strings.HasSuffix(low, ".txt") && !strings.HasSuffix(low, ".in") {
 		req = p.at("requirements.txt")
 	}
 	text := p.text(req)
@@ -821,10 +830,12 @@ func (p *planner) gradle() bool {
 	if !p.has(build) {
 		build += ".kts"
 	}
-	if !p.has(build) {
+	files := []string{build}
+	if p.catalog() {
+		files = []string{p.file}
+	} else if !p.has(build) {
 		return false
 	}
-	files := []string{build}
 	for _, d := range []string{root, p.dir} {
 		for _, n := range []string{"build.gradle", "build.gradle.kts", "gradle.properties", "gradle/libs.versions.toml"} {
 			if f := path.Join(d, n); p.has(f) && !slices.Contains(files, f) {
@@ -922,6 +933,9 @@ func (p *planner) gradle() bool {
 
 func (p *planner) nuget() bool {
 	u := p.u
+	if strings.EqualFold(path.Base(p.file), "packages.config") {
+		return false // its packages also have paths in the project file
+	}
 	u.Manager, u.Pins = "nuget", nil
 	var projects []string
 	entries, _ := os.ReadDir(filepath.Join(p.root, filepath.FromSlash(p.dir)))
@@ -1110,6 +1124,9 @@ var rubyText = regexp.MustCompile(`["']([^"'\n]*)["']`)
 func (p *planner) bundler() bool {
 	u := p.u
 	gemfile := p.at("Gemfile")
+	if strings.HasPrefix(path.Base(p.file), "gems.") {
+		return false // gems.rb and gems.locked: Bundler does not use the Gemfile then
+	}
 	text := p.text(gemfile)
 	if text == "" {
 		return false

@@ -1320,8 +1320,16 @@ func (c *StoreCapture) buildPlan(ctx context.Context, api StoreAPI, sessions []s
 	// What is put back is planned last: by then it is known which values the
 	// plan frees, for example the SKU of the agent's own copy.
 	sort.SliceStable(order, func(a, b int) bool { return !rowsBy[order[a]].removed() && rowsBy[order[b]].removed() })
+	fo, _ := api.(*Folder)
+	left := map[string]bool{} // databases, and whether the agent added them
 	for _, k := range order {
 		r := rowsBy[k]
+		if fo != nil {
+			if main, live := fo.liveDatabase(r.id); live {
+				left[main] = left[main] || main == r.id && r.session[0].Before == nil
+				continue
+			}
+		}
 		last := r.session[len(r.session)-1]
 		later, err := c.Changes(ctx, StoreChangeFilter{Object: r.object, ID: r.id, AfterID: last.ID})
 		if err != nil {
@@ -1388,7 +1396,10 @@ func (c *StoreCapture) buildPlan(ctx context.Context, api StoreAPI, sessions []s
 	if err := c.relink(ctx, api, p); err != nil {
 		return nil, err
 	}
-	if fo, ok := api.(*Folder); ok {
+	if fo != nil {
+		if err := c.settleDatabases(ctx, fo, p, rowsBy, left, res, ours, undone); err != nil {
+			return nil, err
+		}
 		fo.settleFolders(ctx, p)
 	}
 	for email, id := range emailToCustomer {
@@ -1836,6 +1847,9 @@ func orderStoreSteps(p *Plan) {
 		if inside && phase(a) == 0 && phase(b) == 0 {
 			return compareIDs(idString(a.Key["id"]), idString(b.Key["id"])) > 0
 		}
+		if inside && phase(a) == 2 && phase(b) == 2 {
+			return restoreOrder(idString(a.Key["id"])) < restoreOrder(idString(b.Key["id"]))
+		}
 		if pa, pb := phase(a), phase(b); pa != pb {
 			return pa < pb
 		}
@@ -2236,6 +2250,9 @@ func (c *StoreCapture) Undo(ctx context.Context, api StoreAPI, recoveryID string
 	changed, err := c.changedSince(ctx, api, rec, steps)
 	if err != nil {
 		return nil, err
+	}
+	if fo, ok := api.(*Folder); ok {
+		changed = append(changed, fo.inUse(steps)...)
 	}
 	if len(changed) > 0 {
 		return nil, fmt.Errorf("%w (%s)", ErrChangedSince, strings.Join(changed, ", "))

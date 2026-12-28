@@ -5,6 +5,7 @@ package scan
 import (
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -57,6 +58,7 @@ func siteHits(rc *runCtx, pkgs []deps.Package) []Hit {
 		}
 	}
 	items := deps.FindCMS(files, rc.src.readLimited, pkgs)
+	items = slices.DeleteFunc(items, func(c deps.CMSItem) bool { return !rc.reports(c.File) })
 	if len(items) == 0 {
 		return nil
 	}
@@ -95,6 +97,7 @@ func siteHits(rc *runCtx, pkgs []deps.Package) []Hit {
 	}
 	rc.mu.Lock()
 	rc.unchecked += st.Unchecked
+	rc.later += st.Later
 	for _, c := range items {
 		rc.packages = append(rc.packages, c.Package())
 	}

@@ -32,6 +32,7 @@ import (
 // same reason.
 
 func init() {
+	store.Register("rewind", 10, `ALTER TABLE rewind_file_index ADD COLUMN number TEXT NOT NULL DEFAULT '';`)
 	store.Register("rewind", 8, `ALTER TABLE rewind_store_changes ADD COLUMN step TEXT NOT NULL DEFAULT '';`)
 	store.Register("rewind", 7, `
 CREATE TABLE rewind_copies(

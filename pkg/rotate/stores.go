@@ -95,11 +95,20 @@ func (f *FileStore) swap(from, to Credential) error {
 	if !bytes.Contains(b, []byte(from.Value)) {
 		return errors.New("the file does not hold the credential")
 	}
-	out := bytes.ReplaceAll(b, []byte(from.Value), []byte(to.Value))
+	return writeAtomic(f.Path, []byte(putInPlace(string(b), from, to)))
+}
+
+// putInPlace puts to wherever from stands in a text, together with its ID.
+// The ID is only replaced around the values, so a new value that holds the old
+// ID by chance stays whole.
+func putInPlace(text string, from, to Credential) string {
+	around := strings.Split(text, from.Value)
 	if from.ID != "" && to.ID != "" {
-		out = bytes.ReplaceAll(out, []byte(from.ID), []byte(to.ID))
+		for i := range around {
+			around[i] = strings.ReplaceAll(around[i], from.ID, to.ID)
+		}
 	}
-	return writeAtomic(f.Path, out)
+	return strings.Join(around, to.Value)
 }
 
 func (f *FileStore) Replace(_ context.Context, old, nc Credential) error { return f.swap(old, nc) }

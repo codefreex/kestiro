@@ -45,7 +45,7 @@ func bundleAnalyzer(rc *runCtx) []Hit {
 	var hits []Hit
 	for _, f := range rc.files {
 		ext := strings.ToLower(path.Ext(f.Rel))
-		if !f.Built || (ext != ".js" && ext != ".mjs" && ext != ".cjs" && ext != ".html") {
+		if !f.Built || !rc.reports(f.Rel) || (ext != ".js" && ext != ".mjs" && ext != ".cjs" && ext != ".html") {
 			continue
 		}
 		b, err := rc.src.text(f.Rel)
@@ -103,7 +103,7 @@ func fileRuleAnalyzer(rc *runCtx) []Hit {
 		ext := path.Ext(name)
 		candidate := strings.HasPrefix(name, ".env") || f.Lang == LangJS || strings.HasPrefix(name, "next.config") || strings.HasPrefix(name, "vite.config") ||
 			ext == ".yml" || ext == ".yaml" || ext == ".toml"
-		if !candidate || f.Built || f.Test {
+		if !candidate || f.Built || f.Test || !rc.reports(f.Rel) {
 			continue
 		}
 		b, err := rc.src.text(f.Rel)

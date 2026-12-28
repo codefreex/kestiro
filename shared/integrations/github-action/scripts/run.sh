@@ -11,6 +11,7 @@
 #   KESTIRO_MODE          scan | sbom | mcp-audit (default scan)
 #   KESTIRO_PATH          folder to check (default .)
 #   KESTIRO_FAIL_ON       critical | high | medium | low | none (default high)
+#   KESTIRO_FAIL_ON_UNCONFIRMED  true | false: Unconfirmed findings fail the job too (default false)
 #   KESTIRO_DIFF_BASE     only scan files changed since this git ref
 #   KESTIRO_SCOPE         scope file (out-of-scope paths, checks, CWEs)
 #   KESTIRO_PROFILE       scan profile (a built-in one, or a file in the repository)
@@ -45,6 +46,7 @@ kestiro="${KESTIRO_BIN:-kestiro}"
 mode="${KESTIRO_MODE:-scan}"
 path="$(safe_path "${KESTIRO_PATH:-.}")"
 fail_on="${KESTIRO_FAIL_ON:-high}"
+fail_unconfirmed="${KESTIRO_FAIL_ON_UNCONFIRMED:-false}"
 diff_base="${KESTIRO_DIFF_BASE:-}"
 scope="${KESTIRO_SCOPE:-}"
 profile="${KESTIRO_PROFILE:-}"
@@ -61,6 +63,10 @@ case "$fail_on" in
   critical | high | medium | low | none) ;;
   '') fail_on=none ;;
   *) fail "fail-on must be critical, high, medium, low or none (got \"$fail_on\")" ;;
+esac
+case "$fail_unconfirmed" in
+  true | false) ;;
+  *) fail "fail-on-unconfirmed must be true or false" ;;
 esac
 case "$diff_base" in
   -*) fail "diff-base must be a git ref (got \"$diff_base\")" ;;
@@ -91,7 +97,10 @@ case "$mode" in
     if [ "$mode" = "mcp-audit" ]; then
       set -- "$@" --only mcp,ai
     fi
-    if [ "$fail_on" != "none" ]; then set -- "$@" --fail-on "$fail_on"; fi
+    if [ "$fail_on" != "none" ]; then
+      set -- "$@" --fail-on "$fail_on"
+      if [ "$fail_unconfirmed" = "true" ]; then set -- "$@" --fail-on-unconfirmed; fi
+    fi
     if [ -n "$diff_base" ]; then set -- "$@" --diff "$diff_base"; fi
     if [ -n "$scope" ]; then set -- "$@" --scope "$(safe_path "$scope")"; fi
     if [ -n "$profile" ] && [ "$mode" = "scan" ]; then set -- "$@" --profile "$profile"; fi

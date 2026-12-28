@@ -271,6 +271,18 @@ func (v *ghAdvisory) advisory(p Package) (Advisory, bool) {
 	if !hit {
 		return a, false
 	}
+	a.Affects = func(version string) (hit bool, fix string) {
+		for _, x := range v.Vulnerabilities {
+			if x.Package.Ecosystem != githubEcosystems[p.Ecosystem] || graphKey(p.Ecosystem, x.Package.Name) != graphKey(p.Ecosystem, p.Name) || !inRange(version, x.Range) {
+				continue
+			}
+			hit = true
+			if x.Fixed != "" && (fix == "" || compareVersions(x.Fixed, fix) < 0) {
+				fix = x.Fixed
+			}
+		}
+		return hit, fix
+	}
 	for _, id := range v.Identifiers {
 		if id.Value != v.ID {
 			a.Aliases = appendUnique(a.Aliases, id.Value)
@@ -427,6 +439,9 @@ func joinTwo(a, b Advisory) Advisory {
 	}
 	if len(a.Fixed) == 0 {
 		a.Fixed = b.Fixed
+	}
+	if a.Affects == nil {
+		a.Affects = b.Affects
 	}
 	for _, s := range b.Symbols {
 		a.Symbols = appendUnique(append([]string{}, a.Symbols...), s)

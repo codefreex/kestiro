@@ -134,9 +134,9 @@ func TestREQ_BEN001_ThePublishedPinnedFileLoads(t *testing.T) {
 			t.Errorf("want %q, got %v", want, err)
 		}
 	}
-	docs := filepath.Join("..", "..", "..", "docs", "benchmarks", "pinned.json")
+	docs := filepath.Join("..", "..", "docs", "benchmarks", "pinned.json") // in the public repository
 	if _, err := os.Stat(docs); err != nil {
-		t.Skip("docs/benchmarks is not part of this copy")
+		docs = filepath.Join("..", "..", "..", "docs", "benchmarks", "pinned.json")
 	}
 	if got, err := LoadPins(docs); err != nil || !same(got) {
 		t.Errorf("docs/benchmarks/pinned.json: %+v %v", got, err)

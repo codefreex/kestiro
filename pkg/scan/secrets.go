@@ -182,16 +182,16 @@ func (p *secretPattern) prefilter() *prefilter {
 		// the pattern's own words, if it has any.
 		pf = &prefilter{needles: p.need, fold: p.needFold, near: pf, before: span{any: true}}
 	}
+	if pf == nil {
+		pf = &prefilter{}
+	}
 	if p.run > 0 {
-		if pf == nil {
-			pf = &prefilter{}
-		}
 		pf.run = p.run
 	}
-	if pf != nil {
-		pf = pf.ready()
+	if pieces := redact.NewPieces(p.re); !pieces.Holds(' ') {
+		pf.pieces = pieces
 	}
-	return pf
+	return pf.ready()
 }
 
 func secretRule(id, provider string, sev core.Severity, precise bool, sample string, value ...string) *Rule {
@@ -690,7 +690,7 @@ func secretHash(v string) string {
 // front-end checks cover).
 func secretsAnalyzer(rc *runCtx) []Hit {
 	return perFile(rc.files, func(f File) []Hit {
-		if f.Built || skipSecretFile(f.Rel) {
+		if f.Built || skipSecretFile(f.Rel) || !rc.reports(f.Rel) {
 			return nil
 		}
 		b, err := rc.src.text(f.Rel)

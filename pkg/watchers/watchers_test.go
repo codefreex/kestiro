@@ -541,6 +541,38 @@ func TestEventTriggerFiresOnce(t *testing.T) {
 	}
 }
 
+// An event that cannot be looked up at the moment waits; it is not lost.
+func TestEventWaitsWhenTheDatabaseFails(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	j, _ := e.sv.Create(ctx, depWatcher(t), "pat")
+	e.review(t, j.ID)
+	_, _ = e.sv.Resume(ctx, j.ID, "pat")
+	exec := func(q string) {
+		t.Helper()
+		if _, err := e.sv.St.DB.ExecContext(ctx, q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i, fail := range []struct{ broken, repaired string }{
+		{`ALTER TABLE scheduled_job_seen RENAME TO away`, `ALTER TABLE away RENAME TO scheduled_job_seen`}, // no reading
+		{`CREATE TRIGGER no_writes BEFORE INSERT ON scheduled_job_seen BEGIN SELECT RAISE(ABORT, 'full'); END`, `DROP TRIGGER no_writes`},
+	} {
+		exec(fail.broken)
+		if runs := e.sv.Fire(ctx, TriggerAdvisory, fmt.Sprintf("adv-%d", i), "qs 6.5.2"); len(runs) != 0 {
+			t.Fatalf("a run started without a record of its event: %+v", runs)
+		}
+		exec(fail.repaired)
+		e.sv.Tick(ctx)
+		if e.run.count() != i+1 {
+			t.Fatalf("%s: %d runs, want %d", fail.broken, e.run.count(), i+1)
+		}
+		id, _ := e.run.last()
+		e.run.finish(id, 0.1, "")
+		e.sv.Tick(ctx)
+	}
+}
+
 func TestDefinitionRules(t *testing.T) {
 	now := time.Date(2026, 12, 21, 6, 0, 0, 0, time.UTC)
 	good := depWatcher(t).Normalize()

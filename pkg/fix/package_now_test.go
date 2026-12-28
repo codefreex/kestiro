@@ -47,3 +47,34 @@ func TestREQ_CMP023_OnlyAReadableFileSaysThatAPackageIsGone(t *testing.T) {
 		})
 	}
 }
+
+// A package that left its file may have moved into one that this file names, or
+// that a build tool reads with it. Then the flaw is not gone.
+func TestAPackageThatMovedIsNotGone(t *testing.T) {
+	for name, c := range map[string]struct {
+		files              map[string]string
+		file, pkg, unknown string
+	}{
+		"an included list": {files: map[string]string{"requirements.txt": "-r reqs/base.txt\n", "reqs/base.txt": "Django==3.2.0\n"},
+			file: "requirements.txt", pkg: "django", unknown: "reqs/base.txt still has version 3.2.0"},
+		"a list of versions": {files: map[string]string{"build.gradle": "dependencies {\n implementation libs.log\n}\n",
+			"gradle/libs.versions.toml": "[versions]\nv='3.2.0'\n[libraries]\nlog={module='a:b',version.ref='v'}\n"},
+			file: "build.gradle", pkg: "a:b", unknown: "gradle/libs.versions.toml still has version 3.2.0"},
+		"moved and upgraded": {files: map[string]string{"requirements.txt": "-r reqs/base.txt\n", "reqs/base.txt": "django==3.2.9\n"},
+			file: "requirements.txt", pkg: "django"},
+		"moved without a version": {files: map[string]string{"requirements.txt": "-r reqs/base.txt\n", "reqs/base.txt": "django\n"},
+			file: "requirements.txt", pkg: "django", unknown: "reqs/base.txt"},
+		"really gone": {files: map[string]string{"requirements.txt": "-r reqs/base.txt\n", "reqs/base.txt": "flask==3.0.0\n"},
+			file: "requirements.txt", pkg: "django"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p, err := PackageNow(context.Background(), project(t, c.files), depFinding(c.file, c.pkg, "3.2.0", "3.2.9"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if p.Found || !strings.Contains(p.Unknown, c.unknown) || c.unknown == "" && p.Unknown != "" {
+				t.Fatalf("%+v", p)
+			}
+		})
+	}
+}

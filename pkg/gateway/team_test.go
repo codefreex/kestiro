@@ -208,6 +208,9 @@ func TestREQ_UIP011_MachineReportsRecovery(t *testing.T) {
 		t.Fatal(err)
 	}
 	path := filepath.Join(t.TempDir(), "shop.db")
+	if err := rewind.CreateSQLite(ctx, path); err != nil {
+		t.Fatal(err)
+	}
 	tg, err := rewind.Open(ctx, rewind.SQLite, path, "shop")
 	if err != nil {
 		t.Fatal(err)

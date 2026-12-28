@@ -751,7 +751,7 @@ func parseTrivy(b []byte) ([]Input, []string, error) {
 		for _, v := range r.Vulns {
 			in := Input{}
 			in.Kind, in.Source, in.Label = "deps", "Trivy", core.LabelLead
-			in.RuleID, in.Aliases = advisory(v.ID, append(append([]string{}, v.VendorIDs...), v.References...)...)
+			in.RuleID, in.Aliases = advisory(v.ID, v.VendorIDs...)
 			in.Title = v.Pkg + ": " + v.Title
 			if v.Title == "" {
 				in.Title = v.Pkg + ": " + v.ID

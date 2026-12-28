@@ -117,8 +117,11 @@ var written = map[string]string{
 // documents are commands that write a whole document to standard output when no
 // file is asked for. It is not a value given to App.Print, so it is named here.
 // Generate refuses a command that writes to standard output directly and is
-// not in this list.
+// not in this list, and one that hands its work to a function held in a
+// variable whose code it cannot find.
 var documents = map[string][]document{
+	// Checks its flags, then calls the RunE that rolloutFor gave every place.
+	"rollout servers": {{typ: module + "/pkg/rollout.Record"}},
 	"scan":            {{typ: module + "/pkg/report.jsonReport"}, sarif},
 	"report":          {{typ: module + "/pkg/report.jsonReport"}, sarif},
 	"findings export": {{typ: module + "/pkg/findings.ExportDoc"}, sarif},
@@ -244,6 +247,9 @@ func one(l *loader, c *cobra.Command, name string) (schema, error) {
 	docs := documents[name]
 	if g.direct && len(docs) == 0 && !forPeople[name] {
 		return nil, errors.New("it writes to standard output directly; name what it writes in documents (scripts/genschemas/main.go)")
+	}
+	if g.unread != "" && len(docs) == 0 && len(g.found) == 0 && len(g.lines) == 0 {
+		return nil, fmt.Errorf("it hands its work to %s, whose code was not found; name what it prints in documents (scripts/genschemas/main.go)", g.unread)
 	}
 	for _, d := range docs {
 		s := schema{"type": "object", "title": d.title, "required": d.required}

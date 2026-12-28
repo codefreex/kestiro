@@ -95,6 +95,9 @@ func setupAction(t *testing.T) *actionEnv {
 	if actionErr != "" {
 		t.Fatal(actionErr)
 	}
+	if !actionSet.openssl3 {
+		t.Skip("OpenSSL 3 is needed: the Action installs nothing it cannot check")
+	}
 	return actionSet
 }
 
@@ -285,6 +288,7 @@ func (e *actionEnv) runScript(t *testing.T, script string, extra map[string]stri
 		"KESTIRO_HOME":             filepath.Join(work, "kestiro_home"),
 		"KESTIRO_VERSION":          actionVersion,
 		"KESTIRO_RELEASE_BASE_URL": e.release.URL,
+		"KESTIRO_PUBLIC_KEY":       e.pub,
 		"GITHUB_WORKSPACE":         e.demo,
 		"GITHUB_REPOSITORY":        "acme/demo",
 		"KESTIRO_MODEL_REVIEW":     "false",
@@ -458,6 +462,32 @@ func TestReviewActionScanAndReview(t *testing.T) {
 			t.Fatalf("exit %d (recorded %q)\n%s", r.code, r.outputs["exit-code"], r.out)
 		}
 		checkSARIF(t, r) // the report is still written and counted
+	})
+
+	t.Run("an injection fails the run and what did not count is said", func(t *testing.T) {
+		dir := t.TempDir()
+		write := func(name, text string) {
+			if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		// Nothing calls the function, so no input is known to reach it.
+		write("db.py", "def find(cur, uid):\n    cur.execute(\"SELECT * FROM users WHERE id = '\" + uid + \"'\")\n")
+		env := common(fakeGitHub(t), "suggest")
+		env["KESTIRO_PR_REVIEW"], env["GITHUB_WORKSPACE"], env["GITHUB_ACTIONS"], env["KESTIRO_FAIL_ON"] = "false", dir, "true", "medium"
+		r := e.runScript(t, e.runLocal(), env)
+		if r.code != 0 || !strings.Contains(r.out, "::warning title=Kestiro::1 open finding at or above medium did not count") {
+			t.Fatalf("a pattern only: exit %d\n%s", r.code, r.out)
+		}
+		env["KESTIRO_FAIL_ON_UNCONFIRMED"] = "true"
+		if r = e.runScript(t, e.runLocal(), env); r.code != 1 {
+			t.Fatalf("fail-on-unconfirmed: exit %d\n%s", r.code, r.out)
+		}
+		env["KESTIRO_FAIL_ON_UNCONFIRMED"], env["KESTIRO_FAIL_ON"] = "false", "critical"
+		write("db.py", "from flask import Flask, request\napp = Flask(__name__)\n\n@app.route('/u')\ndef u():\n    uid = request.args.get('id')\n    cursor.execute(f\"SELECT * FROM users WHERE id = '{uid}'\")\n    return 'ok'\n")
+		if r = e.runScript(t, e.runLocal(), env); r.code != 1 || r.outputs["exit-code"] != "1" {
+			t.Fatalf("an injection: exit %d\n%s", r.code, r.out)
+		}
 	})
 
 	if !e.reviewCmd {

@@ -37,7 +37,7 @@ func TestREQ_REC015_CleanUpRunsOnSchedule(t *testing.T) {
 	ctx, stop := context.WithCancel(context.Background())
 	defer stop()
 	path := filepath.Join(t.TempDir(), "shop.db")
-	tg, err := Open(ctx, SQLite, path, "shop")
+	tg, err := Open(ctx, SQLite, newFile(t, path), "shop")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -117,7 +117,7 @@ func TestREQ_REC015_CleanUpRunsOnSchedule(t *testing.T) {
 	}
 	// A database added while Kestiro runs is looked after too.
 	path2 := filepath.Join(t.TempDir(), "two.db")
-	tg2, err := Open(ctx, SQLite, path2, "two")
+	tg2, err := Open(ctx, SQLite, newFile(t, path2), "two")
 	if err != nil {
 		t.Fatal(err)
 	}

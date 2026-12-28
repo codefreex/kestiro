@@ -24,6 +24,7 @@ import (
 	"github.com/codefreex/kestiro/pkg/router/config"
 	"github.com/codefreex/kestiro/pkg/safegit"
 	"github.com/codefreex/kestiro/pkg/scan"
+	"github.com/codefreex/kestiro/pkg/scan/deps"
 	"github.com/codefreex/kestiro/pkg/scan/profile"
 	"github.com/codefreex/kestiro/pkg/store"
 	"github.com/codefreex/kestiro/pkg/verify"
@@ -58,15 +59,17 @@ type scanRun struct {
 
 // scanOutcome is what a scan produced.
 type scanOutcome struct {
-	Project   *findings.Project
-	Scan      *findings.Scan
-	Result    *scan.Result
-	Ingest    *findings.IngestResult
-	Findings  []findings.Finding
-	Review    *scan.ReviewOutcome
-	Accepted  int
-	Partial   bool
-	Notes     []string
+	Project  *findings.Project
+	Scan     *findings.Scan
+	Result   *scan.Result
+	Ingest   *findings.IngestResult
+	Findings []findings.Finding
+	Review   *scan.ReviewOutcome
+	Accepted int
+	Partial  bool
+	Notes    []string
+	// Missed are parts of the scan that could not run at all, for --fail-on.
+	Missed    []string
 	Planned   bool
 	NoChanges bool
 	// Verify is what reproducing the serious findings gave.
@@ -76,12 +79,18 @@ type scanOutcome struct {
 	runtime *modelRuntime
 }
 
+// scanAdvisories replaces the public advisory lists in tests.
+var scanAdvisories deps.Source
+
+// scanSites does the same for the lists of WordPress, Drupal and Joomla.
+var scanSites deps.CMSSource
+
 // newScanCmd builds `kestiro scan` (DET-001 to DET-011, DET-014, DET-015,
 // DET-019 to DET-024; 04 §5.1).
 func newScanCmd(app *App) *cobra.Command {
 	var run scanRun
 	var only, format, output, failOn string
-	var upload bool
+	var upload, failUnconfirmed bool
 	cmd := &cobra.Command{
 		Use:   "scan [path]",
 		Short: "Scan code, secrets, dependencies, config and AI tooling",
@@ -96,8 +105,14 @@ cost first. Findings are stored so a re-scan only reports what is new.
 
 Proof labels: Likely means two signals agree (for example an exact key format, an advisory for the exact
 version, or the model review agreeing with a pattern check). Unconfirmed means one signal. A finding is only
-shown as Confirmed after it was reproduced with a signed proof. --fail-on counts Likely and Confirmed
-findings only.
+shown as Confirmed after it was reproduced with a signed proof.
+
+--fail-on counts the open findings that are Likely or Confirmed, and those where Kestiro followed untrusted
+input all the way to the dangerous line, which needs no model. Kestiro says how many others at that severity
+did not count; --fail-on-unconfirmed counts them too. Findings that somebody dismissed or accepted, or that
+were not reproduced, never count. When a check could not run, for example because the advisory lists did not
+answer, --fail-on ends with exit code 4 and says what is missing. Leaving the lists out with --offline is a
+choice and not a failure.
 
 After the scan Kestiro tries to reproduce the critical and high findings by itself, within the same budget.
 That needs a model and Docker (or stronger isolation): your project's packages are installed and a new test
@@ -145,6 +160,8 @@ Scope, suppressions and context files are read from paths you give or from your 
 				if failSev, err = core.ParseSeverity(failOn); err != nil {
 					return core.Usage("--fail-on: %v", err)
 				}
+			} else if failUnconfirmed {
+				return core.Usage("--fail-on-unconfirmed needs --fail-on with a severity")
 			}
 			if !cmd.Flags().Changed("format") && app.JSON {
 				format = "json"
@@ -188,21 +205,28 @@ Scope, suppressions and context files are read from paths you give or from your 
 				})
 			}
 			// The report.
-			rep := &report.Report{Project: out.Project, Scan: out.Scan, Findings: out.Findings}
+			notRun := scanNotRun(out, app.Offline)
+			rep := &report.Report{Project: out.Project, Scan: out.Scan, Findings: out.Findings, NotChecked: out.Result.Open}
+			if failSev != "" {
+				r := findings.CheckFailOn(out.Findings, failSev, failUnconfirmed)
+				r.NotRun = notRun
+				rep.FailOn = &r
+			}
 			var buf bytes.Buffer
 			if err := report.Write(&buf, f, rep); err != nil {
 				return err
 			}
 			// --upload: a scan counts as complete only when it covered the
-			// whole project (no --diff, no file list, not partial), because
-			// Cloud marks missing findings of the scanned kinds as fixed.
+			// whole project (no --diff, no file list, not partial), every
+			// check ran and nothing was left for the next scan, because Cloud
+			// marks missing findings of the scanned kinds as fixed.
 			var uploaded *cloudclient.UploadResult
 			var uploadErr error
 			doUpload := func() {
 				if !upload {
 					return
 				}
-				complete := run.Diff == "" && len(run.Files) == 0 && !out.Partial
+				complete := run.Diff == "" && len(run.Files) == 0 && !out.Partial && len(notRun) == 0 && out.Result.Later == 0
 				uploaded, uploadErr = cloudUploadScan(ctx, app, out, complete)
 			}
 			if output == "" || output == "-" {
@@ -222,7 +246,7 @@ Scope, suppressions and context files are read from paths you give or from your 
 				}
 				doUpload()
 				j := scanJSON(out, output, f)
-				j.Upload = uploaded
+				j.Upload, j.FailOn = uploaded, rep.FailOn
 				if err := app.Print(j, func(w io.Writer) {
 					printScanSummary(w, out, run)
 					fmt.Fprintf(w, "Wrote the %s report to %s.\n", fndFormatName(f), output)
@@ -236,7 +260,7 @@ Scope, suppressions and context files are read from paths you give or from your 
 			if uploadErr != nil {
 				return uploadErr
 			}
-			return scanExit(out, failSev)
+			return scanExit(app.Err, out, rep.FailOn)
 		},
 	}
 	fl := cmd.Flags()
@@ -245,7 +269,8 @@ Scope, suppressions and context files are read from paths you give or from your 
 	fl.StringVar(&only, "only", "", "comma-separated checks: code, secrets, deps, config, ci, ai, mcp, frontend, cms (default: all)")
 	fl.StringVar(&format, "format", "md", "report format: md, json, sarif, html, pdf or docx")
 	fl.StringVarP(&output, "output", "o", "", "write the report to this file instead of standard output")
-	fl.StringVar(&failOn, "fail-on", "", "exit 1 if a Likely or Confirmed finding is at or above this severity (critical, high, medium, low)")
+	fl.StringVar(&failOn, "fail-on", "", "exit 1 if a finding at or above this severity (critical, high, medium, low) is Likely, Confirmed or reached by untrusted input")
+	fl.BoolVar(&failUnconfirmed, "fail-on-unconfirmed", false, "with --fail-on, count every open finding at that severity, Unconfirmed ones too")
 	fl.BoolVar(&run.Plan, "plan", false, "show the files, model review batches and cost range, then stop without spending")
 	fl.StringVar(&run.Resume, "resume", "", "continue an interrupted scan; finished model review batches are not repeated")
 	fl.StringVar(&run.ScopeFile, "scope", "", "file listing out-of-scope paths, checks, kinds or CWEs")
@@ -325,9 +350,10 @@ func runScan(ctx context.Context, cmd *cobra.Command, app *App, run scanRun) (*s
 
 	fsys := os.DirFS(run.Root)
 	files := run.Files
+	var rest []scan.File
+	var changed []string
 	if run.Diff != "" {
-		changed, err := scan.ChangedFiles(ctx, run.Root, run.Diff)
-		if err != nil {
+		if changed, err = scan.ChangedFiles(ctx, run.Root, run.Diff); err != nil {
 			return nil, core.Usage("--diff: %v", err)
 		}
 		if len(changed) == 0 {
@@ -343,12 +369,18 @@ func runScan(ctx context.Context, cmd *cobra.Command, app *App, run scanRun) (*s
 			out.NoChanges = true
 			return out, nil
 		}
+		rest = all
 	}
 
-	opts := scan.Options{Root: run.Root, FS: fsys, Kinds: run.Kinds, Files: files, Library: run.Library, GitHistory: run.History, HistoryDepth: run.HistoryDepth,
+	opts := scan.Options{Root: run.Root, FS: fsys, Kinds: run.Kinds, Files: files, Rest: rest, Changed: changed, Library: run.Library, GitHistory: run.History, HistoryDepth: run.HistoryDepth,
 		Offline: app.Offline, Scope: scope, InOrder: run.plan != nil, Progress: func(s string) { app.Debugf("%s", s) }}
 	if app.Offline {
 		opts.Advisories = offlineAdvisories(ctx, app)
+	} else if scanAdvisories != nil {
+		opts.Advisories = scanAdvisories
+	}
+	if scanSites != nil {
+		opts.Sites = scanSites
 	}
 	start := time.Now()
 	res, err := scan.Run(ctx, opts)
@@ -357,7 +389,7 @@ func runScan(ctx context.Context, cmd *cobra.Command, app *App, run scanRun) (*s
 	}
 	out.Result = res
 	out.Notes = append(out.Notes, res.Notes...)
-	if res.Partial {
+	if res.Partial || len(res.Failed) > 0 {
 		out.Partial = true
 	}
 	hits := res.Hits
@@ -469,6 +501,7 @@ func runScan(ctx context.Context, cmd *cobra.Command, app *App, run scanRun) (*s
 			out.Notes = append(out.Notes, scanReviewStopped("Stop agents ended the model review.", sc.ID))
 		case err != nil && ctx.Err() == nil && errors.As(err, &fe):
 			out.Notes = append(out.Notes, "The model review was skipped: "+err.Error())
+			out.Missed = append(out.Missed, "the model review did not run")
 			out.Review = nil
 		case err != nil && ctx.Err() != nil:
 			out.Partial = true
@@ -509,10 +542,11 @@ func runScan(ctx context.Context, cmd *cobra.Command, app *App, run scanRun) (*s
 		more, err := huntInputs(ctx, app, st, p.ID, run.Root, run.Kinds, hits)
 		if err != nil {
 			out.Notes = append(out.Notes, "The kept searches (kestiro hunt list) did not run: "+err.Error())
+			out.Missed = append(out.Missed, "the kept searches did not run")
 		}
 		inputs = append(inputs, more...)
 	}
-	ing, err := st.Ingest(ctx, p.ID, sc.ID, inputs, findings.IngestOptions{})
+	ing, err := st.Ingest(ctx, p.ID, sc.ID, inputs, findings.IngestOptions{Part: len(files) > 0})
 	if err != nil {
 		return nil, fndErr(err)
 	}
@@ -553,6 +587,10 @@ func runScan(ctx context.Context, cmd *cobra.Command, app *App, run scanRun) (*s
 	}
 	if run.Diff != "" {
 		note = append(note, "changed files since "+run.Diff)
+	}
+	note = append(note, deps.Project{Open: res.Open}.Notes()...)
+	if res.Later > 0 {
+		note = append(note, scanLater(res.Later))
 	}
 	if sc, err = st.FinishScan(ctx, sc.ID, findings.ScanFinish{Status: status, SpentUSD: rs.Spent(ctx, sc.ID), CoveragePct: clampPct(cover), Note: strings.Join(note, "; ")}); err != nil {
 		return nil, fndErr(err)
@@ -646,7 +684,9 @@ func printScanSummary(w io.Writer, out *scanOutcome, run scanRun) {
 	res := out.Result
 	fmt.Fprintf(w, "Scanned %s in %s.\n", fndCount(res.Files, "file"), res.Duration.Round(10*time.Millisecond))
 	sum := report.Summarize(out.Findings)
-	if sum.Total == 0 {
+	if sum.Total == 0 && (len(res.Open) > 0 || res.Unchecked > 0) {
+		fmt.Fprintln(w, "No findings, but not every package could be checked: see the notes.")
+	} else if sum.Total == 0 {
 		fmt.Fprintln(w, "No findings.")
 	} else {
 		var parts []string
@@ -676,9 +716,22 @@ func printScanSummary(w io.Writer, out *scanOutcome, run scanRun) {
 		fmt.Fprintf(w, "Left out by your scope file: %s.\n", fndCount(res.OutOfScope, "possible finding"))
 	}
 	if len(res.Packages) > 0 {
-		fmt.Fprintf(w, "Checked %s for known advisories", scnCount(len(res.Packages), "dependency", "dependencies"))
-		if res.Unchecked > 0 {
-			fmt.Fprintf(w, " (%d could not be looked up)", res.Unchecked)
+		n := 0
+		for _, p := range res.Packages {
+			if p.Version != "" {
+				n++
+			}
+		}
+		fmt.Fprintf(w, "Checked %s for known advisories", scnCount(n, "dependency", "dependencies"))
+		var missing []string
+		if n := res.Unchecked - res.Later; n > 0 {
+			missing = append(missing, fmt.Sprintf("%d could not be looked up", n))
+		}
+		if res.Later > 0 {
+			missing = append(missing, fmt.Sprintf("%d left for the next scan", res.Later))
+		}
+		if len(missing) > 0 {
+			fmt.Fprintf(w, " (%s)", strings.Join(missing, ", "))
 		}
 		fmt.Fprintln(w, ".")
 	}
@@ -727,13 +780,18 @@ type scanSummaryJSON struct {
 	Ingest     *findings.IngestResult    `json:"ingest,omitempty"`
 	Upload     *cloudclient.UploadResult `json:"upload,omitempty"`
 	Verify     *verify.AutoResult        `json:"verify,omitempty"`
+	FailOn     *findings.FailOn          `json:"fail_on,omitempty"`
+	Coverage   float64                   `json:"coverage_pct"`
+	// Open lists the files with packages that were not checked.
+	Open []deps.Open `json:"dependencies_not_checked,omitempty"`
 }
 
 func scanJSON(out *scanOutcome, path string, f report.Format) scanSummaryJSON {
 	j := scanSummaryJSON{Report: path, Format: string(f), Files: out.Result.Files, Findings: len(out.Findings), Accepted: out.Accepted,
-		Summary: report.Summarize(out.Findings), Review: out.Review, Notes: out.Notes, Ingest: out.Ingest, Verify: out.Verify}
+		Summary: report.Summarize(out.Findings), Review: out.Review, Notes: out.Notes, Ingest: out.Ingest, Verify: out.Verify,
+		Coverage: out.Result.CoveragePct, Open: out.Result.Open}
 	if out.Scan != nil {
-		j.ScanID, j.Status = out.Scan.ID, out.Scan.Status
+		j.ScanID, j.Status, j.Coverage = out.Scan.ID, out.Scan.Status, out.Scan.CoveragePct
 	}
 	if out.Ingest != nil {
 		j.New, j.SeenBefore = out.Ingest.Created, out.Ingest.Seen
@@ -741,8 +799,82 @@ func scanJSON(out *scanOutcome, path string, f report.Format) scanSummaryJSON {
 	return j
 }
 
+// scanLater names what a scan left out because of the limit of questions in
+// one scan. That is no failure, so it does not change the exit code.
+func scanLater(n int) string {
+	return scnCount(n, "plugin or module was", "plugins or modules were") + " left for the next scan, because one scan asks the public list only so many questions"
+}
+
+// scanNotLooked names packages whose advisory lists did not answer.
+func scanNotLooked(n int) string {
+	return fndCount(n, "package") + " could not be looked up in the advisory lists"
+}
+
+// scanNotRun says in plain words which checks of a scan could not run.
+// Working offline is the person's choice, so what that leaves out is not named.
+func scanNotRun(out *scanOutcome, offline bool) []string {
+	var not []string
+	if n := out.Result.Unchecked - out.Result.Later; n > 0 && !offline {
+		not = append(not, scanNotLooked(n))
+	}
+	failed := append([]string(nil), out.Result.Failed...)
+	sort.Strings(failed)
+	for _, name := range failed {
+		not = append(not, "the "+name+" checks stopped because of an internal error")
+	}
+	if !offline {
+		not = append(not, out.Missed...)
+	}
+	return not
+}
+
 // scanExit applies the exit code rules: partial (4) wins over findings (1).
-func scanExit(out *scanOutcome, failSev core.Severity) error {
+// With --fail-on a scan is also partial when a check could not run.
+// What --fail-on left out is said on errw, whatever the exit code is.
+func scanExit(errw io.Writer, out *scanOutcome, r *findings.FailOn) error {
+	// GitHub shows such a line on the page of the run, where a green check
+	// would otherwise hide it.
+	inGitHub := os.Getenv("GITHUB_ACTIONS") == "true"
+	say := func(s string) {
+		if inGitHub {
+			s = "::warning title=Kestiro::" + s
+		}
+		fmt.Fprintln(errw, s)
+	}
+	if r != nil && r.Why != "" {
+		say(r.Why)
+	}
+	if r != nil && out.Result != nil && out.Result.Later > 0 {
+		say(scanLater(out.Result.Later) + ". The notes of the scan say how to check them too.")
+	}
+	found := ""
+	if r != nil && r.Counted > 0 {
+		why := "Likely, Confirmed or reached by untrusted input"
+		if r.Unconfirmed {
+			why = "Unconfirmed ones included"
+		}
+		found = fmt.Sprintf("%s at or above %s (%s)", fndCount(r.Counted, "open finding"), strings.ToLower(findings.SeverityWord(r.Severity)), why)
+	}
+	var notRun []string
+	if r != nil {
+		notRun = r.NotRun
+	} else if out.Result != nil && len(out.Result.Failed) > 0 {
+		notRun = scanNotRun(out, true)
+	}
+	if len(notRun) > 0 {
+		missing := strings.Join(notRun, ", and ")
+		if inGitHub {
+			fmt.Fprintf(errw, "::warning title=Kestiro::Not everything was checked: %s.\n", missing)
+		}
+		err := fmt.Errorf("partial result: %s. The notes of the scan say why. Run the scan again when that is solved", missing)
+		if found != "" {
+			err = fmt.Errorf("%w. What did run found %s", err, found)
+		}
+		if out.Partial && out.Scan != nil && (out.Result.Partial || len(out.Result.Failed) == 0) { // it was also interrupted
+			err = fmt.Errorf("%w. Continue with kestiro scan --resume %s", err, out.Scan.ID)
+		}
+		return &core.ExitError{Code: core.ExitPartial, Err: err}
+	}
 	if out.Partial {
 		id := ""
 		if out.Scan != nil {
@@ -750,19 +882,10 @@ func scanExit(out *scanOutcome, failSev core.Severity) error {
 		}
 		return &core.ExitError{Code: core.ExitPartial, Err: fmt.Errorf("partial result: the scan did not cover everything (continue with kestiro scan --resume %s)", id)}
 	}
-	if failSev == "" {
+	if found == "" {
 		return nil
 	}
-	n := 0
-	for _, f := range out.Findings {
-		if (f.Label == core.LabelLikely || f.Label == core.LabelVerified) && findings.ActiveStatus(f.Status) && f.Severity.Rank() >= failSev.Rank() {
-			n++
-		}
-	}
-	if n > 0 {
-		return &core.ExitError{Code: core.ExitFindings, Err: fmt.Errorf("%s at or above %s (Likely or Confirmed)", fndCount(n, "finding"), strings.ToLower(findings.SeverityWord(failSev)))}
-	}
-	return nil
+	return &core.ExitError{Code: core.ExitFindings, Err: errors.New(found)}
 }
 
 // scnCount renders a count with an irregular plural.

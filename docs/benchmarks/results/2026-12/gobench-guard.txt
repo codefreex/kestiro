@@ -1,0 +1,27 @@
+goos: linux
+goarch: amd64
+pkg: github.com/codefreex/kestiro/pkg/guard/detect
+cpu: AMD EPYC 7713 64-Core Processor                
+BenchmarkInjection-2   	    2226	    547321 ns/op	    4723 B/op	       4 allocs/op
+BenchmarkInjection-2   	    2122	    533235 ns/op	    4726 B/op	       4 allocs/op
+BenchmarkInjection-2   	    2126	    596374 ns/op	    4708 B/op	       4 allocs/op
+BenchmarkInjection-2   	    2292	    531055 ns/op	    4689 B/op	       4 allocs/op
+BenchmarkInjection-2   	    2084	    540304 ns/op	    4709 B/op	       4 allocs/op
+PASS
+ok  	github.com/codefreex/kestiro/pkg/guard/detect	7.228s
+goos: linux
+goarch: amd64
+pkg: github.com/codefreex/kestiro/pkg/guard/engine
+cpu: AMD EPYC 7713 64-Core Processor                
+BenchmarkDecide-2          	    8658	    133339 ns/op	    2395 B/op	      43 allocs/op
+BenchmarkDecide-2          	    9991	    141142 ns/op	    2401 B/op	      43 allocs/op
+BenchmarkDecide-2          	    9351	    143976 ns/op	    2402 B/op	      43 allocs/op
+BenchmarkDecide-2          	    9351	    127117 ns/op	    2402 B/op	      43 allocs/op
+BenchmarkDecide-2          	    9656	    109249 ns/op	    2397 B/op	      43 allocs/op
+BenchmarkInspectResult-2   	    6634	    159364 ns/op	    3787 B/op	      76 allocs/op
+BenchmarkInspectResult-2   	    8426	    146225 ns/op	    3772 B/op	      76 allocs/op
+BenchmarkInspectResult-2   	    8126	    157254 ns/op	    3774 B/op	      76 allocs/op
+BenchmarkInspectResult-2   	    6902	    158950 ns/op	    3773 B/op	      76 allocs/op
+BenchmarkInspectResult-2   	    8498	    154800 ns/op	    3776 B/op	      76 allocs/op
+PASS
+ok  	github.com/codefreex/kestiro/pkg/guard/engine	14.221s

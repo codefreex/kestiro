@@ -1,0 +1,10 @@
+{
+  "suite": "recovery",
+  "suite_version": "v0",
+  "seed": 1,
+  "options": {
+    "database": "postgres",
+    "runs": "5"
+  },
+  "model": "none"
+}

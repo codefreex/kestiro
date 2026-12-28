@@ -306,36 +306,42 @@ func (r *Receiver) Serve(ctx context.Context, ln net.Listener, certFile, keyFile
 
 // Setup is how to add the library to an app in one language.
 type Setup struct {
-	ID      string   `json:"id"`
-	Name    string   `json:"name"`
-	Works   []string `json:"works_with"`
+	ID    string   `json:"id"`
+	Name  string   `json:"name"`
+	Works []string `json:"works_with"`
+	// Install is one command per line, run in the folder of the app.
 	Install string   `json:"install"`
 	Code    string   `json:"code"`
 	Watches []string `json:"watches"`
 }
 
+// getLibraries fetches the libraries. Only the Go one can be installed by its
+// name; the others are in no package registry, and an installed Kestiro does
+// not carry them, so they come from the source, put beside the app.
+const getLibraries = "git clone --depth 1 https://github.com/codefreex/kestiro ../kestiro\n"
+
 // Setups are the languages with a library.
 var Setups = []Setup{
 	{ID: "node", Name: "Node.js", Works: []string{"Express", "Fastify", "NestJS", "Next.js", "node:http"},
-		Install: "npm install ./sdks/node", Code: "node --require @kestiro/protect/register server.js\n# Next.js needs this line in next.config.js as well:\n# module.exports = require('@kestiro/protect/next')({ /* your settings */ })",
+		Install: getLibraries + "npm install ../kestiro/sdks/node", Code: "node --require @kestiro/protect/register server.js\n# Next.js needs this line in next.config.js as well:\n# module.exports = require('@kestiro/protect/next')({ /* your settings */ })",
 		Watches: []string{"sql", "shell", "file", "web", "template", "deserialize"}},
 	{ID: "python", Name: "Python", Works: []string{"Django", "Flask", "FastAPI", "any WSGI or ASGI app"},
-		Install: "pip install ./sdks/python", Code: "import kestiro_protect\nkestiro_protect.protect()  # before your app is imported",
+		Install: getLibraries + "pip install ../kestiro/sdks/python", Code: "import kestiro_protect\nkestiro_protect.protect()  # before your app is imported",
 		Watches: []string{"sql", "shell", "file", "web", "template", "deserialize"}},
 	{ID: "php", Name: "PHP", Works: []string{"plain PHP", "Laravel", "WordPress"},
-		Install: "Copy sdks/php to the server, for example to /opt/kestiro-php", Code: "; in php.ini, or in .user.ini next to index.php\nauto_prepend_file = /opt/kestiro-php/register.php",
+		Install: getLibraries + "cp -R ../kestiro/sdks/php /opt/kestiro-php", Code: "; in php.ini, or in .user.ini next to index.php\nauto_prepend_file = /opt/kestiro-php/register.php",
 		Watches: []string{"sql", "shell", "file", "web", "template", "deserialize"}},
 	{ID: "go", Name: "Go", Works: []string{"net/http and every router built on it", "database/sql"},
 		Install: "go get github.com/codefreex/kestiro/sdks/go", Code: "p, err := protect.New(protect.Options{})\ndb, err := p.Open(\"postgres\", dsn, \"postgres\")\nhttp.ListenAndServe(addr, p.Middleware(mux))\n// p.Command, p.ReadFile, p.Transport and p.ParseHTML check the other calls.",
 		Watches: []string{"sql", "shell", "file", "web", "template"}},
 	{ID: "java", Name: "Java and Kotlin", Works: []string{"Spring Boot", "Servlet apps on Tomcat", "Java 17 or newer"},
-		Install: "mvn -f sdks/java package", Code: "java -javaagent:sdks/java/target/kestiro-protect.jar -jar app.jar",
+		Install: getLibraries + "mvn -f ../kestiro/sdks/java package", Code: "java -javaagent:../kestiro/sdks/java/target/kestiro-protect.jar -jar app.jar",
 		Watches: []string{"sql", "shell", "file", "web", "template", "deserialize"}},
 	{ID: "dotnet", Name: ".NET", Works: []string{"ASP.NET Core", ".NET 8 or newer"},
-		Install: "dotnet add reference sdks/dotnet/src/Kestiro.Protect", Code: "export ASPNETCORE_HOSTINGSTARTUPASSEMBLIES=Kestiro.Protect\ndotnet run",
+		Install: getLibraries + "dotnet add reference ../kestiro/sdks/dotnet/src/Kestiro.Protect", Code: "export ASPNETCORE_HOSTINGSTARTUPASSEMBLIES=Kestiro.Protect\ndotnet run",
 		Watches: []string{"sql", "shell", "file", "web", "template", "deserialize"}},
 	{ID: "ruby", Name: "Ruby", Works: []string{"Rails", "Sinatra", "any Rack app"},
-		Install: "bundle add kestiro-protect --path sdks/ruby", Code: "# Rails starts it by itself. In any other config.ru:\nrequire \"kestiro/protect\"\nuse Kestiro::Protect::Middleware",
+		Install: getLibraries + "bundle add kestiro-protect --path ../kestiro/sdks/ruby", Code: "# Rails starts it by itself. In any other config.ru:\nrequire \"kestiro/protect\"\nuse Kestiro::Protect::Middleware",
 		Watches: []string{"sql", "shell", "file", "web", "template", "deserialize"}},
 }
 

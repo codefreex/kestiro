@@ -431,7 +431,7 @@ func codeAnalyzer(rc *runCtx) []Hit {
 			break
 		}
 		rules := byLang[f.Lang]
-		if len(rules) == 0 || f.Test {
+		if len(rules) == 0 || f.Test || !rc.reports(f.Rel) {
 			continue
 		}
 		b, err := rc.src.text(f.Rel)

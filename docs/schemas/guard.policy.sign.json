@@ -1,4 +1,30 @@
 {
+  "$defs": {
+    "policy.Issue": {
+      "properties": {
+        "column": {
+          "type": "integer"
+        },
+        "line": {
+          "type": "integer"
+        },
+        "message": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "severity": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "message",
+        "severity"
+      ],
+      "type": "object"
+    }
+  },
   "$id": "https://kestiro.io/schemas/cli/guard.policy.sign.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "Sign a policy so it can enforce",
@@ -14,13 +40,23 @@
     },
     "signature": {
       "type": "string"
+    },
+    "warnings": {
+      "items": {
+        "$ref": "#/$defs/policy.Issue"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
     }
   },
   "required": [
     "file",
     "key_id",
     "mode",
-    "signature"
+    "signature",
+    "warnings"
   ],
   "title": "kestiro guard policy sign --json",
   "type": "object",

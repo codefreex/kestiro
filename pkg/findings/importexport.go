@@ -922,6 +922,8 @@ func parseDependabot(b []byte) ([]Input, string, []string, error) {
 		in.RuleID = a.Advisory.GHSAID
 		if in.RuleID == "" {
 			in.RuleID = a.Advisory.CVEID
+		} else if a.Advisory.CVEID != "" {
+			in.Aliases = []string{a.Advisory.CVEID}
 		}
 		pkg := a.Dependency.Package.Name
 		in.Title = a.Advisory.Summary

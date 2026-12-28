@@ -553,8 +553,8 @@ hold, or when it has no baseline. A result that the last version showed can only
 be left out with a reason (--withdraw).
 
 --check makes the page again from the results and compares every byte.`,
-		Example: `  kestiro bench page --results docs/benchmarks/results --out docs/benchmarks/page/v2 --before docs/benchmarks/page/v1
-  kestiro bench page --check docs/benchmarks/page/v2 --results docs/benchmarks/results --key docs/benchmarks/kestiro-benchmark.pub`,
+		Example: `  kestiro bench page --results docs/benchmarks/results --out page/v2 --before page/v1
+  kestiro bench page --check page/v2 --results docs/benchmarks/results --key docs/benchmarks/kestiro-benchmark.pub`,
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, a []string) error {
 			if results == "" {

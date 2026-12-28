@@ -7,7 +7,7 @@ import { JsonView } from "./JsonView";
 export function ToolCallCard({ call: c, selected, onSelect }: { call: GuardCall; selected?: boolean; onSelect?: () => void }) {
   return (
     <article
-      className={`flex flex-col gap-2 rounded-panel border p-3 ${selected ? "border-accent" : "border-border-1"}`}
+      className={`flex flex-col gap-2 rounded-panel border p-3 ${selected ? "border-primary" : "border-border-1"}`}
       aria-current={selected ? "true" : undefined}
     >
       <div className="flex flex-wrap items-center gap-2">

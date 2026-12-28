@@ -10,8 +10,10 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -266,5 +268,136 @@ func TestREQ_DET019_PublicLists(t *testing.T) {
 				t.Logf("    [%s] %s | fixed %v last %s", x.Severity, x.Summary, x.Fixed, x.LastAffected)
 			}
 		}
+	}
+}
+
+// TestREQ_DET019_ListsThatDoNotAnswerLeavePartsUnchecked: a part whose list
+// could not be read counts as not checked, so that a build does not pass on it.
+func TestREQ_DET019_ListsThatDoNotAnswerLeavePartsUnchecked(t *testing.T) {
+	srv := httptest.NewServer(nil)
+	srv.Close()
+	items := []CMSItem{
+		{System: "WordPress", Type: "plugin", Slug: "contact-form-7", Name: "Contact Form 7", Version: "5.0"},
+		{System: "Joomla", Type: "extension", Slug: "com_jce", Name: "JCE", Version: "2.0"},
+		{System: "Drupal", Type: "core", Slug: "drupal", Name: "Drupal", Version: "7.50"},
+	}
+	if _, st := siteLists(srv, t.TempDir()).Check(context.Background(), items); st.Unchecked != 3 || st.Checked != 0 {
+		t.Errorf("%+v", st)
+	}
+}
+
+// manyParts are n plugins, and their list server that answers every question
+// about them and counts the questions to NVD.
+func manyParts(t *testing.T, n int, down ...string) ([]CMSItem, *CMSLists, map[string]int) {
+	t.Helper()
+	var items []CMSItem
+	for i := range n {
+		items = append(items, CMSItem{System: "WordPress", Type: "plugin", Slug: fmt.Sprintf("part-%d", i), Name: fmt.Sprintf("Part %d", i), Version: "1.0"})
+	}
+	asked := map[string]int{}
+	var mu sync.Mutex
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		for _, d := range down {
+			if strings.HasPrefix(r.URL.Path, d) {
+				w.WriteHeader(http.StatusServiceUnavailable)
+				return
+			}
+		}
+		if q := r.URL.Query().Get("keywordSearch"); q != "" {
+			mu.Lock()
+			asked[q]++
+			mu.Unlock()
+		}
+		fmt.Fprint(w, "{}")
+	}))
+	t.Cleanup(srv.Close)
+	return items, siteLists(srv, t.TempDir()), asked
+}
+
+// TestREQ_DET019_ManyParts: the limit of questions in one scan is not a list
+// that did not answer. What it leaves out is counted apart, comes first in the
+// next scan, and is asked about at some time however the scans are spread.
+func TestREQ_DET019_ManyParts(t *testing.T) {
+	t.Run("with a key one scan is enough", func(t *testing.T) {
+		items, l, asked := manyParts(t, 120)
+		l.NVDKey, l.CacheDir = "test-key", ""
+		if _, st := l.Check(context.Background(), items); st.Unchecked != 0 || st.Later != 0 || st.Checked != 120 || len(asked) != 120 {
+			t.Errorf("%+v, %d questions", st, len(asked))
+		}
+	})
+	t.Run("without a key the next scan goes on", func(t *testing.T) {
+		items, l, asked := manyParts(t, 45)
+		_, st := l.Check(context.Background(), items)
+		if st.Later != 5 || st.Unchecked != 5 || st.Checked != 40 || !strings.Contains(strings.Join(st.Notes, " "), "NVD_API_KEY") {
+			t.Errorf("first scan: %+v", st)
+		}
+		if _, st = l.Check(context.Background(), items); st.Later != 0 || st.Unchecked != 0 || len(st.Notes) != 0 {
+			t.Errorf("second scan: %+v", st)
+		}
+		for q, n := range asked {
+			if n != 1 {
+				t.Errorf("%s was asked %d times", q, n)
+			}
+		}
+	})
+	t.Run("one scan a day reaches all of them", func(t *testing.T) {
+		items, l, asked := manyParts(t, 100)
+		for i := range items {
+			items[i].System, items[i].Type = "Joomla", "extension"
+		}
+		later := []int{}
+		for range 6 {
+			_, st := l.Check(context.Background(), items)
+			later = append(later, st.Later)
+			files, _ := filepath.Glob(filepath.Join(l.CacheDir, "cms", "*"))
+			for _, f := range files { // a day goes by
+				fi, err := os.Stat(f)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if at := fi.ModTime().Add(-24 * time.Hour); os.Chtimes(f, at, at) != nil {
+					t.Fatal("the time of the stored answer could not be set")
+				}
+			}
+			if len(later) == 6 && !strings.Contains(strings.Join(st.Notes, " "), "days old") {
+				t.Errorf("old answers are not named: %q", st.Notes)
+			}
+		}
+		if fmt.Sprint(later) != "[60 20 0 0 0 0]" || len(asked) != 100 {
+			t.Errorf("left for later %v, %d parts asked", later, len(asked))
+		}
+		again := 0
+		for _, n := range asked {
+			if n > 1 {
+				again++
+			}
+		}
+		if again != 100 {
+			t.Errorf("%d of 100 answers were renewed in 6 days", again)
+		}
+	})
+	t.Run("a list that is down is no limit", func(t *testing.T) {
+		items, l, _ := manyParts(t, 45, "/rest/json/cves")
+		if _, st := l.Check(context.Background(), items); st.Later != 0 || st.Unchecked != 45 {
+			t.Errorf("%+v", st)
+		}
+	})
+}
+
+// TestREQ_DET019_EachListCounts: when one of several lists cannot be read, its
+// parts were not checked completely, also when the others answered.
+func TestREQ_DET019_EachListCounts(t *testing.T) {
+	wp, l, _ := manyParts(t, 3, "/plugins/info/")
+	if _, st := l.Check(context.Background(), wp); st.Unchecked != 3 || st.Checked != 0 || st.Later != 0 {
+		t.Errorf("the WordPress.org directory: %+v", st)
+	}
+	_, l, _ = manyParts(t, 0, "/index.php")
+	if _, st := l.Check(context.Background(), []CMSItem{{System: "Joomla", Type: "extension", Slug: "com_jce", Name: "JCE", Version: "2.0"}}); st.Unchecked != 1 {
+		t.Errorf("the Joomla list: %+v", st)
+	}
+	wp, l, _ = manyParts(t, 45, "/api/intelligence/")
+	l.WordfenceKey = "test-key"
+	if _, st := l.Check(context.Background(), wp); st.Unchecked != 45 || st.Later != 0 {
+		t.Errorf("the Wordfence list: %+v", st)
 	}
 }

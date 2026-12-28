@@ -141,6 +141,9 @@ func (e *recEnv) lite(name, script string) *sql.DB {
 	if err := e.l.SaveSource(context.Background(), rewind.Source{Name: name, Engine: rewind.SQLite, DSN: p, Display: p, Env: "dev"}); err != nil {
 		e.t.Fatal(err)
 	}
+	if err := rewind.CreateSQLite(context.Background(), p); err != nil {
+		e.t.Fatal(err)
+	}
 	x, err := rewind.Open(context.Background(), rewind.SQLite, p, name)
 	if err != nil {
 		e.t.Fatal(err)

@@ -199,6 +199,28 @@
         "accepted_from_suppressions": {
           "type": "integer"
         },
+        "coverage_pct": {
+          "type": "number"
+        },
+        "dependencies_not_checked": {
+          "items": {
+            "$ref": "#/$defs/deps.Open"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "fail_on": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/findings.FailOn"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "files": {
           "type": "integer"
         },
@@ -277,6 +299,7 @@
         }
       },
       "required": [
+        "coverage_pct",
         "files",
         "findings",
         "new",
@@ -437,6 +460,39 @@
       ],
       "type": "object"
     },
+    "deps.Open": {
+      "properties": {
+        "file": {
+          "type": "string"
+        },
+        "indirect_packages_unknown": {
+          "type": "boolean"
+        },
+        "names": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "packages": {
+          "type": "integer"
+        },
+        "problem": {
+          "type": "string"
+        },
+        "what_to_do": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "file",
+        "packages"
+      ],
+      "type": "object"
+    },
     "findings.Acceptance": {
       "properties": {
         "accepted_at": {
@@ -508,6 +564,41 @@
         "handles_money_or_personal_data",
         "internet_exposed",
         "reachable"
+      ],
+      "type": "object"
+    },
+    "findings.FailOn": {
+      "properties": {
+        "counted": {
+          "type": "integer"
+        },
+        "not_counted": {
+          "type": "integer"
+        },
+        "not_run": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "severity": {
+          "type": "string"
+        },
+        "unconfirmed": {
+          "type": "boolean"
+        },
+        "why": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "counted",
+        "not_counted",
+        "severity",
+        "unconfirmed"
       ],
       "type": "object"
     },
@@ -657,6 +748,9 @@
         },
         "title": {
           "type": "string"
+        },
+        "traced": {
+          "type": "boolean"
         },
         "uid": {
           "type": "string"
@@ -1002,6 +1096,25 @@
     },
     "report.jsonReport": {
       "properties": {
+        "dependencies_not_checked": {
+          "items": {
+            "$ref": "#/$defs/deps.Open"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "fail_on": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/findings.FailOn"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "filters": {
           "type": "string"
         },

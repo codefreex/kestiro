@@ -141,6 +141,7 @@ type seen struct {
 	Content  string // "" while no copy is kept
 	Target   string
 	SeenAt   int64
+	Number   string // of a database: tells it apart from a new one with its name
 }
 
 func (s seen) row() Row {
@@ -149,6 +150,9 @@ func (s seen) row() Row {
 	case kindFile:
 		r["content"], r["size"] = s.Content, json.Number(strconv.FormatInt(s.Size, 10))
 		r["date_modified"] = time.Unix(0, s.Modified).UTC().Format(time.RFC3339Nano)
+		if s.Number != "" {
+			r["file_number"] = s.Number
+		}
 	case kindLink:
 		r["target"] = s.Target
 		delete(r, "mode")
@@ -161,6 +165,7 @@ func seenFrom(r Row) seen {
 	s.Kind, _ = r["kind"].(string)
 	s.Content, _ = r["content"].(string)
 	s.Target, _ = r["target"].(string)
+	s.Number, _ = r["file_number"].(string)
 	m, _ := r["mode"].(string)
 	n, _ := strconv.ParseUint(m, 8, 32)
 	s.Mode = uint32(n)
@@ -219,6 +224,7 @@ func (f *Folder) Get(ctx context.Context, object, id string) (Row, bool, error) 
 		if err != nil {
 			return nil, false, plainPath(err)
 		}
+		s.Number = liteNumber(fh)
 		s.Content, s.Size, err = f.l.contentOf(ctxReader{ctx, fh})
 		fh.Close()
 		if err != nil {
@@ -302,6 +308,11 @@ func (f *Folder) write(ctx context.Context, id string, cur Row, exists bool, wan
 		return err
 	}
 	now, to := seenFrom(cur), seenFrom(want)
+	if exists && (now.Kind != to.Kind || now.Content != to.Content) {
+		if err := f.mayReplace(id); err != nil {
+			return err
+		}
+	}
 	if exists && now.Kind == kindFile && now.Content != to.Content {
 		if err := f.keepFile(ctx, p); err != nil {
 			return err
@@ -347,7 +358,7 @@ func (f *Folder) write(ctx context.Context, id string, cur Row, exists bool, wan
 		if exists && now.Content == to.Content {
 			return chmod(p, to.Mode)
 		}
-		return f.writeFile(ctx, p, to)
+		return f.writeFile(ctx, id, p, to)
 	}
 	return &refusedErr{"it is not a file, a link or a folder"}
 }
@@ -362,7 +373,7 @@ func chmod(p string, mode uint32) error {
 	return nil
 }
 
-func (f *Folder) writeFile(ctx context.Context, p string, to seen) error {
+func (f *Folder) writeFile(ctx context.Context, id, p string, to seen) error {
 	r, err := f.l.openCopy(to.Content)
 	if errors.Is(err, ErrNoCopy) {
 		return &refusedErr{ErrNoCopy.Error()}
@@ -390,6 +401,10 @@ func (f *Folder) writeFile(ctx context.Context, p string, to seen) error {
 		return plainPath(err)
 	}
 	if err := chmod(tmp.Name(), to.Mode); err != nil {
+		return err
+	}
+	// A program may have made its database while the copy was written.
+	if err := f.mayReplace(id); err != nil {
 		return err
 	}
 	// Windows does not replace a file that is marked read-only.
@@ -438,6 +453,9 @@ func (f *Folder) Delete(ctx context.Context, object, id, _ string) error {
 		return plainPath(err)
 	}
 	if st.Mode().IsRegular() {
+		if err := f.mayRemove(ctx, id); err != nil {
+			return err
+		}
 		if err := f.keepFile(ctx, p); err != nil {
 			return err
 		}
@@ -573,7 +591,7 @@ func cutGit(rel string) (git, in string, ok bool) {
 // ---------------------------------------------------------------- the index
 
 func (l *Local) fileIndex(ctx context.Context, source string) (map[string]seen, error) {
-	rows, err := l.db.QueryContext(ctx, `SELECT path, kind, size, modified, mode, content, target, seen_at FROM rewind_file_index WHERE source = ?`, source)
+	rows, err := l.db.QueryContext(ctx, `SELECT path, kind, size, modified, mode, content, target, seen_at, number FROM rewind_file_index WHERE source = ?`, source)
 	if err != nil {
 		return nil, fmt.Errorf("read what is known of a folder: %w", err)
 	}
@@ -582,7 +600,7 @@ func (l *Local) fileIndex(ctx context.Context, source string) (map[string]seen, 
 	for rows.Next() {
 		var p string
 		var s seen
-		if err := rows.Scan(&p, &s.Kind, &s.Size, &s.Modified, &s.Mode, &s.Content, &s.Target, &s.SeenAt); err != nil {
+		if err := rows.Scan(&p, &s.Kind, &s.Size, &s.Modified, &s.Mode, &s.Content, &s.Target, &s.SeenAt, &s.Number); err != nil {
 			return nil, err
 		}
 		out[p] = s
@@ -592,8 +610,8 @@ func (l *Local) fileIndex(ctx context.Context, source string) (map[string]seen, 
 
 func (l *Local) indexedFile(ctx context.Context, q queryRower, source, id string) (Row, string, bool, error) {
 	var s seen
-	err := q.QueryRowContext(ctx, `SELECT kind, size, modified, mode, content, target FROM rewind_file_index WHERE source = ? AND path = ?`, source, id).
-		Scan(&s.Kind, &s.Size, &s.Modified, &s.Mode, &s.Content, &s.Target)
+	err := q.QueryRowContext(ctx, `SELECT kind, size, modified, mode, content, target, number FROM rewind_file_index WHERE source = ? AND path = ?`, source, id).
+		Scan(&s.Kind, &s.Size, &s.Modified, &s.Mode, &s.Content, &s.Target, &s.Number)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, "", false, nil
 	}
@@ -620,9 +638,9 @@ func (l *Local) indexFile(ctx context.Context, tx *sql.Tx, source, id string, r 
 }
 
 func saveSeen(ctx context.Context, q execer, source, id string, s seen, now time.Time) error {
-	_, err := q.ExecContext(ctx, `INSERT INTO rewind_file_index(source, path, kind, size, modified, mode, content, target, seen_at) VALUES (?,?,?,?,?,?,?,?,?)
+	_, err := q.ExecContext(ctx, `INSERT INTO rewind_file_index(source, path, kind, size, modified, mode, content, target, seen_at, number) VALUES (?,?,?,?,?,?,?,?,?,?)
 		ON CONFLICT(source, path) DO UPDATE SET kind=excluded.kind, size=excluded.size, modified=excluded.modified, mode=excluded.mode, content=excluded.content,
-		target=excluded.target, seen_at=excluded.seen_at`, source, id, s.Kind, s.Size, s.Modified, s.Mode, s.Content, s.Target, now.UnixNano())
+		target=excluded.target, seen_at=excluded.seen_at, number=excluded.number`, source, id, s.Kind, s.Size, s.Modified, s.Mode, s.Content, s.Target, now.UnixNano(), s.Number)
 	if err != nil {
 		return fmt.Errorf("note a file: %w", err)
 	}
@@ -804,7 +822,7 @@ func (f *Folder) copyNow(ctx context.Context, id string, s *seen) (keptCopy, err
 	if st, err := fh.Stat(); err == nil && st.Mode().IsRegular() {
 		s.Size, s.Modified = k.size, st.ModTime().UnixNano()
 	}
-	s.Content = k.content
+	s.Content, s.Number = k.content, liteNumber(fh)
 	return k, nil
 }
 

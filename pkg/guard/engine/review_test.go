@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/codefreex/kestiro/pkg/guard/killswitch"
 	"github.com/codefreex/kestiro/pkg/guard/policy"
 )
 
@@ -200,5 +201,24 @@ func TestMonitorLayerRuleDoesNotLoosenBuiltInFindings(t *testing.T) {
 	d := (&Engine{Policy: signedSet(t, enforcePolicy)}).Decide(&Call{AgentID: "a", Tool: "vault.put", Args: map[string]any{"value": "AKIAABCDEFGHIJKLMNOP"}})
 	if d.Action != policy.Allow {
 		t.Fatalf("enforcing written rule: %+v", d)
+	}
+}
+
+// stopDuring presses "Stop agents" while the call is being checked.
+type stopDuring struct{ kill fakeKill }
+
+func (s stopDuring) Look(c *Call, _ *policy.Set, _ *policy.Facts, _ time.Time) []Notice {
+	s.kill.stopped[c.AgentID] = killswitch.Entry{Scope: killswitch.ScopeAgent, Target: c.AgentID, Active: true}
+	return nil
+}
+
+// A stop that comes while a long check runs still prevents the call.
+func TestREQ_GRD007_StopDuringTheCheckPreventsTheCall(t *testing.T) {
+	kill := fakeKill{stopped: map[string]killswitch.Entry{}}
+	p := &Pipeline{Engine: &Engine{Policy: signedSet(t, "version: 1\nmode: enforce\ndefaults: {read: allow, write: allow}\n"), Kill: kill, Watchers: []Watcher{stopDuring{kill}}}}
+	ran := false
+	out, err := p.Handle(context.Background(), &Call{AgentID: "a", Tool: "read_x"}, func(context.Context, *Call) ([]byte, error) { ran = true; return []byte("x"), nil })
+	if err != nil || ran || out.Status != StatusDenied || out.Decision.RuleID != RuleKillSwitch {
+		t.Fatalf("ran %v, %s by %s, %v", ran, out.Status, out.Decision.RuleID, err)
 	}
 }

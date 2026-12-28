@@ -176,7 +176,7 @@ describe("protection map: views", () => {
     const start = vi.spyOn(sound, "start").mockReturnValue({ stop });
     const r = renderApp("/coverage?tab=map");
     await screen.findByRole("button", { name: /Edge, apps and APIs/ });
-    expect(start).toHaveBeenCalledWith("dome-ambient-loop", { loop: true });
+    await waitFor(() => expect(start).toHaveBeenCalledWith("dome-ambient-loop", { loop: true }));
     r.unmount();
     expect(stop).toHaveBeenCalled();
   });

@@ -58,7 +58,9 @@ func (s *Source) Lookup(ctx context.Context, pkgs []deps.Package) (map[string][]
 				continue
 			}
 			if hit, fix := a.Affects(eco, p.Name, p.Version); hit {
-				found = append(found, convert(a, fix))
+				d := convert(a, fix)
+				d.Affects = func(v string) (bool, string) { return a.Affects(eco, p.Name, v) }
+				found = append(found, d)
 			}
 		}
 		checked := false

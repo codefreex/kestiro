@@ -47,6 +47,9 @@ type Advisory struct {
 	LastAffected string    `json:"last_affected,omitempty"`
 	NoDanger     bool      `json:"no_danger,omitempty"`
 	Modified     time.Time `json:"modified,omitempty"`
+	// Affects says whether another version of the package has the flaw, and
+	// the first fixed version after it. Nil when the list does not tell.
+	Affects func(version string) (hit bool, fix string) `json:"-"`
 }
 
 // Import is one affected package of a module.
@@ -75,6 +78,7 @@ func (a Advisory) BestID() string {
 type Stats struct {
 	Checked   int      `json:"checked"`
 	Unchecked int      `json:"unchecked"`
+	Later     int      `json:"later,omitempty"` // of Unchecked, those that a limit of ours left for the next scan
 	FromCache int      `json:"from_cache"`
 	Notes     []string `json:"notes,omitempty"`
 }
@@ -452,12 +456,8 @@ type osvVuln struct {
 			Name      string `json:"name"`
 		} `json:"package"`
 		Ranges []struct {
-			Type   string `json:"type"`
-			Events []struct {
-				Introduced   string `json:"introduced"`
-				Fixed        string `json:"fixed"`
-				LastAffected string `json:"last_affected"`
-			} `json:"events"`
+			Type   string     `json:"type"`
+			Events []osvEvent `json:"events"`
 		} `json:"ranges"`
 		EcosystemSpecific struct {
 			Imports []struct {
@@ -513,6 +513,7 @@ func (v *osvVuln) advisory(p Package) Advisory {
 			}
 		}
 	}
+	var ranges [][]osvEvent
 	for _, af := range v.Affected {
 		if !strings.EqualFold(af.Package.Name, p.Name) || system && af.Package.Ecosystem != string(p.Ecosystem) {
 			continue
@@ -525,6 +526,7 @@ func (v *osvVuln) advisory(p Package) Advisory {
 			if r.Type == "GIT" {
 				continue // commit hashes, not versions a user can upgrade to
 			}
+			ranges = append(ranges, r.Events)
 			for _, e := range r.Events {
 				if e.Fixed != "" {
 					a.Fixed = appendUnique(a.Fixed, e.Fixed)
@@ -544,6 +546,9 @@ func (v *osvVuln) advisory(p Package) Advisory {
 				a.Symbols = appendUnique(a.Symbols, s)
 			}
 		}
+	}
+	if len(ranges) > 0 {
+		a.Affects = func(version string) (bool, string) { return affects(ranges, version) }
 	}
 	for _, s := range v.Severity {
 		switch s.Type {
@@ -606,12 +611,7 @@ func malwareSummary(summary string) bool {
 // lowest fixed version above it, else the highest listed. Advisories with
 // several ranges (1.x fixed in 1.2.3, 2.x fixed in 2.1.1) list several.
 func (a Advisory) FixFor(version string) string {
-	f := a.fixFor(version)
-	// Guava has two lines with the same numbers; advisories name only one.
-	if strings.HasSuffix(version, "-jre") && strings.HasSuffix(f, "-android") {
-		f = strings.TrimSuffix(f, "-android") + "-jre"
-	}
-	return f
+	return sameLine(version, a.fixFor(version))
 }
 
 func (a Advisory) fixFor(version string) string {

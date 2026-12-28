@@ -17,12 +17,14 @@ import (
 	"time"
 
 	"github.com/codefreex/kestiro/pkg/approvals"
+	"github.com/codefreex/kestiro/pkg/core"
 	"github.com/codefreex/kestiro/pkg/evidence"
 	"github.com/codefreex/kestiro/pkg/guard"
 	"github.com/codefreex/kestiro/pkg/guard/engine"
 	"github.com/codefreex/kestiro/pkg/guard/killswitch"
 	"github.com/codefreex/kestiro/pkg/guard/policy"
 	"github.com/codefreex/kestiro/pkg/guard/recorder"
+	"github.com/codefreex/kestiro/pkg/guard/watch"
 	"github.com/codefreex/kestiro/pkg/hooks"
 )
 
@@ -554,7 +556,7 @@ func writeFileAtomic(path string, data []byte) error {
 	if err := os.WriteFile(tmp, data, 0o600); err != nil {
 		return err
 	}
-	if err := os.Rename(tmp, path); err != nil {
+	if err := core.ReplaceFile(tmp, path); err != nil {
 		os.Remove(tmp)
 		return err
 	}
@@ -844,7 +846,7 @@ func (s *Server) hReplay(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	c.Signature = policy.SignatureStatus{Valid: true, Reason: "treated as signed for this replay"}
-	eng := &engine.Engine{Policy: policy.NewSet(c), Limits: engine.NewLimiter()}
+	eng := &engine.Engine{Policy: policy.NewSet(c), Limits: engine.NewLimiter(), Watchers: []engine.Watcher{watch.New(nil)}}
 	out := ReplayResult{SessionID: ss.ID, PolicyVersion: version, Changed: []ReplayChange{}}
 	rep, err := s.rec.Replay(r.Context(), ss.ID, func(st recorder.Step) error {
 		rc := st.Record

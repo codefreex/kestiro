@@ -10,10 +10,12 @@ kestiro runtime receiver
 kestiro runtime apps add shop --language dotnet
 ```
 
-The second command prints two settings. Set them, and let ASP.NET Core start the library. The code does not change:
+The second command prints two settings. Set them, and let ASP.NET Core start the library. The code does not change. The
+library is not on NuGet; it comes from the source of Kestiro, put beside your app:
 
 ```sh
-dotnet add reference sdks/dotnet/src/Kestiro.Protect
+git clone --depth 1 https://github.com/codefreex/kestiro ../kestiro
+dotnet add reference ../kestiro/sdks/dotnet/src/Kestiro.Protect
 export KESTIRO_APP_URL=... KESTIRO_APP_TOKEN=...
 export ASPNETCORE_HOSTINGSTARTUPASSEMBLIES=Kestiro.Protect
 dotnet run

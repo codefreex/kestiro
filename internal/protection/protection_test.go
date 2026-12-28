@@ -5,6 +5,7 @@ package protection
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -170,5 +171,45 @@ func TestREQ_MON002_EverySetupLeadsToALibrary(t *testing.T) {
 	}
 	if len(Setups) != 7 {
 		t.Errorf("%d setups, want 7", len(Setups))
+	}
+}
+
+// TestREQ_MON002_TheStepsWorkWithoutAClone: a person who only installed the
+// program has no sdks folder. Every path to a library must come out of the
+// clone command shown before it, and the README files say the same.
+func TestREQ_MON002_TheStepsWorkWithoutAClone(t *testing.T) {
+	const clone = "git clone --depth 1 https://github.com/codefreex/kestiro ../kestiro"
+	path := regexp.MustCompile(`[^\s:="]*sdks[\\/][^\s"]*`)
+	checkPaths := func(t *testing.T, where, text, id string) {
+		t.Helper()
+		for _, p := range path.FindAllString(text, -1) {
+			if !strings.HasPrefix(p, "../kestiro/sdks/"+id) && p != "github.com/codefreex/kestiro/sdks/go" {
+				t.Errorf("%s names %s, which only exists inside a clone", where, p)
+			}
+		}
+		// None of these names is published by us.
+		for _, claim := range []string{"npm install @kestiro/", "npm install kestiro", "pip install kestiro", "gem install kestiro", "dotnet add package Kestiro", "composer require kestiro"} {
+			if strings.Contains(text, claim) {
+				t.Errorf("%s says %q, but there is no such package", where, claim)
+			}
+		}
+	}
+	for _, s := range Setups {
+		t.Run(s.ID, func(t *testing.T) {
+			checkPaths(t, "the program", s.Install+"\n"+s.Code, s.ID)
+			steps := strings.Split(s.Install, "\n")
+			if s.ID != "go" && steps[0] != clone {
+				t.Errorf("the first step is %q, want the clone command", steps[0])
+			}
+			b, err := os.ReadFile(filepath.Join("..", "..", "..", "sdks", s.ID, "README.md"))
+			if err != nil {
+				t.Skip("the libraries are not next to this module")
+			}
+			readme := strings.ReplaceAll(string(b), "\r\n", "\n")
+			checkPaths(t, "README.md", readme, s.ID)
+			if !strings.Contains(readme, s.Install+"\n") {
+				t.Errorf("README.md does not show the steps of the program:\n%s", s.Install)
+			}
+		})
 	}
 }

@@ -511,7 +511,9 @@ function ConnectApp({ open, onOpenChange }: { open: boolean; onOpenChange: (o: b
               </li>
               {made.setup ? (
                 <li>
-                  <p className="mb-1.5">Add the library: {made.setup.install}</p>
+                  <p className="mb-1.5">Add the library. Run this in the folder of the app.</p>
+                  <CodeBlock code={made.setup.install} label="Install" wrap />
+                  <p className="my-1.5">Then start it with the app.</p>
                   <CodeBlock code={made.setup.code} label={made.setup.name} wrap />
                 </li>
               ) : null}

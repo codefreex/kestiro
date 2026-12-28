@@ -1,0 +1,83 @@
+{
+  "$defs": {
+    "watch.Noted": {
+      "properties": {
+        "agent": {
+          "type": "string"
+        },
+        "answer": {
+          "type": "string"
+        },
+        "at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "closed_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "closed_by": {
+          "type": "string"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "last_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "outcome": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "rule": {
+          "type": "string"
+        },
+        "service": {
+          "type": "string"
+        },
+        "session_id": {
+          "type": "string"
+        },
+        "times": {
+          "type": "integer"
+        },
+        "tool": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "agent",
+        "at",
+        "id",
+        "last_at",
+        "outcome",
+        "reason",
+        "rule",
+        "times"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://kestiro.io/schemas/cli/guard.notices.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "List and answer what Guard noticed about your agents",
+  "items": {
+    "$ref": "#/$defs/watch.Noted"
+  },
+  "title": "kestiro guard notices --json",
+  "type": [
+    "array",
+    "null"
+  ],
+  "x-kestiro-output": "document"
+}

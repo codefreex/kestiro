@@ -8,11 +8,16 @@ Create an access token for an agent
 Usage:
   kestiro guard tokens create --agent <name> [flags]
 
+Examples:
+  kestiro guard tokens create --agent billing-bot
+  kestiro guard tokens create --agent night-job --expires 7d
+
 Flags:
-      --agent string   the agent the token speaks for
-      --env string     where the agent runs: lab, staging or production
-      --label string   a note to tell tokens apart
-      --team string    the agent's team
+      --agent string     the agent the token speaks for
+      --env string       where the agent runs: lab, staging or production
+      --expires string   when the token stops working: a period (30d, 6w) or a date (2027-01-31) (default "30d")
+      --label string     a note to tell tokens apart
+      --team string      the agent's team
 
 Global Flags:
       --budget float     spending cap for this command in USD (default 5)

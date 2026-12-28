@@ -3,15 +3,19 @@
 package cli
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/codefreex/kestiro/pkg/core"
 	"github.com/codefreex/kestiro/pkg/guard"
+	"github.com/codefreex/kestiro/pkg/store"
 )
 
 func TestGrgAgentOf(t *testing.T) {
@@ -100,6 +104,9 @@ func TestGuardGatewayCommandsUsageErrors(t *testing.T) {
 		{"db-proxy without agent", []string{"guard", "db-proxy", "--upstream", "db:5432"}, "--agent"},
 		{"db-proxy bad encryption", []string{"guard", "db-proxy", "--upstream", "db:5432", "--agent", "a", "--upstream-tls", "maybe"}, "encryption setting"},
 		{"tokens create without agent", []string{"guard", "tokens", "create"}, "--agent"},
+		{"tokens create that has ended", []string{"guard", "tokens", "create", "--agent", "a", "--expires", "2020-01-31"}, "later than now"},
+		{"tokens create without an end", []string{"guard", "tokens", "create", "--agent", "a", "--expires", ""}, "--expires"},
+		{"tokens create with an odd end", []string{"guard", "tokens", "create", "--agent", "a", "--expires", "never"}, "--expires"},
 		{"tokens revoke unknown", []string{"guard", "tokens", "revoke", "tok_nope"}, "no access token"},
 	}
 	for _, tt := range tests {
@@ -134,6 +141,44 @@ func TestGuardTokensCLI(t *testing.T) {
 	}
 	if out, _, _ := grdRun(t, "guard", "tokens", "list"); !strings.Contains(out, "Revoked") {
 		t.Fatalf("list after revoke: %s", out)
+	}
+}
+
+// The list shows when each token ends, and says so before it does.
+func TestREQ_GRD018_TokensCLIShowsTheEnd(t *testing.T) {
+	grdSetup(t)
+	end := time.Now().Add(30 * 24 * time.Hour).Format("2006-01-02")
+	out, errOut, code := grdRun(t, "guard", "tokens", "create", "--agent", "month-bot")
+	if code != 0 || !strings.Contains(out, end) {
+		t.Fatalf("create: %d %s %s; want the end %s", code, out, errOut, end)
+	}
+	if out, _, _ := grdRun(t, "guard", "tokens"); !strings.Contains(out, "ENDS") || !strings.Contains(out, end) || strings.Contains(out, "Ends soon") {
+		t.Fatalf("list: %s", out)
+	}
+	if out, errOut, code := grdRun(t, "guard", "tokens", "create", "--agent", "week-bot", "--expires", "3d"); code != 0 {
+		t.Fatalf("create: %d %s %s", code, out, errOut)
+	}
+	db, err := store.OpenDefault(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{
+		`INSERT INTO guard_gateway_tokens(id,hash,agent,created_by,created_at) VALUES('tok_old','x','old-bot','alice','2026-01-01T00:00:00.000000000Z')`,
+		`INSERT INTO guard_gateway_tokens(id,hash,agent,created_by,created_at,expires_at) VALUES('tok_done','y','done-bot','alice','2026-01-01T00:00:00.000000000Z','2026-01-31T00:00:00.000000000Z')`,
+	} {
+		if _, err := db.ExecContext(context.Background(), q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	db.Close()
+	out, _, _ = grdRun(t, "guard", "tokens")
+	for agent, want := range map[string]string{"month-bot": "Active", "week-bot": "Ends soon", "old-bot": "No end", "done-bot": "Ended"} {
+		if !regexp.MustCompile(agent + ` .*` + want).MatchString(out) {
+			t.Errorf("%s: no %q in\n%s", agent, want, out)
+		}
+	}
+	if !strings.Contains(out, "week-bot") || !strings.Contains(out, "create a new one") {
+		t.Errorf("no warning in\n%s", out)
 	}
 }
 

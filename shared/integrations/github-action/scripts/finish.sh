@@ -22,7 +22,7 @@ case "$code" in
     exit 1
     ;;
   4)
-    printf '::error title=Kestiro::The scan finished only in part; its results are incomplete.\n' >&2
+    printf '::error title=Kestiro::The scan finished only in part; its results are incomplete. The log of the scan step says what is missing.\n' >&2
     exit 4
     ;;
   *) exit "$code" ;;

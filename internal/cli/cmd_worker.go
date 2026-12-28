@@ -32,6 +32,10 @@ one in fresh isolation (a new folder, a new container or virtual machine, no
 network, no credentials from this server). The repository token a customer
 gives for a job is used only to clone, outside the isolation.
 
+For a message in a thread it reads the clone, asks the AI model through
+Kestiro Cloud and sends back an answer and, if the person allowed it, a
+drafted change. The scan runs in fresh isolation like any other job.
+
 It stops taking jobs on SIGTERM or Ctrl-C, lets running jobs finish for the
 grace period, then stops them and hands them back to the queue.`,
 		Example: `  kestiro worker --cloud-url https://api.kestiro.io --state-dir /var/lib/kestiro-worker \

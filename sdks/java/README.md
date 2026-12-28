@@ -10,12 +10,14 @@ kestiro runtime receiver
 kestiro runtime apps add shop --language java
 ```
 
-The second command prints two settings. Set them, and start the app with one more flag. The code does not change:
+The second command prints two settings. Set them, and start the app with one more flag. The code does not change. The library
+is not on Maven Central; it is built from the source of Kestiro, put beside your app:
 
 ```sh
-mvn -f sdks/java package
+git clone --depth 1 https://github.com/codefreex/kestiro ../kestiro
+mvn -f ../kestiro/sdks/java package
 export KESTIRO_APP_URL=... KESTIRO_APP_TOKEN=...
-java -javaagent:sdks/java/target/kestiro-protect.jar -jar app.jar
+java -javaagent:../kestiro/sdks/java/target/kestiro-protect.jar -jar app.jar
 ```
 
 ## How it decides

@@ -70,7 +70,7 @@ func (s *Server) auth(next http.Handler) http.Handler {
 		id, ok := s.Auth.Authenticate(r.Context(), secret)
 		if !ok {
 			w.Header().Set("WWW-Authenticate", `Bearer realm="kestiro-guard", error="invalid_token"`)
-			writeProblem(w, http.StatusUnauthorized, "Access token not accepted", "The access token is unknown or was revoked.", "unauthorized")
+			writeProblem(w, http.StatusUnauthorized, "Access token not accepted", "The access token is unknown, has ended or was revoked.", "unauthorized")
 			return
 		}
 		ctx := WithIdentity(r.Context(), id)

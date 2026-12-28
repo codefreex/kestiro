@@ -1,6 +1,8 @@
-dist/
-release/
+/dist/
+/release/
+web/*/dist/
 node_modules/
+*.tsbuildinfo
 *.exe
 *.test
 coverage.out

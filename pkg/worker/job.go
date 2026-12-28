@@ -31,6 +31,8 @@ type jobLog struct {
 	ctx context.Context
 	job string
 	tok string
+	// events also gets the worker's own lines when the job answers a thread.
+	events *threadEvents
 }
 
 func (l *jobLog) send(lines []wire.LogLine) {
@@ -44,7 +46,12 @@ func (l *jobLog) send(lines []wire.LogLine) {
 	}
 }
 
-func (l *jobLog) worker(msg string) { l.send([]wire.LogLine{{Stream: "worker", Text: msg}}) }
+func (l *jobLog) worker(msg string) {
+	l.send([]wire.LogLine{{Stream: "worker", Text: msg}})
+	if l.events != nil {
+		l.events.add(wire.ThreadEvent{Kind: wire.EventWorking, Text: msg})
+	}
+}
 
 func (l *jobLog) output(stream string, b []byte) {
 	if len(b) == 0 {
@@ -83,6 +90,9 @@ func (w *Worker) runJob(ctx context.Context, c *wire.ClaimResponse) {
 	}
 	jctx, jcancel := context.WithCancelCause(ctx)
 	defer jcancel(nil)
+	if job.Kind == wire.KindThread {
+		lg.events = newThreadEvents(jctx, w, job.ID, tok, dir)
+	}
 	reason := make(chan string, 1)
 	watchDone := make(chan struct{})
 	go func() {
@@ -114,7 +124,7 @@ func (w *Worker) runJob(ctx context.Context, c *wire.ClaimResponse) {
 	cause := context.Cause(jctx)
 	switch {
 	case errors.Is(cause, errShutdown), errors.Is(cause, errRevoked):
-		if err := w.api.release(report, job.ID, tok); err != nil {
+		if err := again(func() error { return w.api.release(report, job.ID, tok) }); err != nil {
 			log.Warn("handing the job back failed", "error", err.Error())
 		}
 		log.Info("job handed back to the queue")
@@ -146,19 +156,23 @@ func failed(outcome, msg string) wire.ResultRequest {
 }
 
 func (w *Worker) post(ctx context.Context, log interface{ Warn(string, ...any) }, job, tok string, res wire.ResultRequest) {
-	var err error
-	for i := range 3 {
-		if err = w.api.result(ctx, job, tok, res); err == nil {
-			w.cfg.Log.Info("job finished", "job", job, "status", res.Status, "outcome", res.Outcome)
-			return
-		}
-		var ae *APIError
-		if errors.As(err, &ae) && ae.Status < 500 {
-			break
-		}
-		time.Sleep(time.Duration(i+1) * time.Second)
+	if err := again(func() error { return w.api.result(ctx, job, tok, res) }); err != nil {
+		log.Warn("reporting the result failed", "error", err.Error())
+		return
 	}
-	log.Warn("reporting the result failed", "error", err.Error())
+	w.cfg.Log.Info("job finished", "job", job, "status", res.Status, "outcome", res.Outcome)
+}
+
+// again sends a job's last report up to four times while Kestiro Cloud is
+// busy or out of reach.
+func again(send func() error) error {
+	for wait := time.Second; ; wait *= 2 {
+		err := send()
+		if err == nil || !passing(err) || wait > 4*time.Second {
+			return err
+		}
+		time.Sleep(wait)
+	}
 }
 
 func allowedClone(raw string, hosts []string) bool {
@@ -230,14 +244,11 @@ func sha256hex(s string) string {
 // purposes a hosted job may ask for: all untrusted.
 var purposes = map[string]sandbox.Purpose{"verify": sandbox.PurposeVerify, "fix": sandbox.PurposeFix, "exploit": sandbox.PurposeExploit}
 
-// execute prepares the job folder, runs the job in a fresh sandbox and
-// builds the result.
-func (w *Worker) execute(ctx context.Context, job wire.Job, tok, dir string, lg *jobLog) (out wire.ResultRequest) {
-	purpose, ok := purposes[job.Purpose]
-	if !ok {
+// execute prepares the job folder, runs the job and builds the result.
+func (w *Worker) execute(ctx context.Context, job wire.Job, tok, dir string, lg *jobLog) wire.ResultRequest {
+	if _, ok := purposes[job.Purpose]; !ok {
 		return failed(wire.OutcomeError, "The job asked for an unknown kind of run; it was not run.")
 	}
-	required := max(job.RequiredIsolation, wire.IsolationContainer)
 	signer, err := evidence.NewSigner()
 	if err != nil {
 		return failed(wire.OutcomeError, "The worker could not create the job's signing key.")
@@ -270,6 +281,19 @@ func (w *Worker) execute(ctx context.Context, job wire.Job, tok, dir string, lg 
 		}
 		lg.worker("Repository ownership confirmed at commit " + commit + ".")
 	}
+	if job.Kind == wire.KindThread {
+		return w.answerThread(ctx, job, tok, src, commit, lg, func(ctx context.Context, scan wire.Job) wire.ResultRequest {
+			return w.runIsolated(ctx, scan, src, commit, dir, signer, lg)
+		})
+	}
+	return w.runIsolated(ctx, job, src, commit, dir, signer, lg)
+}
+
+// runIsolated runs one job in a fresh sandbox and builds the result. src is
+// the checked clone, or empty for a job without a repository.
+func (w *Worker) runIsolated(ctx context.Context, job wire.Job, src, commit, dir string, signer *evidence.Signer, lg *jobLog) (out wire.ResultRequest) {
+	purpose := purposes[job.Purpose]
+	required := max(job.RequiredIsolation, wire.IsolationContainer)
 	timeout := time.Duration(job.TimeoutSeconds) * time.Second
 	if dl, ok := ctx.Deadline(); ok {
 		timeout = min(timeout, time.Until(dl)-5*time.Second)

@@ -37,8 +37,8 @@ export function ScoreBlock({ f }: { f: FindingDetail }) {
             <li key={`${p.name}-${i}`} className="grid grid-cols-[1fr_auto] gap-x-3 text-body-sm">
               <span className={cn("min-w-0 break-words", p.holds ? "text-text" : "text-text-2")}>{p.detail || p.name}</span>
               <span className={cn("font-mono text-[12px] tabular-nums", p.holds ? "text-text" : "text-text-2")}>{p.holds ? (i === 0 ? round(p.effect) : signed(p.effect)) : "0"}</span>
-              <span aria-hidden className="col-span-2 h-1 overflow-hidden rounded-full bg-surface-2">
-                <span className="block h-full rounded-full bg-accent motion-safe:transition-[width] motion-safe:duration-500" style={{ width: grown && p.holds ? `${Math.min(100, Math.max(0, p.effect * 10))}%` : 0, transitionDelay: `${i * 60}ms` }} />
+              <span aria-hidden className="col-span-2 h-1 overflow-hidden rounded-full bg-hover">
+                <span className="block h-full rounded-full bg-primary motion-safe:transition-[width] motion-safe:duration-500" style={{ width: grown && p.holds ? `${Math.min(100, Math.max(0, p.effect * 10))}%` : 0, transitionDelay: `${i * 60}ms` }} />
               </span>
             </li>
           ))}

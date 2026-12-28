@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/codefreex/kestiro/pkg/core"
 	"github.com/codefreex/kestiro/pkg/guard/policy"
 )
 
@@ -84,7 +85,7 @@ func SaveAgentMode(p Paths, agent string, mode policy.Mode) error {
 	if err := os.WriteFile(tmp, append(b, '\n'), 0o600); err != nil {
 		return fmt.Errorf("write agent modes: %w", err)
 	}
-	if err := os.Rename(tmp, AgentModesPath(p)); err != nil {
+	if err := core.ReplaceFile(tmp, AgentModesPath(p)); err != nil {
 		_ = os.Remove(tmp)
 		return fmt.Errorf("write agent modes: %w", err)
 	}

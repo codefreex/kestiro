@@ -10,7 +10,8 @@
 //
 // Subpackages: policy (language, lint, signing), engine (decisions),
 // detect (content detectors), killswitch, recorder (hash-chained sessions),
-// pins (MCP tool pins and shadowing).
+// pins (MCP tool pins and shadowing), watch (checks that look at more than one
+// call), usage (what models used).
 package guard
 
 import (
@@ -33,6 +34,9 @@ import (
 	"github.com/codefreex/kestiro/pkg/guard/pins"
 	"github.com/codefreex/kestiro/pkg/guard/policy"
 	"github.com/codefreex/kestiro/pkg/guard/recorder"
+	"github.com/codefreex/kestiro/pkg/guard/usage"
+	"github.com/codefreex/kestiro/pkg/guard/watch"
+	"github.com/codefreex/kestiro/pkg/router/config"
 	"github.com/codefreex/kestiro/pkg/store"
 )
 
@@ -184,12 +188,17 @@ type Options struct {
 	UnpinnedAction policy.Action
 	// ResultCheck is the optional AI check of tool results (package aicheck).
 	ResultCheck engine.ResultChecker
-	// Measure reads what a model used from the answers that pass through (see
-	// package usage), so limits count real use.
+	// Measure reads what a model used from the answers that pass through, so
+	// limits count real use (default package usage with the prices in the
+	// Kestiro settings).
 	Measure func(*engine.Call, []byte) (engine.Usage, bool)
 	// PolicyReload is how often Watch checks the policy files (default 2s).
 	PolicyReload time.Duration
 }
+
+// learnFromDays is how far back recorded sessions say what an agent normally
+// does.
+const learnFromDays = 14
 
 // Runtime holds a ready Guard for one process.
 type Runtime struct {
@@ -202,6 +211,9 @@ type Runtime struct {
 	Limiter   *engine.Limiter
 	Engine    *engine.Engine
 	Pipeline  *engine.Pipeline
+	// Checks look at more than one call: browser rules, memory, other agents'
+	// changes, made-up ids and unusual behaviour.
+	Checks *watch.Watch
 	// ResultCheck is what Options.ResultCheck was; a gateway's own pipelines
 	// use it too.
 	ResultCheck engine.ResultChecker
@@ -260,11 +272,29 @@ func Open(ctx context.Context, db *store.DB, o Options) (*Runtime, error) {
 		return nil, err
 	}
 	rt.pinSet.Store(snap)
-	rt.Engine = &engine.Engine{PolicyFunc: rt.policy.Load, Kill: ks, Pins: pinView{rt}, Limits: rt.Limiter, UnpinnedAction: o.UnpinnedAction, AgentMode: rt.AgentMode}
+	rt.Checks = watch.New(db)
+	if o.Measure == nil {
+		o.Measure = usage.NewMeter(settings()).Measure
+	}
+	rt.Engine = &engine.Engine{Watchers: []engine.Watcher{rt.Checks}, PolicyFunc: rt.policy.Load, Kill: ks, Pins: pinView{rt}, Limits: rt.Limiter, UnpinnedAction: o.UnpinnedAction, AgentMode: rt.AgentMode}
 	rt.Pipeline = &engine.Pipeline{Engine: rt.Engine, Approvals: rt.Approvals, Recorder: rt.Recorder, Limiter: rt.Limiter,
 		ApprovalWait: o.ApprovalWait, OnEvent: o.OnEvent, ResultCheck: o.ResultCheck, Measure: o.Measure}
 	rt.ResultCheck = o.ResultCheck
 	return rt, nil
+}
+
+// settings reads the Kestiro settings for the prices of models. A file that
+// cannot be read leaves the built-in ones.
+func settings() *config.Config {
+	p, err := config.Path("")
+	if err != nil {
+		return nil
+	}
+	cfg, err := config.Load(p)
+	if err != nil {
+		return nil
+	}
+	return cfg
 }
 
 // Policy returns the policy set in use.
@@ -354,9 +384,22 @@ func (rt *Runtime) applyApprovalValidFor(set *policy.Set) {
 	}
 }
 
-// Watch keeps the kill switch and the policy current until ctx ends.
+// Watch keeps the kill switch and the policy current until ctx ends, and
+// writes what the checks learned about once a second instead of during the
+// calls. It returns when all of that is written.
 func (rt *Runtime) Watch(ctx context.Context) {
 	go rt.Kill.Watch(ctx, 0)
+	var bg sync.WaitGroup
+	defer bg.Wait()
+	bg.Go(func() { rt.Checks.Run(ctx) })
+	learned := false
+	learn := func() {
+		if !learned && watch.LearnsBehaviour(rt.Policy()) {
+			learned = true
+			bg.Go(func() { _, _ = rt.Checks.LearnFromRecords(ctx, learnFromDays) })
+		}
+	}
+	learn()
 	t := time.NewTicker(rt.reload)
 	defer t.Stop()
 	for {
@@ -369,6 +412,7 @@ func (rt *Runtime) Watch(ctx context.Context) {
 			rt.mu.Unlock()
 			if policyStamp(rt.Paths) != old {
 				_ = rt.ReloadPolicy()
+				learn()
 			}
 		}
 	}

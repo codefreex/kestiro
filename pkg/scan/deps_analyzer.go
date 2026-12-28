@@ -20,7 +20,7 @@ var (
 	ruleVulnerable = &Rule{
 		ID: "deps.vulnerable-package", Kind: KindDeps, CWE: "CWE-1395", Severity: core.SevHigh, Precise: true,
 		Title:       "Dependency with a known vulnerability",
-		Description: "A package version in a lockfile has a published security advisory.",
+		Description: "A package version in a lockfile or manifest has a published security advisory.",
 		Remediation: "Upgrade the package to a fixed version and regenerate the lockfile.",
 		CVSS:        cvssNetHigh,
 		Fixture: &Fixture{Path: "package-lock.json",
@@ -78,15 +78,11 @@ var ruleOldGo = &Rule{
 
 // oldGoHit is one finding for the advisories of the standard library whose
 // functions the code does not call by name.
-func oldGoHit(p deps.Package, as []deps.Advisory, imported []string) Hit {
+func oldGoHit(p deps.Package, as []deps.Advisory, fix string, imported []string) Hit {
 	slices.SortStableFunc(as, func(a, b deps.Advisory) int { return b.Severity.Rank() - a.Severity.Rank() })
-	fix := ""
 	var ids, refs []string
 	for _, a := range as {
 		ids = append(ids, a.BestID())
-		if f := a.FixFor(p.Version); f != "" && (fix == "" || deps.Newer(f, fix)) {
-			fix = f
-		}
 		if len(refs) < 6 && len(a.References) > 0 {
 			refs = append(refs, a.References[0])
 		}
@@ -130,29 +126,47 @@ func advisoryCache(rc *runCtx) string {
 	return DefaultCacheDir()
 }
 
-func depsAnalyzer(rc *runCtx) []Hit {
-	var manifests []string
-	for _, f := range rc.files {
-		if deps.IsManifest(f.Rel) && !f.Test {
-			manifests = append(manifests, f.Rel)
+// readsPackages reports whether the packages of a file are checked. Manifests
+// in build output are copies; lock files are read wherever they are.
+func readsPackages(f File) bool {
+	return !f.Test && (deps.IsManifest(f.Rel) || !f.Built && deps.IsPackageFile(f.Rel))
+}
+
+// PackageFiles lists the files of a project whose packages a scan checks.
+func PackageFiles(files []File) []string {
+	var out []string
+	for _, f := range files {
+		if readsPackages(f) {
+			out = append(out, f.Rel)
 		}
 	}
+	return out
+}
+
+// ReadsPackages is the same for one path.
+func ReadsPackages(rel string) bool {
+	return readsPackages(File{Rel: rel, Test: isTestFile(rel), Built: isBuiltPath(rel)})
+}
+
+func depsAnalyzer(rc *runCtx) []Hit {
+	manifests := PackageFiles(rc.files)
 	system := systemHits(rc)
 	if len(manifests) == 0 {
 		return append(append(system, siteHits(rc, nil)...), nameHits(rc, nil)...)
 	}
-	pkgs, notes := deps.Discover(rc.src.fsys, manifests)
-	for _, n := range notes {
+	proj := deps.ReadProjectContext(rc.ctx, rc.src.fsys, manifests)
+	pkgs := proj.Packages
+	if rc.open != "" {
+		proj.Open = slices.DeleteFunc(proj.Open, func(o deps.Open) bool { return !rc.reports(o.File) })
+	}
+	for _, n := range proj.Notes() {
 		rc.note("%s", n)
 	}
-	unpinned := 0
-	for _, p := range pkgs {
-		if p.Version == "" {
-			unpinned++
-		}
-	}
-	if unpinned > 0 {
-		rc.note("%d Python requirements have no exact version (==), so they could not be checked for advisories. Pin them or commit a lockfile.", unpinned)
+	// The other packages say how one came in; advisories are only asked for
+	// those of the open file.
+	ask := pkgs
+	if rc.open != "" {
+		ask = slices.DeleteFunc(slices.Clone(pkgs), func(p deps.Package) bool { return !rc.reports(p.File) })
 	}
 	src := rc.opts.Advisories
 	if src == nil {
@@ -160,8 +174,8 @@ func depsAnalyzer(rc *runCtx) []Hit {
 		src = deps.Sources{&deps.OSV{CacheDir: cache, Offline: rc.opts.Offline, HTTP: rc.opts.HTTPClient},
 			&deps.GitHub{CacheDir: cache, Offline: rc.opts.Offline, HTTP: rc.opts.HTTPClient, Token: os.Getenv("GITHUB_TOKEN")}}
 	}
-	rc.progress("Looking up advisories for %d packages", len(pkgs))
-	adv, st, err := src.Lookup(rc.ctx, pkgs)
+	rc.progress("Looking up advisories for %d packages", len(ask))
+	adv, st, err := src.Lookup(rc.ctx, ask)
 	if err != nil {
 		rc.note("Dependency advisories could not be checked: %v", err)
 	}
@@ -171,27 +185,32 @@ func depsAnalyzer(rc *runCtx) []Hit {
 	rc.mu.Lock()
 	rc.packages = append(rc.packages, pkgs...)
 	rc.unchecked += st.Unchecked
+	rc.gaps = proj.Open
 	rc.mu.Unlock()
 
 	var srcFiles []string
 	for _, f := range rc.files {
-		if !f.Test && !f.Built {
+		if !f.Test && !f.Built && len(ask) > 0 {
 			srcFiles = append(srcFiles, f.Rel)
 		}
 	}
 	ix := deps.BuildImportIndex(srcFiles, rc.src.text)
 	graph, installed := deps.NewGraph(pkgs), &deps.Installed{FS: rc.src.fsys}
+	if rc.open != "" && rc.root != "" {
+		installed.FS = os.DirFS(rc.root) // it knows where the links of a package manager lead
+	}
 	for _, m := range manifests {
 		if d := path.Dir(m); d != "." {
 			installed.Dirs = append(installed.Dirs, d)
 		}
 	}
-	old := establishedNames(rc, pkgs)
+	old := establishedNames(rc, ask)
 
 	hits := append(append(system, siteHits(rc, pkgs)...), nameHits(rc, pkgs)...)
 	reported := map[string]bool{}
-	for _, p := range pkgs {
+	for _, p := range ask {
 		var quiet []deps.Advisory
+		fix := deps.FixForAll(p.Version, adv[p.Key()])
 		affected := map[string]bool{}
 		for _, a := range adv[p.Key()] {
 			k := p.File + "|" + p.Name + "|" + a.ID
@@ -209,7 +228,7 @@ func depsAnalyzer(rc *runCtx) []Hit {
 				}
 				continue
 			}
-			hits = append(hits, advisoryHit(p, a, r))
+			hits = append(hits, advisoryHit(p, a, fix, r))
 		}
 		if len(quiet) > 0 {
 			var imported []string
@@ -219,7 +238,7 @@ func depsAnalyzer(rc *runCtx) []Hit {
 				}
 			}
 			slices.Sort(imported)
-			hits = append(hits, oldGoHit(p, quiet, imported))
+			hits = append(hits, oldGoHit(p, quiet, fix, imported))
 		}
 		if look, ok := deps.LookAlike(p.Ecosystem, p.Name); ok && !p.Private && !old[string(p.Ecosystem)+"|"+p.Name] {
 			hits = append(hits, Hit{Rule: ruleTyposquat, File: p.File, Line: p.Line, Snippet: p.Name + "@" + p.Version,
@@ -234,9 +253,11 @@ func depsAnalyzer(rc *runCtx) []Hit {
 	return hits
 }
 
-func advisoryHit(p deps.Package, a deps.Advisory, r deps.Reach) Hit {
+// advisoryHit is the finding for one advisory. fix is the lowest version that
+// closes all the known flaws of the package.
+func advisoryHit(p deps.Package, a deps.Advisory, fix string, r deps.Reach) Hit {
 	h := Hit{Rule: ruleVulnerable, RuleID: a.BestID(), File: p.File, Line: p.Line, Snippet: p.Name + "@" + p.Version,
-		Severity: a.Severity, References: a.References, Confidence: 0.9}
+		Severity: a.Severity, References: a.References, Aliases: deps.OtherNames(a.BestID(), append([]string{a.ID}, a.Aliases...)), Confidence: 0.9}
 	if a.Malicious {
 		h.Rule = ruleMalicious
 		h.RuleID = a.ID
@@ -306,7 +327,15 @@ func advisoryHit(p deps.Package, a deps.Advisory, r deps.Reach) Hit {
 	if a.Malicious {
 		h.Remediation = ruleMalicious.Remediation
 	} else if len(a.Fixed) > 0 {
-		h.Remediation = fmt.Sprintf("Upgrade %s to %s or later, then regenerate %s.", p.Name, a.FixFor(p.Version), filepath.Base(p.File))
+		own := a.FixFor(p.Version)
+		if !deps.Newer(own, p.Version) || !deps.Newer(fix, own) {
+			fix = own
+		}
+		h.Remediation = fmt.Sprintf("Upgrade %s to %s or later, then regenerate %s.", p.Name, fix, filepath.Base(p.File))
+		if !deps.IsManifest(p.File) {
+			h.Remediation = fmt.Sprintf("Upgrade %s to %s or later in %s.", p.Name, fix, filepath.Base(p.File))
+		}
+		h.Remediation += deps.AloneNote(own, fix)
 	} else {
 		h.Remediation = fmt.Sprintf("No fixed version of %s is listed yet. Replace or remove it, or limit how untrusted input reaches it.", p.Name)
 	}

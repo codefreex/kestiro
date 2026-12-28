@@ -238,6 +238,18 @@ func (p *Pipeline) Handle(ctx context.Context, c *Call, fwd Forward) (Outcome, e
 		out.Status, out.UserMessage = StatusError, "Kestiro has no way to run this tool."
 		return p.finish(ctx, c, out, nil, start)
 	}
+	// Checking or waiting can take a while. A stop that came meanwhile counts.
+	if p.Engine.Kill != nil {
+		if entry, stopped := p.Engine.Kill.Stopped(c.AgentID, c.TeamID); stopped {
+			unlock()
+			d.Action, d.WouldBe, d.Enforced, d.Step = policy.Deny, policy.Deny, true, StepKillSwitch
+			d.RuleID, d.Layer, d.Reason, d.Approval = RuleKillSwitch, "built-in", entry.Message(), nil
+			out.Decision, out.Status, out.UserMessage = d, StatusDenied, d.Reason
+			p.Engine.refused(c, &d)
+			p.emit("blocked", c, d, "")
+			return p.finish(ctx, c, out, nil, start)
+		}
+	}
 	switch {
 	case counted:
 	case shared:
@@ -312,25 +324,36 @@ func wouldMask(c *Call, names []string) bool {
 
 // ran tells the watchers that a call is about to run.
 func (e *Engine) ran(c *Call, d *Decision) {
+	if len(e.Watchers) == 0 {
+		return
+	}
+	set := e.watchedSet(c.AgentID)
 	for _, w := range e.Watchers {
 		if r, ok := w.(RunWatcher); ok {
-			r.Ran(c, d, c.Time)
+			r.Ran(c, set, d, c.Time)
 		}
 	}
 }
 
 func (e *Engine) refused(c *Call, d *Decision) {
+	if len(e.Watchers) == 0 {
+		return
+	}
+	set := e.watchedSet(c.AgentID)
 	for _, w := range e.Watchers {
 		if r, ok := w.(RefusedWatcher); ok {
-			r.Refused(c, d, c.Time)
+			r.Refused(c, set, d, c.Time)
 		}
 	}
 }
 
 // saw shows a result to the watchers before the agent gets it.
 func (e *Engine) saw(ctx context.Context, c *Call, result []byte) ([]byte, []Notice) {
+	if len(e.Watchers) == 0 {
+		return result, nil
+	}
 	var out []Notice
-	set := e.policySet(c.AgentID)
+	set := e.watchedSet(c.AgentID)
 	for _, w := range e.Watchers {
 		if r, ok := w.(ResultWatcher); ok {
 			var ns []Notice

@@ -275,7 +275,11 @@ func (w *world) serve(h http.Handler) (string, error) {
 // The shop
 
 func (w *world) shop(ctx context.Context) error {
-	t, err := rewind.Open(ctx, rewind.SQLite, filepath.Join(w.dir, "shop.db"), "shop")
+	file := filepath.Join(w.dir, "shop.db")
+	if err := rewind.CreateSQLite(ctx, file); err != nil {
+		return err
+	}
+	t, err := rewind.Open(ctx, rewind.SQLite, file, "shop")
 	if err != nil {
 		return err
 	}

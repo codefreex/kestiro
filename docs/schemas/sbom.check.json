@@ -35,6 +35,39 @@
         "version"
       ],
       "type": "object"
+    },
+    "deps.Open": {
+      "properties": {
+        "file": {
+          "type": "string"
+        },
+        "indirect_packages_unknown": {
+          "type": "boolean"
+        },
+        "names": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "packages": {
+          "type": "integer"
+        },
+        "problem": {
+          "type": "string"
+        },
+        "what_to_do": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "file",
+        "packages"
+      ],
+      "type": "object"
     }
   },
   "$id": "https://kestiro.io/schemas/cli/sbom.check.json",
@@ -43,6 +76,15 @@
   "properties": {
     "checked": {
       "type": "integer"
+    },
+    "dependencies_not_checked": {
+      "items": {
+        "$ref": "#/$defs/deps.Open"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
     },
     "not_checked": {
       "type": "integer"
@@ -77,6 +119,7 @@
   },
   "required": [
     "checked",
+    "dependencies_not_checked",
     "not_checked",
     "notes",
     "packages",

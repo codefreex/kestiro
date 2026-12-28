@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/codefreex/kestiro/pkg/cloudclient"
+	"github.com/codefreex/kestiro/pkg/core"
 )
 
 // Journal swaps agent MCP config files for the length of a guard run and
@@ -121,7 +121,7 @@ func writeFileAtomic(path string, data []byte, mode os.FileMode) error {
 	if err := os.WriteFile(tmp, data, mode); err != nil {
 		return fmt.Errorf("write %s: %w", path, err)
 	}
-	if err := cloudclient.ReplaceFile(tmp, path); err != nil {
+	if err := core.ReplaceFile(tmp, path); err != nil {
 		os.Remove(tmp)
 		return fmt.Errorf("write %s: %w", path, err)
 	}

@@ -55,7 +55,7 @@ const (
 // mysqlDSN turns a connection URL (mysql://user:password@host:3306/shop) or
 // the Go driver's own form into a driver configuration.
 func mysqlDSN(dsn string) (*mysql.Config, error) {
-	const hint = "the MySQL address is not valid (use mysql://user:password@host:3306/database)"
+	hint := "the MySQL address is not valid (use mysql://user:password@host:3306/database). " + passwordHint(MySQL)
 	c := mysql.NewConfig()
 	low := strings.ToLower(dsn)
 	if strings.HasPrefix(low, "mysql://") || strings.HasPrefix(low, "mariadb://") {

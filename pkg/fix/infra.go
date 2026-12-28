@@ -21,6 +21,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"github.com/codefreex/kestiro/pkg/redact"
+	"github.com/codefreex/kestiro/pkg/safeyaml"
 	"github.com/codefreex/kestiro/pkg/sandbox"
 	"github.com/codefreex/kestiro/pkg/verify"
 )
@@ -75,6 +76,9 @@ func isTerraform(f string) bool {
 // template does not: it is no YAML before Helm has filled it in.
 func isKubernetes(data []byte) bool {
 	if bytes.Contains(data, []byte("{{")) {
+		return false
+	}
+	if safeyaml.Check(data) != nil {
 		return false
 	}
 	dec := yaml.NewDecoder(bytes.NewReader(data))
@@ -386,6 +390,9 @@ func validateFile(dir, f string) (problem string, checked bool) {
 	ext := strings.ToLower(path.Ext(f))
 	switch {
 	case ext == ".yml" || ext == ".yaml":
+		if err := safeyaml.Check(data); err != nil {
+			return fmt.Sprintf("%s cannot be checked: %v", f, err), true
+		}
 		dec := yaml.NewDecoder(bytes.NewReader(data))
 		for {
 			var v any

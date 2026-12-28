@@ -43,6 +43,7 @@ func init() {
 					gerr = err
 					return
 				}
+				s.watchGuardRuntime(rt)
 				gw = gateway.New(rt, gateway.Options{ApprovalWait: -1, NoCloud: true, Logf: s.logf})
 				go func() { <-s.runCtx.Done(); gw.Close() }()
 			})

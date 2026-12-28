@@ -15,7 +15,11 @@ func sqliteOpen(t *testing.T) OpenFunc {
 	n, dir := 0, t.TempDir()
 	return func(ctx context.Context) (*rewind.Target, func(), error) {
 		n++
-		tg, err := rewind.Open(ctx, rewind.SQLite, filepath.Join(dir, fmt.Sprintf("b%d.db", n)), "bench")
+		file := filepath.Join(dir, fmt.Sprintf("b%d.db", n))
+		if err := rewind.CreateSQLite(ctx, file); err != nil {
+			return nil, nil, err
+		}
+		tg, err := rewind.Open(ctx, rewind.SQLite, file, "bench")
 		if err != nil {
 			return nil, nil, err
 		}

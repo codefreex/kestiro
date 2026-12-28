@@ -20,6 +20,7 @@ import (
 	"text/template"
 	"time"
 
+	"github.com/codefreex/kestiro/pkg/safeyaml"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -265,12 +266,12 @@ func helmFuncs(r *helmRender) map[string]any {
 	def("toYaml toYamlPretty mustToYaml", 1, func(a []any) any { return hYAML(a[0]) })
 	def("fromYaml", 1, func(a []any) any {
 		m := map[string]any{}
-		_ = yaml.Unmarshal([]byte(hStr(a[0])), &m)
+		_ = safeyaml.Unmarshal([]byte(hStr(a[0])), &m)
 		return m
 	})
 	def("fromYamlArray", 1, func(a []any) any {
 		var l []any
-		_ = yaml.Unmarshal([]byte(hStr(a[0])), &l)
+		_ = safeyaml.Unmarshal([]byte(hStr(a[0])), &l)
 		return l
 	})
 	def("toJson mustToJson toRawJson mustToRawJson toPrettyJson mustToPrettyJson", 1, func(a []any) any {

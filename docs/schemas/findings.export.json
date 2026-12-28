@@ -355,6 +355,9 @@
         "title": {
           "type": "string"
         },
+        "traced": {
+          "type": "boolean"
+        },
         "uid": {
           "type": "string"
         },

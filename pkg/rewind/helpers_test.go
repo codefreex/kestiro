@@ -213,7 +213,7 @@ func TestREQ_REC002_HelperLibraries(t *testing.T) {
 				defer os.RemoveAll(dir)
 			}
 			file := filepath.Join(dir, "shop.db")
-			lite, err := Open(context.Background(), SQLite, file, "shop")
+			lite, err := Open(context.Background(), SQLite, newFile(t, file), "shop")
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -476,6 +476,29 @@ func TestParseStore(t *testing.T) {
 	}
 }
 
+// TestREQ_FIX017_NewValueStaysWhole: a new value can hold the ID of the old
+// key by chance. Only the ID beside the value changes, never the value itself.
+func TestREQ_FIX017_NewValueStaysWhole(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "app.env")
+	before := "KEY_ID=old\nKEY=SECRETone\n"
+	if err := os.WriteFile(path, []byte(before), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	old, nc := Credential{ID: "old", Value: "SECRETone"}, Credential{ID: "new", Value: "xoldynewz"}
+	store := &FileStore{Path: path}
+	for _, step := range []struct {
+		do   func(context.Context, Credential, Credential) error
+		want string
+	}{{store.Replace, "KEY_ID=new\nKEY=xoldynewz\n"}, {store.Restore, before}} {
+		if err := step.do(context.Background(), old, nc); err != nil {
+			t.Fatal(err)
+		}
+		if b, _ := os.ReadFile(path); string(b) != step.want {
+			t.Errorf("file = %q, want %q", b, step.want)
+		}
+	}
+}
+
 func TestGitHubActionsStoreUsesStdin(t *testing.T) {
 	var calls []string
 	s := &GitHubActionsStore{Repo: "acme/shop", Secret: "S", IDSecret: "I", Exec: func(_ context.Context, stdin string, args ...string) error {

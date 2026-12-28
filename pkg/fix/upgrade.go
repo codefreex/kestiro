@@ -133,8 +133,20 @@ func planUpgrade(root string, f *findings.Finding, to string) *Upgrade {
 	}
 	u := &Upgrade{Ecosystem: df.Package.Ecosystem, Name: df.Package.Name, From: from, To: to, Breaking: Breaking(from, to), Dir: dir, Pins: map[string]string{}}
 	p := &planner{root: root, file: f.Location.File, dir: dir, u: u, copies: copies, lang: verify.DetectLang(root, f.Location.File), changed: map[string]string{}}
+	if p.catalog() {
+		p.dir = path.Dir(p.dir) // the build is next to gradle/libs.versions.toml
+		if p.dir == "." {
+			p.dir = ""
+		}
+	}
 	if !p.plan() {
 		return nil
+	}
+	if !deps.IsManifest(p.file) { // no lock file to write again
+		if !u.Direct {
+			return nil
+		}
+		u.Refresh, u.Pins, u.Files = "", nil, nil
 	}
 	for _, name := range sortedKeys(p.changed) {
 		if old := p.read(name); old != p.changed[name] {
@@ -161,7 +173,7 @@ func vulnerable(root string, f *findings.Finding, df verify.DependencyFacts) []s
 	pkgs, _ := deps.Discover(os.DirFS(root), []string{f.Location.File})
 	var out []string
 	for _, p := range pkgs {
-		if p.Name == df.Package.Name && !slices.Contains(out, p.Version) && df.HasFlaw(p.Version) {
+		if p.Version != "" && deps.SameName(p.Ecosystem, p.Name, df.Package.Name) && !slices.Contains(out, p.Version) && df.HasFlaw(p.Version) {
 			out = append(out, p.Version)
 		}
 	}

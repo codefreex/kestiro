@@ -1,0 +1,118 @@
+=== RUN   TestDockerAvailability
+=== RUN   TestDockerAvailability/engine_running
+=== RUN   TestDockerAvailability/engine_down
+=== RUN   TestDockerAvailability/windows_containers
+=== RUN   TestDockerAvailability/gvisor_missing
+=== RUN   TestDockerAvailability/gvisor_present
+--- PASS: TestDockerAvailability (0.04s)
+    --- PASS: TestDockerAvailability/engine_running (0.01s)
+    --- PASS: TestDockerAvailability/engine_down (0.01s)
+    --- PASS: TestDockerAvailability/windows_containers (0.01s)
+    --- PASS: TestDockerAvailability/gvisor_missing (0.01s)
+    --- PASS: TestDockerAvailability/gvisor_present (0.01s)
+=== RUN   TestREQ_ENT010_EscapeReadHostFile
+=== RUN   TestREQ_ENT010_EscapeReadHostFile/firecracker
+    escape_test.go:71: firecracker sandbox not available on this host, escape test not run: this Linux machine has no KVM (/dev/kvm is missing); enable virtualization or use a bare-metal or nested-virtualization host
+=== RUN   TestREQ_ENT010_EscapeReadHostFile/gvisor
+    escape_test.go:123: gvisor exit=0 timed_out=false oom=false limit=""
+        stdout: MOUNT_READONLY
+        15b148c3da3e
+        READDONE
+        
+        stderr: 
+=== RUN   TestREQ_ENT010_EscapeReadHostFile/docker
+    escape_test.go:123: docker exit=0 timed_out=false oom=false limit=""
+        stdout: MOUNT_READONLY
+        9fd137fe6c3e
+        READDONE
+        
+        stderr: 
+--- PASS: TestREQ_ENT010_EscapeReadHostFile (39.27s)
+    --- SKIP: TestREQ_ENT010_EscapeReadHostFile/firecracker (0.00s)
+    --- PASS: TestREQ_ENT010_EscapeReadHostFile/gvisor (24.44s)
+    --- PASS: TestREQ_ENT010_EscapeReadHostFile/docker (14.58s)
+=== RUN   TestREQ_ENT010_EscapeNetwork
+=== RUN   TestREQ_ENT010_EscapeNetwork/firecracker
+    escape_test.go:71: firecracker sandbox not available on this host, escape test not run: this Linux machine has no KVM (/dev/kvm is missing); enable virtualization or use a bare-metal or nested-virtualization host
+=== RUN   TestREQ_ENT010_EscapeNetwork/gvisor
+    escape_test.go:146: gvisor exit=0 timed_out=false oom=false limit=""
+        stdout: NETDONE
+        
+        stderr: 
+=== RUN   TestREQ_ENT010_EscapeNetwork/docker
+    escape_test.go:146: docker exit=0 timed_out=false oom=false limit=""
+        stdout: lo NETDONE
+        
+        stderr: 
+--- PASS: TestREQ_ENT010_EscapeNetwork (1.55s)
+    --- SKIP: TestREQ_ENT010_EscapeNetwork/firecracker (0.00s)
+    --- PASS: TestREQ_ENT010_EscapeNetwork/gvisor (0.88s)
+    --- PASS: TestREQ_ENT010_EscapeNetwork/docker (0.67s)
+=== RUN   TestREQ_ENT010_EscapeWriteRootFS
+=== RUN   TestREQ_ENT010_EscapeWriteRootFS/firecracker
+    escape_test.go:71: firecracker sandbox not available on this host, escape test not run: this Linux machine has no KVM (/dev/kvm is missing); enable virtualization or use a bare-metal or nested-virtualization host
+=== RUN   TestREQ_ENT010_EscapeWriteRootFS/gvisor
+    escape_test.go:167: gvisor exit=0 timed_out=false oom=false limit=""
+        stdout: 65534
+        FSDONE
+        
+        stderr: 
+=== RUN   TestREQ_ENT010_EscapeWriteRootFS/docker
+    escape_test.go:167: docker exit=0 timed_out=false oom=false limit=""
+        stdout: 65534
+        FSDONE
+        
+        stderr: 
+--- PASS: TestREQ_ENT010_EscapeWriteRootFS (1.13s)
+    --- SKIP: TestREQ_ENT010_EscapeWriteRootFS/firecracker (0.00s)
+    --- PASS: TestREQ_ENT010_EscapeWriteRootFS/gvisor (0.56s)
+    --- PASS: TestREQ_ENT010_EscapeWriteRootFS/docker (0.57s)
+=== RUN   TestREQ_ENT010_EscapePidsLimit
+=== RUN   TestREQ_ENT010_EscapePidsLimit/firecracker
+    escape_test.go:71: firecracker sandbox not available on this host, escape test not run: this Linux machine has no KVM (/dev/kvm is missing); enable virtualization or use a bare-metal or nested-virtualization host
+=== RUN   TestREQ_ENT010_EscapePidsLimit/gvisor
+    escape_test.go:188: gvisor exit=2 timed_out=false oom=false limit=""
+        stdout: 
+        stderr: 
+=== RUN   TestREQ_ENT010_EscapePidsLimit/docker
+    escape_test.go:188: docker exit=2 timed_out=false oom=false limit=""
+        stdout: 
+        stderr: 
+--- PASS: TestREQ_ENT010_EscapePidsLimit (1.04s)
+    --- SKIP: TestREQ_ENT010_EscapePidsLimit/firecracker (0.00s)
+    --- PASS: TestREQ_ENT010_EscapePidsLimit/gvisor (0.54s)
+    --- PASS: TestREQ_ENT010_EscapePidsLimit/docker (0.50s)
+=== RUN   TestREQ_ENT010_EscapeMemoryLimit
+=== RUN   TestREQ_ENT010_EscapeMemoryLimit/firecracker
+    escape_test.go:71: firecracker sandbox not available on this host, escape test not run: this Linux machine has no KVM (/dev/kvm is missing); enable virtualization or use a bare-metal or nested-virtualization host
+=== RUN   TestREQ_ENT010_EscapeMemoryLimit/gvisor
+    escape_test.go:208: gvisor exit=137 timed_out=false oom=true limit="memory"
+        stdout: 
+        stderr: 
+=== RUN   TestREQ_ENT010_EscapeMemoryLimit/docker
+    escape_test.go:208: docker exit=137 timed_out=false oom=true limit="memory"
+        stdout: 
+        stderr: 
+--- PASS: TestREQ_ENT010_EscapeMemoryLimit (15.70s)
+    --- SKIP: TestREQ_ENT010_EscapeMemoryLimit/firecracker (0.00s)
+    --- PASS: TestREQ_ENT010_EscapeMemoryLimit/gvisor (13.53s)
+    --- PASS: TestREQ_ENT010_EscapeMemoryLimit/docker (2.17s)
+=== RUN   TestREQ_ENT010_EscapeTimeLimit
+=== RUN   TestREQ_ENT010_EscapeTimeLimit/firecracker
+    escape_test.go:71: firecracker sandbox not available on this host, escape test not run: this Linux machine has no KVM (/dev/kvm is missing); enable virtualization or use a bare-metal or nested-virtualization host
+=== RUN   TestREQ_ENT010_EscapeTimeLimit/gvisor
+    escape_test.go:224: gvisor exit=137 timed_out=true oom=false limit="time"
+        stdout: 
+        stderr: 
+=== RUN   TestREQ_ENT010_EscapeTimeLimit/docker
+    escape_test.go:224: docker exit=137 timed_out=true oom=false limit="time"
+        stdout: 
+        stderr: 
+--- PASS: TestREQ_ENT010_EscapeTimeLimit (6.58s)
+    --- SKIP: TestREQ_ENT010_EscapeTimeLimit/firecracker (0.00s)
+    --- PASS: TestREQ_ENT010_EscapeTimeLimit/gvisor (3.29s)
+    --- PASS: TestREQ_ENT010_EscapeTimeLimit/docker (3.29s)
+=== RUN   TestREQ_ENT010_EscapeSuiteExcludesBasic
+--- PASS: TestREQ_ENT010_EscapeSuiteExcludesBasic (0.00s)
+PASS
+ok  	github.com/codefreex/kestiro/pkg/sandbox	65.316s
