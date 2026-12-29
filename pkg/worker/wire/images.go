@@ -13,7 +13,7 @@ const ImageOff = "off"
 // KestiroImage is the released Kestiro CLI as a container image. Scans, the
 // benchmark and the scan of a thread run in it. A release changes it: see
 // docs/reference in the main project ("Container image" workflow).
-const KestiroImage = "ghcr.io/codefreex/kestiro:0.1.0@sha256:fe279957331808aaec02fb36989204765c2de4c20a0ed7c63c42f20d9618d64f"
+const KestiroImage = "ghcr.io/codefreex/kestiro:0.1.1@sha256:14a4f7d185a70a7d9aa10819ee810f7cc866de9d2659bde90bc4deacbfc567e8"
 
 // Images with the tools of one language, for proof tests: the official images,
 // pinned, so a proof runs in the same image on every server.

@@ -25,7 +25,7 @@ jobs:
           fetch-depth: 0            # needed for diff-base
       - uses: codefreex/kestiro/integrations/github-action@<commit-sha>
         with:
-          version: "0.1.0"
+          version: "0.1.1"
           fail-on: high
           pr-review: true
           pr-review-max: 50
@@ -38,7 +38,7 @@ Pin the Action itself to a full commit SHA, not a branch or tag.
 
 | Input | Default | What it does |
 | --- | --- | --- |
-| `version` | `0.1.0` | Kestiro release to install. Required. `latest` is refused, so every run installs the same checked build. Raise it when you upgrade. |
+| `version` | `0.1.1` | Kestiro release to install. Required. `latest` is refused, so every run installs the same checked build. Raise it when you upgrade. |
 | `public-key` | Kestiro's release key | Base64 Ed25519 public key that must have signed the release. Without a good signature nothing is installed. Change it only for a release you signed yourself; the log then says so. |
 | `release-url` | empty | Release folder to download from instead of GitHub releases (a mirror). Must use https. |
 | `mode` | `scan` | `scan` (code, secrets, dependencies, config, CI, AI), `sbom` (writes a CycloneDX SBOM and checks dependencies and licenses) or `mcp-audit` (the repository's MCP server and AI agent settings). |
