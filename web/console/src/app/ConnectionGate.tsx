@@ -88,7 +88,7 @@ export function AuthRequiredScreen({ reason }: { reason?: string }) {
         reason ??
         "For your safety, this console only opens from the one-time link Kestiro prints in your terminal. Run the command below and open the link it shows."
       }
-      logo={<KestiroLogo variant="lockup" size={26} />}
+      logo={<KestiroLogo />}
       actions={<ThemeToggle />}
     >
       <CodeBlock code="kestiro ui" language="shell" compact label="Get a new link" />

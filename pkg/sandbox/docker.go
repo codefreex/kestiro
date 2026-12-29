@@ -748,7 +748,7 @@ func (p dockerPlan) hardened(spec Spec, files int) []string {
 		"--memory", mem,
 		"--memory-swap", mem, // no swap beyond the memory limit
 		"--cpus", strconv.FormatFloat(spec.CPUs, 'f', -1, 64),
-		"--tmpfs", fmt.Sprintf("/tmp:rw,nosuid,nodev,noexec,size=%d", int64(DefaultTmpfsBytes)),
+		"--tmpfs", fmt.Sprintf("/tmp:rw,nosuid,nodev,noexec,mode=1777,size=%d", int64(DefaultTmpfsBytes)),
 		"--user", p.user,
 		"--ipc", "private",
 		"--ulimit", "core=0",

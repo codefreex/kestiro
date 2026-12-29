@@ -150,13 +150,17 @@ func (t *threadRun) begin(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	found, err := t.lookUp(ctx)
+	if err != nil {
+		return err
+	}
 	t.messages = []threadMessage{{role: "system", text: t.rules()}}
 	last := len(t.task.Messages) - 1
 	for i, m := range t.task.Messages {
 		text := t.events.clean(m.Text)
 		switch {
 		case i == last:
-			t.tell(text+draftNote, "")
+			t.tell(text+draftNote+found, "")
 		case m.Role == wire.RoleKestiro:
 			b, _ := json.Marshal(threadReply{Say: text})
 			t.messages = append(t.messages, threadMessage{role: "assistant", text: string(b), short: `{"say":"(an earlier answer, left out here to save room)"}`})

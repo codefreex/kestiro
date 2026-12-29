@@ -232,7 +232,7 @@ export function TaskFindings({ detail }: { detail: MissionDetail }) {
     <ul className="flex flex-col gap-1.5" aria-label="Findings from this thread">
       {detail.findings.map((f) => (
         <li key={f.id} className="flex flex-wrap items-center gap-2 rounded-control border border-border-1 bg-card px-2 py-1.5">
-          <Link to={`/findings/${f.id}`} className="font-mono text-body-sm text-link hover:underline">
+          <Link to={`/findings/${encodeURIComponent(`${f.id}@${detail.project_id}`)}`} className="font-mono text-body-sm text-link hover:underline">
             {f.id}
           </Link>
           <span className="min-w-0 flex-1 truncate text-body-sm text-text">{f.title}</span>

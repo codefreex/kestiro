@@ -71,6 +71,13 @@ func TestEvents_RecordsWhatFinishedBeforeTheConsole(t *testing.T) {
 // not one event per call and not none at all.
 func TestEvents_GuardChecksFromAnotherProcessAreBatched(t *testing.T) {
 	e := newTestEnv(t, func(o *Options) { o.WatchInterval = 20 * time.Millisecond })
+	// The environment recorded a call that was let through. On a fast computer
+	// the calls below would still belong to its burst, so let that one end.
+	for end := time.Now().Add(8 * time.Second); len(eventsAbout(allEvents(t, e), "guard.checked", e.sessionID)) == 0; time.Sleep(50 * time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatal("no event for the call that the environment recorded")
+		}
+	}
 	rec := recorder.New(e.db)
 	var last int64
 	for i := 0; i < 3; i++ {

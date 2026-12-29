@@ -33,7 +33,7 @@ You can also use threads in the local console: `kestiro ui`.
 
 ## Ask in Kestiro Cloud
 
-Open **New thread** and choose **Ask**. You can attach a finding, an approval or an agent session. Your message and a summary of what you attached go to the model that you choose. Answers are advice.
+Open **New thread** and choose **Ask**. You can attach a finding, an approval or an agent session. Your message and a summary of what you attached go to the model that you choose. The findings, notes and [skills](https://kestiro.io/docs/skills-and-memory) that fit your question go along too, unless you turn **Memory** off, and the answer lists them. Answers are advice.
 
 Ask uses your organization's [AI credits](ai-credits.md). On a server without AI credits the page says so and shows what works in the meantime.
 
@@ -41,7 +41,7 @@ These threads stay in the browser tab until you close it. To find them again, sa
 
 ## On Kestiro's servers
 
-Open **New thread** and choose **Work on a repository**. The repository belongs to a project and must be [shown to be yours](https://kestiro.io/docs/hosted-runs). Each message starts one run in a new, isolated space. Kestiro can list and read files, search the code, run a scan and draft a change.
+Open **New thread** and choose **Work on a repository**. The repository belongs to a project (add one under **Projects**) and must be [shown to be yours](https://kestiro.io/docs/hosted-runs). Each message starts one run in a new, isolated space. Kestiro can list and read files, search the code, run a scan and draft a change. What it did, the findings and the drafted change are in the panel next to the conversation.
 
 For a private repository, enter a token that can read it. You enter it again for each message, because Kestiro does not keep it. The model never sees it.
 

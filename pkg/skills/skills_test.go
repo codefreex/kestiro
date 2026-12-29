@@ -279,3 +279,22 @@ func TestSkillFromARepositoryWithSHA256(t *testing.T) {
 		t.Fatalf("installed %+v", s)
 	}
 }
+
+// A server offers the skills of this build without a store.
+func TestListShippedReadsEverySkillOfTheBuild(t *testing.T) {
+	list, err := ListShipped()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(list) == 0 {
+		t.Fatal("no skill comes with this build")
+	}
+	for i, s := range list {
+		if s.ID == "" || s.Meta.Name == "" || s.Meta.Description == "" || strings.TrimSpace(s.Text) == "" {
+			t.Errorf("%q is not complete: %+v", s.ID, s.Meta)
+		}
+		if i > 0 && list[i-1].ID >= s.ID {
+			t.Errorf("%s comes after %s", s.ID, list[i-1].ID)
+		}
+	}
+}

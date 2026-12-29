@@ -418,6 +418,28 @@ describe("threads", () => {
     expect(within(referenced).queryByText("Saved")).not.toBeInTheDocument();
   });
 
+  it("opens a finding of the thread's own project in the side panel, and steps to the next one", async () => {
+    const two: MissionDetail["findings"] = [
+      { id: "KST-1", title: "Token compared in non-constant time", severity: "medium", label: "likely", relation: "saved" },
+      { id: "KST-4", title: "Old finding", severity: "low", label: "likely", relation: "referenced" },
+    ];
+    fakeApi(
+      routes({
+        "GET threads/thr_1": { body: detail({ findings: two }) },
+        "GET findings/KST-1%40prj_1": { body: findingDetail({ uid: "fnd_a", id: "KST-1", title: "First one" }) },
+        "GET findings/KST-4%40prj_1": { body: findingDetail({ uid: "fnd_b", id: "KST-4", title: "Second one" }) },
+      }),
+    );
+    renderApp("/threads/thr_1");
+    const saved = await screen.findByRole("list", { name: "Findings saved by this thread" });
+    await userEvent.click(within(saved).getByRole("button", { name: /^Open/ }));
+    const pane = await screen.findByTestId("finding-pane");
+    expect(await within(pane).findByRole("heading", { name: "First one" })).toBeInTheDocument();
+    expect(within(pane).getByText("1 of 2")).toBeInTheDocument();
+    await userEvent.click(within(pane).getByRole("button", { name: "Next finding" }));
+    expect(await screen.findByRole("heading", { name: "Second one" })).toBeInTheDocument();
+  });
+
   it("splits findings by the server's relation, and counts ones without it as references", () => {
     const fs = [
       { id: "A", title: "a", severity: "low", label: "lead", relation: "saved" },

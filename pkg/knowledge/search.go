@@ -183,8 +183,32 @@ func (x *Index) Search(ctx context.Context, q Query) ([]Hit, error) {
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
+	return rank(terms, chunks, totalLen, q.Limit), nil
+}
+
+// Rank finds the docs that fit a text without storing anything, with the same
+// ranking as Search. source names where they come from in the citation ids.
+// The caller masks secrets; Rank does not.
+func Rank(text, source string, kind Kind, docs []Doc, limit int) []Hit {
+	terms := tokenize(text)
+	if len(terms) == 0 {
+		return []Hit{}
+	}
+	chunks := make([]chunkRow, len(docs))
+	total := 0
+	for i, d := range docs {
+		n := len(tokenize(d.Text))
+		chunks[i] = chunkRow{sourceID: source, kind: string(kind), path: d.Path, text: d.Text, subjKind: d.SubjectKind, subjID: d.SubjectID,
+			start: d.LineStart, end: d.LineEnd, tokens: n}
+		total += n
+	}
+	return rank(terms, chunks, total, limit)
+}
+
+// rank scores chunks with BM25 and returns the best first.
+func rank(terms []string, chunks []chunkRow, totalLen, limit int) []Hit {
 	if len(chunks) == 0 {
-		return []Hit{}, nil
+		return []Hit{}
 	}
 	avg := float64(totalLen) / float64(len(chunks))
 	if avg <= 0 {
@@ -235,8 +259,8 @@ func (x *Index) Search(ctx context.Context, q Query) ([]Hit, error) {
 		}
 	}
 	sort.SliceStable(res, func(a, b int) bool { return res[a].score > res[b].score })
-	if len(res) > q.Limit {
-		res = res[:q.Limit]
+	if len(res) > limit {
+		res = res[:limit]
 	}
 	out := make([]Hit, 0, len(res))
 	max := 0.0
@@ -255,5 +279,5 @@ func (x *Index) Search(ctx context.Context, q Query) ([]Hit, error) {
 			SubjectKind: c.subjKind, SubjectID: c.subjID, Suspicious: LooksLikeInstruction(c.text),
 		})
 	}
-	return out, nil
+	return out
 }
