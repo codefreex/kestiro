@@ -20,7 +20,7 @@ inputs:
       The default is the release this Action was written for; raise it when
       you upgrade.
     required: true
-    default: "0.1.0"
+    default: "0.1.1"
   public-key:
     description: >-
       Base64 Ed25519 public key that must have signed the release
