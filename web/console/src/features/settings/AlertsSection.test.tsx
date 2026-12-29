@@ -94,6 +94,7 @@ describe("Settings: alerts", () => {
     const kind = async (name: RegExp) => {
       await userEvent.click(within(sheet).getByRole("combobox", { name: /Kind/ }));
       await userEvent.click(await screen.findByRole("option", { name }));
+      await waitFor(() => expect(screen.queryByRole("option")).toBeNull());
     };
     await kind(/^Slack with buttons/);
     expect(within(sheet).getByLabelText(/^Bot token/)).toBeInTheDocument();
