@@ -249,7 +249,7 @@ type kustomizer struct {
 var (
 	remoteRe     = regexp.MustCompile(`^(?:https?://|git@|ssh://|git::|(?:github|gitlab|bitbucket)\.(?:com|org)[/:])`)
 	remoteRefRe  = regexp.MustCompile(`[?&](?:ref|version)=([^&]+)`)
-	pinnedPathRe = regexp.MustCompile(`/(?:v?\d+\.\d+[\w.\-]*|[0-9a-f]{40})/`)
+	pinnedPathRe = regexp.MustCompile(`/(?:v?\d+\.\d+[\w.\-]*|[0-9a-f]{40}|[0-9a-f]{64})/`)
 )
 
 // own checks the kustomization file itself.

@@ -9,7 +9,7 @@ Usage:
   kestiro extensions add [folder | https-repository] [flags]
 
 Flags:
-      --commit string   the full 40-character commit to pin (required with --git)
+      --commit string   the full commit to pin, 40 or 64 characters (required with --git)
       --git string      https address of a git repository
       --path string     a folder on this machine
       --subdir string   folder inside the repository

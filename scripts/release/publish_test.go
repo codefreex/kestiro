@@ -41,12 +41,19 @@ func TestPublicCommitIsOnlyThatOfACleanPublicCheckout(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("needs git")
 	}
+	// The public repository names its commits with SHA-256.
+	for _, format := range []string{"sha1", "sha256"} {
+		t.Run(format, func(t *testing.T) { publicCommitIn(t, format) })
+	}
+}
+
+func publicCommitIn(t *testing.T, format string) {
 	repo := t.TempDir()
 	module := filepath.Join(repo, "cli")
 	if got := publicCommit(repo); got != "" {
 		t.Errorf("a folder without git: %q", got)
 	}
-	gitIn(t, repo, "init", "-q")
+	gitIn(t, repo, "init", "-q", "--object-format="+format)
 	_ = os.MkdirAll(module, 0o755)
 	_ = os.WriteFile(filepath.Join(module, "a"), []byte("a"), 0o644)
 	gitIn(t, repo, "add", "-A")

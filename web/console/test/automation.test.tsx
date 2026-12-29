@@ -180,7 +180,7 @@ describe("skills", () => {
     await userEvent.type(within(sheet).getByLabelText(/^Repository address/), "https://github.com/acme/skills");
     await userEvent.type(within(sheet).getByLabelText(/^Commit/), "main");
     await userEvent.click(within(sheet).getByRole("button", { name: "Add skill" }));
-    expect(await within(sheet).findByText("Give the full 40-character commit.")).toBeInTheDocument();
+    expect(await within(sheet).findByText("Give the full commit, 40 or 64 characters.")).toBeInTheDocument();
     expect(api.calls.some((c) => c.method === "POST")).toBe(false);
     await userEvent.clear(within(sheet).getByLabelText(/^Commit/));
     await userEvent.type(within(sheet).getByLabelText(/^Commit/), "0123456789abcdef0123456789abcdef01234567");

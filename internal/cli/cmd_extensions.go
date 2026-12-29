@@ -238,7 +238,7 @@ func newExtUpdateCmd(app *App) *cobra.Command {
 			})
 		},
 	}
-	cmd.Flags().StringVar(&commit, "commit", "", "the full 40-character commit to move to")
+	cmd.Flags().StringVar(&commit, "commit", "", "the full commit to move to (40 or 64 characters)")
 	return cmd
 }
 

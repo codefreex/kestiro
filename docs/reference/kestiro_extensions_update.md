@@ -9,7 +9,7 @@ Usage:
   kestiro extensions update <id> [flags]
 
 Flags:
-      --commit string   the full 40-character commit to move to
+      --commit string   the full commit to move to (40 or 64 characters)
 
 Global Flags:
       --budget float     spending cap for this command in USD (default 5)

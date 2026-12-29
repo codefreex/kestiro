@@ -3,7 +3,7 @@
 // Package pinned fetches the files of a skill or an extension from a pinned
 // source: a git repository at a full commit, or a local folder. Nothing it
 // fetches is run: no hooks, no install scripts, no submodules. A git source
-// without a full 40-character commit is refused, so what a person reviewed
+// without a full commit (40 or 64 characters) is refused, so what a person reviewed
 // is exactly what gets used.
 package pinned
 
@@ -51,7 +51,7 @@ var (
 	ErrTooLarge = errors.New("source is too large")
 )
 
-var commitRe = regexp.MustCompile(`^[0-9a-f]{40}$`)
+var commitRe = regexp.MustCompile(`^([0-9a-f]{40}|[0-9a-f]{64})$`)
 
 // Limits keep a fetched folder small enough to review.
 const (
@@ -96,7 +96,7 @@ func Validate(s Source, o Options) error {
 		return nil
 	}
 	if !commitRe.MatchString(s.Commit) {
-		return fmt.Errorf("%w: give the full 40-character commit to pin (a branch or tag can change after you review it)", ErrUnpinned)
+		return fmt.Errorf("%w: give the full commit to pin, 40 or 64 characters (a branch or tag can change after you review it)", ErrUnpinned)
 	}
 	u, err := url.Parse(s.Git)
 	if err != nil || u.Host == "" && u.Scheme != "file" {
@@ -191,7 +191,12 @@ func gitCheckout(ctx context.Context, s Source, dir string, o Options) error {
 		err := cmd.Run()
 		return strings.TrimSpace(out.String()), err
 	}
-	if out, err := run("init", "--quiet", work); err != nil {
+	// A repository with SHA-256 can only be fetched into one of the same kind.
+	format := "sha1"
+	if len(s.Commit) == 64 {
+		format = "sha256"
+	}
+	if out, err := run("init", "--quiet", "--object-format="+format, work); err != nil {
 		return fmt.Errorf("prepare the download: %s", redact.String(firstLine(out, err)))
 	}
 	// A shallow fetch of the exact commit; servers that refuse fetching by
