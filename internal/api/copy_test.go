@@ -14,9 +14,8 @@ import (
 	"testing"
 )
 
-// copyRules are the customer-word rules of docs/analysis/prd-gap-analysis.md
-// section 7, as scripts/internal/rules applies them (the repository's
-// check-copy does not read this package, so this test does).
+// copyRules are the rules for words that customers read. The project's
+// other copy checks do not read this package, so this test does.
 var copyRules = []struct {
 	name string
 	re   *regexp.Regexp

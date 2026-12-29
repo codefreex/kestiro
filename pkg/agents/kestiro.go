@@ -4,27 +4,95 @@ package agents
 
 import (
 	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 )
 
 // The files and commands Kestiro itself installs into coding agents. They
 // live here, next to discovery, so the audit can tell Kestiro's own hooks
 // from look-alikes: a hook only counts as Kestiro's when it is exactly what
-// Kestiro writes, not when it merely mentions "kestiro guard hook".
+// this program writes, not when it merely mentions "kestiro guard hook" or
+// runs a program of that name somewhere else.
 
-// exactHook matches a hook command exactly as Kestiro writes it: the
-// program (quoted path or bare name, ending in kestiro or kst), then
-// "guard hook --agent <id>" and nothing else. PowerShell's call operator
-// (& "...") is allowed. Inside the quotes, characters that a shell would
-// expand ($, backtick, %) are not, so nothing else can run.
-var exactHook = regexp.MustCompile("(?i)^\\s*(?:&\\s*)?(?:\"(?:[^\"$`%]*[/\\\\])?(?:kestiro|kst)(?:\\.exe)?\"|(?:[^\\s\"'$`%|;&<>()]*[/\\\\])?(?:kestiro|kst)(?:\\.exe)?)\\s+guard\\s+hook\\s+--agent\\s+[a-z0-9-]+\\s*$")
+// HookSeconds is the time limit Kestiro writes next to its hook, long enough
+// to answer on a phone.
+const HookSeconds = 150
 
-// IsExactKestiroHook reports whether cmd is a hook command exactly as
-// Kestiro installs it. Use it to decide whether a hook can be trusted
-// without checking it; IsKestiroHook is looser and finds Kestiro's entries
-// to update or remove.
-func IsExactKestiroHook(cmd string) bool { return exactHook.MatchString(cmd) }
+// KestiroHook is the command line an agent runs to ask exe, with forward
+// slashes so it works in cmd, PowerShell and POSIX shells.
+func KestiroHook(exe, agent string) string {
+	cmd := earlierHook(exe, agent)
+	switch agent {
+	case ClaudeCode, GeminiCLI, CopilotCLI, Cursor:
+		cmd += fmt.Sprintf(" --time %d", HookSeconds) // the time limit written next to it
+	}
+	return cmd
+}
+
+// earlierHook is what earlier versions installed (no time limit). It is
+// still Kestiro's own until the hooks are installed again.
+func earlierHook(exe, agent string) string {
+	return fmt.Sprintf("%q guard hook --agent %s", Slashed(exe), agent)
+}
+
+// IsExactKestiroHook reports whether cmd is exactly what the kestiro program
+// exe installs for this agent: the same program and the same arguments, with
+// nothing before or after them. Use it to decide whether a hook can be
+// trusted without checking it; IsKestiroHook is looser and finds Kestiro's
+// entries to update or remove.
+func IsExactKestiroHook(cmd, exe, agent string) bool {
+	if exe == "" || strings.ContainsAny(exe, "\"$`%\r\n") { // a shell would read these as more than a path
+		return false
+	}
+	if agent == CopilotCLI {
+		cmd = strings.TrimPrefix(cmd, "& ") // its PowerShell form
+	}
+	program, args, ok := strings.Cut(cmd, "\" ")
+	if !ok || !strings.HasPrefix(program, "\"") {
+		return false
+	}
+	for _, own := range []string{KestiroHook(exe, agent), earlierHook(exe, agent)} {
+		p, a, _ := strings.Cut(own, "\" ")
+		if args == a && samePath(program, p) {
+			return true
+		}
+	}
+	return false
+}
+
+// ownProgram is the path of the running program, as the hooks name it.
+func ownProgram() string {
+	p, err := os.Executable()
+	if err != nil {
+		return ""
+	}
+	if r, err := filepath.EvalSymlinks(p); err == nil {
+		p = r
+	}
+	return p
+}
+
+// Slashed writes a Windows path with forward slashes, whichever system this
+// runs on. A backslash in a Unix path is part of a name and stays.
+func Slashed(p string) string {
+	if isWindowsPath(p) {
+		return strings.ReplaceAll(p, `\`, "/")
+	}
+	return filepath.ToSlash(p)
+}
+
+func isWindowsPath(p string) bool {
+	return len(p) > 2 && p[1] == ':' && (p[2] == '\\' || p[2] == '/') || strings.HasPrefix(p, `\\`)
+}
+
+// samePath compares two paths; Windows does not tell upper from lower case.
+func samePath(a, b string) bool {
+	return a == b || runtime.GOOS == "windows" && strings.EqualFold(a, b)
+}
 
 // OpenCodePlugin is the opencode plugin Kestiro installs, running exe.
 func OpenCodePlugin(exe string) []byte {
@@ -41,16 +109,16 @@ func openCodePluginV1(exe string) string {
 
 var pluginExe = regexp.MustCompile(`(?m)^const KESTIRO = ("(?:[^"\\]|\\.)*");$`)
 
-// IsOpenCodePlugin reports whether raw is exactly the plugin Kestiro
-// installs (for any program path), byte for byte.
-func IsOpenCodePlugin(raw []byte) bool {
+// IsOpenCodePlugin reports whether raw is exactly the plugin that the kestiro
+// program own installs, byte for byte.
+func IsOpenCodePlugin(raw []byte, own string) bool {
 	text := strings.ReplaceAll(string(raw), "\r\n", "\n") // a checkout may turn line ends into CRLF
 	m := pluginExe.FindStringSubmatch(text)
 	if m == nil {
 		return false
 	}
 	var exe string
-	if json.Unmarshal([]byte(m[1]), &exe) != nil {
+	if json.Unmarshal([]byte(m[1]), &exe) != nil || own == "" || !samePath(exe, own) {
 		return false
 	}
 	return string(OpenCodePlugin(exe)) == text || openCodePluginV1(exe) == text

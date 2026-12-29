@@ -15,6 +15,7 @@ import (
 	"net/url"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -113,6 +114,9 @@ type Report struct {
 	Servers      int                   `json:"servers"`
 	Files        int                   `json:"files"`
 	ToolsChecked int                   `json:"tools_checked"`
+	// OwnChecks are the agents with a hook that is exactly what this program
+	// installs. It is no finding.
+	OwnChecks []string `json:"own_checks,omitempty"`
 	// Notes are things the audit could not check, in plain words.
 	Notes []string `json:"notes,omitempty"`
 }
@@ -160,6 +164,12 @@ func Audit(inv *agents.Inventory, o Options) *Report {
 		auditPermission(p, add)
 	}
 	for _, h := range inv.Hooks {
+		if h.Kestiro {
+			if !slices.Contains(r.OwnChecks, h.Agent) {
+				r.OwnChecks = append(r.OwnChecks, h.Agent)
+			}
+			continue
+		}
 		auditHook(h, add)
 	}
 	for _, f := range inv.Files {
@@ -363,9 +373,6 @@ func auditPermission(p agents.Permission, add func(Finding)) {
 }
 
 func auditHook(h agents.HookCommand, add func(Finding)) {
-	if h.Kestiro {
-		return
-	}
 	cr := detect.Command(h.Command)
 	if cr.Dangerous() || len(cr.Paths) > 0 {
 		why := "it touches credential files"

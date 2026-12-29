@@ -2,7 +2,7 @@ Third-party software in Kestiro command-line tool and local console
 
 This product contains the software below. Each part is used under its own licence.
 The Go standard library and runtime are Copyright The Go Authors, BSD-3-Clause.
-This file is written by scripts/notices from what is really built in; do not edit it by hand.
+The maintainers write this file again before each release, from what is really built in; do not edit it by hand.
 
 Go modules compiled into the program
 ------------------------------------

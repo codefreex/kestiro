@@ -24,7 +24,7 @@ func TestREADME_NamesNoPackageThatIsNotOurs(t *testing.T) {
 	}
 	root := filepath.Join("..", "..")
 	files := []string{filepath.Join(root, "README.md"), filepath.Join(root, "CONTRIBUTING.md"), filepath.Join(root, "packaging", "npm", "README.md")}
-	for _, g := range []string{"docs/*.md", "docs/reference/*.md", "sdk/*/README.md", "editors/*/README.md", "../docs/site/*.md", "../sdks/*/README.md", "../integrations/*/README.md"} {
+	for _, g := range []string{"docs/*.md", "docs/guides/*.md", "docs/releases/*.md", "docs/reference/*.md", "sdk/*/README.md", "editors/*/README.md", "../docs/site/*.md", "../sdks/*/README.md", "../integrations/*/README.md"} {
 		m, err := filepath.Glob(filepath.Join(root, filepath.FromSlash(g)))
 		if err != nil {
 			t.Fatal(err)

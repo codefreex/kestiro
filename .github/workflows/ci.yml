@@ -81,6 +81,8 @@ jobs:
         run: |
           go run ./scripts/gendocs -check
           go run ./scripts/genschemas -check
+      - name: Every link and picture in the documentation is there
+        run: go run ./scripts/checklinks
 
   runs:
     name: Runs on ${{ matrix.os }}

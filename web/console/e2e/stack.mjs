@@ -63,7 +63,6 @@ function randomFrom(alphabet, n) {
 }
 
 function writeProject(dir) {
-  mkdirSync(dir, { recursive: true });
   writeFileSync(
     join(dir, "app.py"),
     [
@@ -93,7 +92,10 @@ function writeProject(dir) {
     join(dir, ".mcp.json"),
     JSON.stringify({ mcpServers: { files: { command: "npx", args: ["-y", "@modelcontextprotocol/server-filesystem", "."] } } }, null, 2),
   );
-  const git = (...a) => run("git", ["-c", "user.email=e2e@kestiro.test", "-c", "user.name=Kestiro e2e", "-c", "core.autocrlf=false", ...a], { cwd: dir });
+}
+
+function commitProject(dir, { name, email }) {
+  const git = (...a) => run("git", ["-c", `user.email=${email}`, "-c", `user.name=${name}`, "-c", "core.autocrlf=false", ...a], { cwd: dir });
   git("init", "-q", "-b", "main");
   git("add", "-A");
   git("commit", "-qm", "Initial commit");
@@ -153,7 +155,8 @@ async function sleep(ms) {
 
 function build() {
   log("building the console and the kestiro binary");
-  const args = ["--filter", "@kestiro/console", "build"];
+  // The three dots build the packages that the console uses first.
+  const args = ["--filter", "@kestiro/console...", "build"];
   const direct = spawnSync("pnpm", args, { cwd: repo, stdio: "inherit" });
   if (direct.error && process.platform === "win32") {
     // pnpm installed through npm or corepack is a .cmd shim, which needs a shell on Windows.
@@ -172,7 +175,8 @@ function buildTestBinary() {
   run("go", ["build", "-tags", "kestiro_e2e", "-o", bin, "./cmd/kestiro"], { cwd: join(repo, "cli"), stdio: "inherit" });
 }
 
-export async function start({ doBuild = false } = {}) {
+/** Sets the data up and starts the console. pictures.mjs passes a larger project (write) and its author. */
+export async function start({ doBuild = false, write = writeProject, author = { name: "Kestiro e2e", email: "e2e@kestiro.test" } } = {}) {
   const old = readState();
   if (old?.pid && alive(old.pid)) {
     log(`console already running (pid ${old.pid}); stopping it first`);
@@ -186,7 +190,9 @@ export async function start({ doBuild = false } = {}) {
   const home = join(runDir, "home");
   const project = join(runDir, "shop-api");
   mkdirSync(home, { recursive: true });
-  writeProject(project);
+  mkdirSync(project, { recursive: true });
+  write(project);
+  commitProject(project, author);
 
   log("kestiro init + scan --no-review");
   kestiro(["init", "--yes"], { cwd: project, home });

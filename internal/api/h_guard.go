@@ -315,7 +315,7 @@ func (s *Server) readPolicy(ctx context.Context, id string) (*Policy, error) {
 	if !ok {
 		return nil, problemf("not_found", "Policies are local and central.")
 	}
-	raw, err := os.ReadFile(path)
+	raw, err := core.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, problemf("not_found", "There is no %s policy yet. Create one with kestiro guard init.", id)
 	}
@@ -355,7 +355,7 @@ func (s *Server) readPolicy(ctx context.Context, id string) (*Policy, error) {
 		}
 		out.Rules = ptr(len(p.Rules))
 	}
-	sig, _ := os.ReadFile(sigPath)
+	sig, _ := core.ReadFile(sigPath)
 	trusted, err := guard.TrustedKeys(s.gpaths.KeysDir)
 	if err != nil {
 		trusted = nil

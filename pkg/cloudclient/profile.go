@@ -60,7 +60,7 @@ type Profile struct {
 // LoadProfile reads the profile from home; a missing file is an empty
 // profile.
 func LoadProfile(home string) (*Profile, error) {
-	b, err := os.ReadFile(filepath.Join(home, ProfileFile))
+	b, err := core.ReadFile(filepath.Join(home, ProfileFile))
 	if errors.Is(err, fs.ErrNotExist) {
 		return &Profile{}, nil
 	}

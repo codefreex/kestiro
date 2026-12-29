@@ -160,7 +160,7 @@ function LiveEvents() {
       setMissed((n) => n + 1);
       return;
     }
-    // Docs/prd/24 section 6: Guard blocking a call the person is watching. The new row is the visual equivalent.
+    // Guard blocks a call the person is watching. The new row is the visual equivalent.
     if (isBlockEvent(e)) sound.play("blocked", e.id);
   });
 

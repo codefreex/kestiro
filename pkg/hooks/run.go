@@ -356,6 +356,10 @@ func (r *Runner) hold(ctx context.Context, rt *hookRuntime, ad *Adapter, act Act
 	out.Status = HookPending
 }
 
+// stopEvery is how often a held action looks for a stop. A stop has to end the
+// wait in under a second, also on a slow computer.
+const stopEvery = 150 * time.Millisecond
+
 // answered waits for an answer to rec and applies it. It returns false when
 // nobody answered in time, or when the request did not reach anybody.
 func (r *Runner) answered(ctx context.Context, rt *hookRuntime, call *engine.Call, rec *approvals.Record, wait time.Duration, out *Outcome) bool {
@@ -370,7 +374,7 @@ func (r *Runner) answered(ctx context.Context, rt *hookRuntime, call *engine.Cal
 			out.Verdict, out.Status = Verdict{Decision: Deny, Reason: e.Message()}, HookDenied
 			return true
 		}
-		got, err := rt.Approvals.Wait(ctx, rec.ID, max(min(time.Until(end), 500*time.Millisecond), time.Millisecond))
+		got, err := rt.Approvals.Wait(ctx, rec.ID, max(min(time.Until(end), stopEvery), time.Millisecond))
 		if err != nil {
 			return false
 		}
@@ -564,7 +568,7 @@ func (r *Runner) policies(st *State, p guard.Paths) (*policy.Set, error) {
 		return nil, fmt.Errorf("built-in coding-agent policy: %w", err)
 	}
 	layers := []*policy.Compiled{starter}
-	if exists(p.Policy) || exists(p.Central) || (p.CentralDir != "" && exists(filepath.Join(p.CentralDir, guard.CentralSetFile))) {
+	if exists(p.Policy) || exists(p.Central) || exists(p.CentralDir) {
 		extra, err := loadExtra(p)
 		if err != nil {
 			// A broken hooks.yaml must not switch the starter rules off.

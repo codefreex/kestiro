@@ -197,6 +197,7 @@ func TestLicenseClassification(t *testing.T) {
 		"GPL-2.0-or-later WITH Classpath-exception-2.0": ClassStrongCopyleft, "AGPL-3.0": ClassNetworkCopyleft, "SSPL-1.0": ClassNetworkCopyleft,
 		"LGPL-2.1": ClassWeakCopyleft, "MPL-2.0": ClassWeakCopyleft, "BUSL-1.1": ClassSourceAvailable, "UNLICENSED": ClassProprietary,
 		"": ClassUnknown, "SEE LICENSE IN LICENSE.md": ClassUnknown, "Unlicense": ClassPublicDomain, "CC0-1.0": ClassPublicDomain,
+		"OFL-1.1": ClassPermissive, "SIL Open Font License 1.1": ClassPermissive,
 		"GNU General Public License v3 (GPLv3)": ClassStrongCopyleft, "Apache-2.0/MIT": ClassPermissive,
 	}
 	for in, want := range cases {

@@ -33,7 +33,7 @@ export interface HoldToConfirm {
 
 /**
  * Hold-to-confirm, shared by the kill switch, the compact Stop agents control and its keyboard
- * chord. Under Reduce Motion the hold stays (founder decision Q2, ADR 0003 R6): only the
+ * chord. Under Reduce Motion the hold stays (ADR 0003 R6): only the
  * animation goes, and the label says "Keep holding…".
  */
 export function useHoldToConfirm({ holdMs = 1000, onComplete, onStart, disabled }: HoldToConfirmOptions): HoldToConfirm {

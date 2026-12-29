@@ -386,7 +386,7 @@ export function hrefFor(route: RouteMeta): string {
   return `/${route.path}`;
 }
 
-/** The view people land on (the founder's brief: Findings first). */
+/** The view people land on: Findings first. */
 export const HOME_PATH = "/findings";
 /** Starts a new thread. */
 export const NEW_THREAD_PATH = "/threads/new";

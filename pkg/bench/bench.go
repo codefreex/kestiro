@@ -1,6 +1,6 @@
 // Kestiro Copyright 2026. Licensed under the Apache License, Version 2.0.
 
-// Package bench is the benchmark harness (PRD 19): pinned run
+// Package bench is the benchmark harness: pinned run
 // configurations, a same-model baseline row on every result, the hash of
 // the fix memory frozen for the run (BEN-003), and results written as
 // signed evidence files that anyone can verify and recompute.

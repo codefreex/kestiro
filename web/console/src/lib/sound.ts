@@ -1,7 +1,7 @@
 import * as React from "react";
 
 /**
- * UI sounds (docs/prd/24 section 6). Rules:
+ * UI sounds. Rules:
  * - off by default; the person turns them on in Settings (saved per user, cached locally);
  * - nothing plays before the first click or key press;
  * - at most one sound per 400 ms, except the kill switch;

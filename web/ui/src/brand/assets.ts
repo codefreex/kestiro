@@ -1,5 +1,5 @@
 /**
- * Brand files shipped in the package under `assets/` (copied from docs/prd/assets/brand).
+ * Brand files shipped in the package under `assets/`.
  *
  * Each value is an import specifier. In a Vite app:
  *

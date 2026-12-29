@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security flaw in Kestiro
+    url: https://github.com/codefreex/kestiro/blob/main/SECURITY.md
+    about: Please do not open a public issue. This page says how to reach us.
+  - name: Read the documentation
+    url: https://github.com/codefreex/kestiro/tree/main/docs
+    about: Guides and every command.
+  - name: Ask about Kestiro Cloud
+    url: https://kestiro.io/contact
+    about: Accounts, plans and the hosted service.

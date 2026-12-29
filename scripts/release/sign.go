@@ -40,8 +40,8 @@ func cmdKeygen(fs *flag.FlagSet, args []string, stdout io.Writer) error {
 	if err := os.WriteFile(*out, []byte(base64.StdEncoding.EncodeToString(priv)+"\n"), 0o600); err != nil {
 		return err
 	}
-	fmt.Fprintf(stdout, "private key written to %s (keep it secret; store it as the KESTIRO_RELEASE_SIGNING_KEY CI secret)\n", *out)
-	fmt.Fprintf(stdout, "public key (KESTIRO_RELEASE_PUBLIC_KEY): %s\n", update.EncodePublicKey(pub))
+	fmt.Fprintf(stdout, "private key written to %s (keep it secret, offline and out of every repository)\n", *out)
+	fmt.Fprintf(stdout, "public key: %s\n", update.EncodePublicKey(pub))
 	return nil
 }
 

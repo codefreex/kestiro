@@ -1,0 +1,44 @@
+name: Something does not work
+description: A command, a check or the console does not do what it says.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Did you find a security flaw in Kestiro?** Please do not write it here. Follow [SECURITY.md](https://github.com/codefreex/kestiro/blob/main/SECURITY.md).
+
+        Issues are public. Leave out passwords, keys, customer data and code that is not yours to show.
+  - type: textarea
+    id: steps
+    attributes:
+      label: What did you do?
+      description: The commands or clicks, from the start. A small project that shows it helps most.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: version
+    attributes:
+      label: Version
+      description: The output of "kestiro version".
+      render: text
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: System
+      options: [Linux, macOS, Windows]
+    validations:
+      required: true
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
+      description: The output of "kestiro config doctor", or of the command with -v. Read it before you paste it.
+      render: text

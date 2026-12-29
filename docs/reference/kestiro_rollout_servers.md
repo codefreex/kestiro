@@ -13,7 +13,7 @@ Each server needs a folder with this layout, which many deploy tools use too:
 
 The switch is a change of the link in one step, followed by your restart
 command. Kestiro uses the ssh program with your own keys and settings, and
-needs no password. Linux servers only. The name "local" means this machine.
+needs no password. The servers run Linux or macOS. The name "local" means this machine.
 
 The steps are rounded to whole servers. With one server there is one step.
 

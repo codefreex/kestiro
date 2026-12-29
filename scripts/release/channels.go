@@ -265,6 +265,9 @@ func nfpmConfig(info releaseInfo, arch, bin, moduleDir string, comps map[string]
 		"section": "utils", "priority": "optional", "maintainer": "Kestiro <security@kestiro.io>",
 		"description": oneLine, "vendor": "Kestiro", "homepage": homepage, "license": "Apache-2.0",
 		"mtime": mt, "contents": contents,
+		// Without this the rpm names the computer that built it, which is
+		// private and gives another file on every computer.
+		"rpm": map[string]any{"buildhost": "kestiro.io"},
 	}, nil
 }
 
@@ -423,32 +426,93 @@ func channelFiles(moduleDir, root string, info releaseInfo, sums map[string]stri
 }
 
 // publishGuide lists the exact steps for the person who publishes. The tool
-// itself never publishes anything.
-func publishGuide(i releaseInfo) []byte {
+// itself never publishes anything. files is how many files the GitHub release
+// has. The first part is a complete release. The second part needs names at
+// other companies, so nothing in the first part waits for it.
+func publishGuide(i releaseInfo, files int) []byte {
 	v := i.Version
-	pre, npmTag := "", "latest"
+	pre, latest, npmTag := "", " --latest", "latest"
 	if strings.Contains(v, "-") {
-		pre, npmTag = " --prerelease", "next"
+		pre, latest, npmTag = " --prerelease", "", "next"
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "# Publishing Kestiro %s\n\nEverything here is built, signed and checked. Nothing is public yet.\nRun the steps in order from this folder; stop if one fails.\n", v)
-	fmt.Fprintf(&b, "\n1. GitHub release (makes a draft; press Publish on GitHub after reading it)\n\n       gh release create v%s --repo codefreex/kestiro --draft%s --title \"Kestiro %s\" --generate-notes assets/*\n", v, pre, v)
-	b.WriteString("\n2. npm, the platform packages first\n\n")
+	w := func(format string, a ...any) { fmt.Fprintf(&b, format+"\n", a...) }
+	w("# Publishing Kestiro %s", v)
+	w("")
+	w("Everything here is built, signed and checked. Nothing is public yet.")
+	w("Run the commands in Git Bash, from this folder, in order. Stop when one says")
+	w("something else than what is written under it.")
+	w("")
+	w("## Part 1: the release on GitHub")
+	w("")
+	w("This is the whole release. It needs none of the names in part 2.")
+	w("")
+	w("1. The source is public, and its checks are green:")
+	w("")
+	w("       gh api repos/codefreex/kestiro/commits/%s --jq .sha", i.SourceCommit)
+	w("       gh api repos/codefreex/kestiro/commits/%s/check-runs --jq '.check_runs[] | [.name, .conclusion] | @tsv'", i.SourceCommit)
+	w("       git ls-remote --tags https://github.com/codefreex/kestiro v%s", v)
+	w("")
+	w("   The first prints the same commit, the second says success or skipped on")
+	w("   every line, and the third prints nothing, because the tag is made in step 3.")
+	w("   The line for macOS can say cancelled: GitHub had no Mac free. Then nobody has")
+	w("   tried the program on a Mac, and the release notes have to say so.")
+	w("")
+	w("2. Make a draft. Only people who can write to the repository see it:")
+	w("")
+	w("       gh release create v%s --repo codefreex/kestiro --target %s --draft%s \\", v, i.SourceCommit, pre)
+	w("         --title \"Kestiro %s\" --notes-file %s assets/*", v, notesFile)
+	w("       gh release view v%s --repo codefreex/kestiro --json assets --jq '.assets | length'", v)
+	w("")
+	w("   The last command prints %d. Open the draft on GitHub and read it.", files)
+	w("")
+	w("3. Publish it. This also makes the tag v%s at the commit of step 1:", v)
+	w("")
+	w("       gh release edit v%s --repo codefreex/kestiro --draft=false%s", v, latest)
+	w("")
+	w("4. Look at it from outside:")
+	w("")
+	w("       gh api repos/codefreex/kestiro/commits/v%s --jq .sha", v)
+	w("       gh release download v%s --repo codefreex/kestiro --dir ../kestiro-%s-check", v, v)
+	w("       (cd ../kestiro-%s-check && sha256sum --quiet -c checksums.txt) && cmp assets/checksums.txt ../kestiro-%s-check/checksums.txt && echo the same", v, v)
+	w("")
+	w("   The first prints the commit of step 1, the last says: the same.")
+	w("")
+	w("5. The install scripts on the website are the ones of this release:")
+	w("")
+	w("       for f in install.sh install.ps1; do curl -fsSL https://kestiro.io/$f | cmp - assets/$f && echo $f is the same; done")
+	w("")
+	w("   Where they differ, put the file from assets on the website and run it again.")
+	w("")
+	w("6. On a clean computer, as a customer would: run the install command of")
+	w("   https://kestiro.io and then `kestiro version`. It says %s and %s.", v, i.Commit)
+	w("")
+	w("## Part 2: other places, each on its own, now or later")
+	w("")
+	w("Do a step only when the name in it is ours: an account or a package that")
+	w("belongs to Kestiro. Until then leave it out. The README and the install page")
+	w("name none of these places; change them after a step is done, not before.")
+	w("")
+	w("- npm (the names kestiro and @kestiro), the platform packages first:")
+	w("")
 	for _, t := range i.targets() {
 		o, c := npmPlatform(t)
-		fmt.Fprintf(&b, "       npm publish --access public --tag %s npm/kestiro-cli-%s-%s-%s.tgz\n", npmTag, o, c, v)
+		w("       npm publish --access public --tag %s ./npm/kestiro-cli-%s-%s-%s.tgz", npmTag, o, c, v)
 	}
-	fmt.Fprintf(&b, "       npm publish --access public --tag %s npm/kestiro-%s.tgz\n", npmTag, v)
-	fmt.Fprintf(&b, "\n3. Container image\n\n       docker buildx build --platform linux/amd64,linux/arm64 --provenance=true --sbom=true \\\n         -t ghcr.io/codefreex/kestiro:%s", v)
+	w("       npm publish --access public --tag %s ./npm/kestiro-%s.tgz", npmTag, v)
+	w("")
+	w("- Container image (ghcr.io/codefreex):")
+	w("")
+	w("       docker buildx build --platform linux/amd64,linux/arm64 --provenance=true --sbom=true \\")
+	image := "         -t ghcr.io/codefreex/kestiro:" + v
 	if pre == "" {
-		b.WriteString(" -t ghcr.io/codefreex/kestiro:latest")
+		image += " -t ghcr.io/codefreex/kestiro:latest"
 	}
-	b.WriteString(" --push docker\n")
-	b.WriteString("\n4. Homebrew: copy channels/homebrew/Formula/kestiro.rb into the kestiro/homebrew-tap repository and push.\n" +
-		"5. Scoop: copy channels/scoop/bucket/kestiro.json into the kestiro/scoop-bucket repository and push.\n" +
-		"6. winget: open a pull request to microsoft/winget-pkgs with channels/winget/manifests.\n" +
-		"7. AUR: copy channels/aur/PKGBUILD and .SRCINFO into the kestiro-bin package and push.\n" +
-		"8. Website: put assets/install.sh and assets/install.ps1 at https://kestiro.io/install.sh and https://kestiro.io/install.ps1.\n")
-	b.WriteString("\nThen check it as a customer would: run the install script on a clean machine and `kestiro version`.\n")
+	w("%s --push docker", image)
+	w("")
+	w("- Homebrew: copy channels/homebrew/Formula/kestiro.rb into our tap repository and push.")
+	w("- Scoop: copy channels/scoop/bucket/kestiro.json into our bucket repository and push.")
+	w("- winget: open a pull request to microsoft/winget-pkgs with channels/winget/manifests.")
+	w("- AUR: copy channels/aur/PKGBUILD and .SRCINFO into the package kestiro-bin and push.")
 	return []byte(b.String())
 }

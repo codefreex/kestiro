@@ -130,8 +130,7 @@ func (s *Server) routes() {
 	h("GET "+v+"/jobs/{job_id}", s.hGetJob)
 
 	// Feature hooks: each work package registers its own paths in its own
-	// file (docs/analysis/parity-work-packages.md), so none of them edits
-	// this one.
+	// file, so none of them edits this one.
 	s.mountMissions(m)
 	s.mountAutomation(m)
 	s.mountEngines(m)

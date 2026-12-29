@@ -1043,7 +1043,7 @@ by this code, never by a model.`,
 }
 
 // ---------------------------------------------------------------------------
-// kestiro coverage intel: threat intelligence and early warning (PRD 17)
+// kestiro coverage intel: threat intelligence and early warning
 // ---------------------------------------------------------------------------
 
 // newIntelCmd builds the threat-intelligence commands. It is mounted as
@@ -1238,7 +1238,7 @@ type intelWatched struct {
 	Upgrades []deliver.UpgradeOutcome `json:"upgrades,omitempty"`
 }
 
-// newIntelWatchCmd is the continuous runner (PRD 17, MON-010): it keeps the
+// newIntelWatchCmd is the continuous runner (MON-010): it keeps the
 // on-demand `check` pipeline running on an interval, so a newly published or
 // newly exploited advisory becomes a finding and an alert within one interval
 // without a person running a command. It adds no scheduler of its own; a new
@@ -1606,7 +1606,8 @@ func newIntelExportCmd(app *App) *cobra.Command {
 			return app.Print(map[string]any{"bundle": m, "folder": args[0], "key_id": s.KeyID(), "complete_ecosystems": lists}, func(w io.Writer) {
 				printOfflineLists(w, lists)
 				fmt.Fprintf(w, "Signed bundle written to %s: %d advisories, %d exploited entries, %d scores.\n", args[0], m.Advisories, m.KEV, m.EPSS)
-				fmt.Fprintf(w, "On the other machine, trust this key (kestiro evidence key) and run: kestiro coverage intel import %s\n", args[0])
+				fmt.Fprintf(w, "Carry over that folder and the public key %s.\n", filepath.Join(kd, "evidence_ed25519.pub"))
+				fmt.Fprintf(w, "Then run there: kestiro coverage intel import %s --key evidence_ed25519.pub\n", filepath.Base(args[0]))
 			})
 		},
 	}

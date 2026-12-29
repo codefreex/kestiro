@@ -86,7 +86,7 @@ func cmdBuild(fs *flag.FlagSet, args []string, stdout io.Writer) error {
 	if cfg.Targets, err = parseTargets(targets); err != nil {
 		return usageError{err.Error()}
 	}
-	cfg.Extra = []string{"LICENSE", "NOTICE", "README.md"}
+	cfg.Extra = archiveExtras
 	cfg.GoBuild = goBuild
 	sums, err := build(cfg, stdout)
 	if err != nil {
@@ -174,6 +174,30 @@ func gitCommit(dir string) string {
 	return strings.TrimSpace(string(out))
 }
 
+// fullCommitRE is a commit that names one state of the source and no other.
+var fullCommitRE = regexp.MustCompile(`^[0-9a-f]{40}$`)
+
+// publicCommit is the full commit of a checkout of the public repository, or
+// "" when dir is something else: a folder inside another repository, a copy
+// without git, or a checkout with changes that are in no commit.
+func publicCommit(dir string) string {
+	git := func(args ...string) (string, bool) {
+		out, err := exec.Command("git", append([]string{"-C", dir}, args...)...).Output()
+		return strings.TrimSpace(string(out)), err == nil
+	}
+	if prefix, ok := git("rev-parse", "--show-prefix"); !ok || prefix != "" {
+		return ""
+	}
+	if changed, ok := git("status", "--porcelain"); !ok || changed != "" {
+		return ""
+	}
+	head, _ := git("rev-parse", "HEAD")
+	if !fullCommitRE.MatchString(head) {
+		return ""
+	}
+	return head
+}
+
 // ldflags builds the -ldflags value that stamps version information.
 func ldflags(cfg buildConfig) string {
 	f := []string{
@@ -188,10 +212,13 @@ func ldflags(cfg buildConfig) string {
 	return strings.Join(f, " ")
 }
 
+// goBuild compiles one program. The same source gives the same bytes in every
+// folder: no paths, nothing from a surrounding workspace, and only the commit
+// that ldflags names.
 func goBuild(cfg buildConfig, t update.Target, out string) error {
-	cmd := exec.Command("go", "build", "-trimpath", "-ldflags", ldflags(cfg), "-o", out, "./cmd/kestiro")
+	cmd := exec.Command("go", "build", "-trimpath", "-buildvcs=false", "-ldflags", ldflags(cfg), "-o", out, "./cmd/kestiro")
 	cmd.Dir = cfg.ModuleDir
-	cmd.Env = append(os.Environ(), "CGO_ENABLED=0", "GOOS="+t.OS, "GOARCH="+t.Arch)
+	cmd.Env = append(os.Environ(), "GOWORK=off", "CGO_ENABLED=0", "GOOS="+t.OS, "GOARCH="+t.Arch)
 	cmd.Stdout, cmd.Stderr = os.Stderr, os.Stderr
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("build %s: %w", t, err)

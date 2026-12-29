@@ -26,7 +26,7 @@ func newManager(t *testing.T) (*Manager, string, string) {
 	}
 	m := &Manager{Dir: Dir{Root: filepath.Join(home, ".kestiro", "guard", "hooks")}, Project: project,
 		Exe: `C:\Program Files\Kestiro\kestiro.exe`, Actor: "dana",
-		Discovery: agents.Options{Home: home, Project: project, GOOS: "linux",
+		Discovery: agents.Options{Home: home, Project: project, GOOS: "linux", Exe: `C:\Program Files\Kestiro\kestiro.exe`,
 			LookPath: func(string) (string, error) { return "", errors.New("no") }, Getenv: func(string) string { return "" }}}
 	return m, home, project
 }

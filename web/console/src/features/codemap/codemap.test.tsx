@@ -420,6 +420,32 @@ describe("FileLocator sizes", () => {
     expect(texts.some((t) => t?.startsWith("settings.py"))).toBe(true);
   });
 
+  it("prints no other label under the name of the finding's file", () => {
+    const files = [one("api/orders.py", 2), one("api/settings.py", 2), one("api/app.py"), one("api/admin.py"), one("package-lock.json", 8), one("deploy/shop.yaml", 5), one("deploy/main.tf"), one("web/search.js", 2), one("requirements.txt", 2)];
+    let folders = 0;
+    for (const width of [260, 408, 560, 800]) {
+      const map = computeMap(files, { sizeBy: "findings" }, width, 112);
+      for (const f of files) {
+        const { container, unmount } = renderWithProviders(<RepoMap2D map={map} index={indexTree(map.root)} selectedId={f.path} summary="Map" compact labelAll />);
+        const box = (t: Element) => {
+          const lines = [t.firstChild?.textContent ?? "", t.querySelector("tspan")?.textContent ?? ""];
+          const [x, y] = [Number(t.getAttribute("x")), Number(t.getAttribute("y"))];
+          return { x, right: x + Math.max(...lines.map((l) => l.length)) * 6, top: y - 9, bottom: lines[1] ? y + 17 : y + 2 };
+        };
+        const name = box(within(container).getByTestId("locator-label"));
+        const others = [...container.querySelectorAll("text:not([data-testid])")];
+        folders += others.filter((t) => t.textContent?.endsWith("/")).length;
+        const under = others.filter((t) => {
+          const o = box(t);
+          return o.x < name.right && o.right > name.x && o.top < name.bottom && o.bottom > name.top;
+        });
+        expect(under.map((t) => t.textContent), `${f.path} at ${width}`).toEqual([]);
+        unmount();
+      }
+    }
+    expect(folders).toBeGreaterThan(0); // the other folders keep their names
+  });
+
   it("many files: the full box, only the finding's file named", async () => {
     const files = [...largeFiles(250, 1).filter((f) => f.findings), one("api/app.py", 1)];
     expect(files.length).toBeGreaterThan(200);

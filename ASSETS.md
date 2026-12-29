@@ -7,8 +7,11 @@ These files are shipped with the program but are **not** covered by the Apache L
 | Files | What |
 | --- | --- |
 | `web/ui/assets/`, `web/ui/showcase/public/`, `web/console/public/*.svg`, `*.png`, `*.ico`, `web/console/public/icons/`, `pkg/report/assets/` | Kestiro name, K-bird logo and app icons |
+| `docs/images/` | Screenshots of the program on sample data, and the preview picture of this repository |
 | `web/console/public/models/`, `shared/assets/3d/` | 3D models |
 | `web/console/public/sounds/`, `shared/assets/sounds/` | Interface sounds |
+
+You may also show the screenshots in `docs/images/`, unchanged, when you write or talk about Kestiro. Please say that they show sample data.
 
 A changed version has to work without them: the console shows its normal pictures and stays silent when a model or sound is missing.
 

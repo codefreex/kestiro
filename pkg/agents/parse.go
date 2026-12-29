@@ -37,7 +37,7 @@ func parseConfig(inv *Inventory, f *ConfigFile, project string) {
 		return
 	case "js":
 		inv.Hooks = append(inv.Hooks, HookCommand{Agent: f.Agent, ConfigPath: f.Path, Scope: f.Scope, Line: 1,
-			Event: "plugin", Command: filepath.Base(f.Path), Kestiro: IsOpenCodePlugin(f.Raw)})
+			Event: "plugin", Command: filepath.Base(f.Path), Kestiro: IsOpenCodePlugin(f.Raw, inv.exe)})
 		return
 	case "toml":
 		parseCodex(inv, f)
@@ -277,7 +277,7 @@ func nestedHooks(inv *Inventory, f *ConfigFile, raw []byte, doc map[string]any) 
 				hm, _ := h.(map[string]any)
 				if cmd, _ := hm["command"].(string); cmd != "" {
 					inv.Hooks = append(inv.Hooks, HookCommand{Agent: f.Agent, ConfigPath: f.Path, Scope: f.Scope,
-						Line: valueLine(raw, cmd), Event: ev, Command: cmd, Kestiro: IsExactKestiroHook(cmd)})
+						Line: valueLine(raw, cmd), Event: ev, Command: cmd, Kestiro: IsExactKestiroHook(cmd, inv.exe, f.Agent)})
 				}
 			}
 		}
@@ -285,7 +285,8 @@ func nestedHooks(inv *Inventory, f *ConfigFile, raw []byte, doc map[string]any) 
 }
 
 // flatHooks reads the Cursor, Windsurf and Copilot form:
-// hooks.<event>[].command (or bash/powershell).
+// hooks.<event>[].command (or bash and powershell: each system runs its own,
+// so both are read).
 func flatHooks(inv *Inventory, f *ConfigFile, raw []byte, doc map[string]any) {
 	hooks, ok := doc["hooks"].(map[string]any)
 	if !ok {
@@ -298,8 +299,7 @@ func flatHooks(inv *Inventory, f *ConfigFile, raw []byte, doc map[string]any) {
 			for _, k := range []string{"command", "bash", "powershell"} {
 				if cmd, _ := hm[k].(string); cmd != "" {
 					inv.Hooks = append(inv.Hooks, HookCommand{Agent: f.Agent, ConfigPath: f.Path, Scope: f.Scope,
-						Line: valueLine(raw, cmd), Event: ev, Command: cmd, Kestiro: IsExactKestiroHook(cmd)})
-					break
+						Line: valueLine(raw, cmd), Event: ev, Command: cmd, Kestiro: IsExactKestiroHook(cmd, inv.exe, f.Agent)})
 				}
 			}
 		}
@@ -420,7 +420,7 @@ func parseCodex(inv *Inventory, f *ConfigFile) {
 	if n := anyStrings(doc.root["notify"]); len(n) > 0 {
 		cmd := strings.Join(n, " ")
 		inv.Hooks = append(inv.Hooks, HookCommand{Agent: f.Agent, ConfigPath: f.Path, Scope: f.Scope, Line: doc.lines["notify"],
-			Event: "notify", Command: cmd, Kestiro: IsExactKestiroHook(cmd)})
+			Event: "notify", Command: cmd, Kestiro: IsExactKestiroHook(cmd, inv.exe, f.Agent)})
 	}
 	servers, _ := doc.root["mcp_servers"].(map[string]any)
 	for _, name := range sortedAnyKeys(servers) {

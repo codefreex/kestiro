@@ -114,7 +114,7 @@ const revokedFile = "revoked.json"
 
 // Revocations reads the revocations saved in a key folder.
 func Revocations(dir string) ([]Revocation, error) {
-	b, err := os.ReadFile(filepath.Join(dir, revokedFile))
+	b, err := core.ReadFile(filepath.Join(dir, revokedFile))
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
 	}

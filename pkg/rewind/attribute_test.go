@@ -23,7 +23,7 @@ func (n *noted) Done(_ context.Context, w []Work) error {
 	return nil
 }
 
-// GRD-017 and PRD 08 B1: changes that lost the mark of their session get it
+// GRD-017: changes that lost the mark of their session get it
 // back from the proxy's record, a recovery that left them alone does not
 // count them as put back, and they can be recovered afterwards.
 func TestREQ_GRD017_ChangesFindTheirSession(t *testing.T) {

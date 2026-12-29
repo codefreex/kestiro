@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"time"
+
+	"github.com/codefreex/kestiro/pkg/core"
 )
 
 const signalFormat = "kestiro-kill-state/v1"
@@ -43,7 +45,7 @@ func (s *Switch) writeSignal(_ bool) error {
 	s.sigMu.Lock()
 	defer s.sigMu.Unlock()
 	// Keep what another program announced and has not stored yet.
-	if b, err := os.ReadFile(s.path); err == nil {
+	if b, err := core.ReadFile(s.path); err == nil {
 		var old signalDoc
 		if json.Unmarshal(b, &old) == nil && old.Format == signalFormat && len(old.Pending) > 0 {
 			defer s.broadcastAll(s.adopt(old.Pending, nil))
@@ -100,7 +102,7 @@ func (s *Switch) writeSignal(_ bool) error {
 // readSignal parses the signal file. ok is false when the file is missing,
 // unreadable or damaged; the caller then keeps its cached state.
 func (s *Switch) readSignal() (doc *signalDoc, changed, ok bool) {
-	b, err := os.ReadFile(s.path)
+	b, err := core.ReadFile(s.path)
 	if err != nil {
 		return nil, false, false
 	}

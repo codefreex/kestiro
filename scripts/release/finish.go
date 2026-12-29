@@ -6,6 +6,7 @@ import (
 	"crypto/ed25519"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -22,6 +23,9 @@ import (
 func finish(moduleDir, root string, info releaseInfo, priv ed25519.PrivateKey, log io.Writer) error {
 	pub := priv.Public().(ed25519.PublicKey)
 	assets := filepath.Join(root, assetsDir)
+	if err := signable(root, info, pub); err != nil {
+		return err
+	}
 	names, err := sortedAssets(root)
 	if err != nil {
 		return err
@@ -73,16 +77,45 @@ func finish(moduleDir, root string, info releaseInfo, priv ed25519.PrivateKey, l
 		if err := os.WriteFile(filepath.Join(root, testKeyFile), []byte("This release was signed with a throwaway key. Do not publish it.\n"), 0o644); err != nil {
 			return err
 		}
-	} else if err := os.WriteFile(filepath.Join(root, publishFile), publishGuide(info), 0o644); err != nil {
+	} else if err := os.WriteFile(filepath.Join(root, publishFile), publishGuide(info, len(sums)+2), 0o644); err != nil {
 		return err
 	}
 	fmt.Fprintf(log, "\nrelease %s is complete in %s. Nothing has been published.\n", info.Version, root)
 	return nil
 }
 
+// signable says why a release cannot be signed with this key at all.
+func signable(root string, info releaseInfo, pub ed25519.PublicKey) error {
+	if info.PublicKey == releasedKey() {
+		notes, _ := os.ReadFile(filepath.Join(root, notesFile))
+		if err := publishable(info.SourceCommit, notes, info.Version); err != nil {
+			return fmt.Errorf("this release cannot be signed: %w", err)
+		}
+	}
+	if info.PublicKey != update.EncodePublicKey(pub) {
+		return errors.New("these programs were built with another public key, so they would refuse updates signed with this one. Build them again")
+	}
+	return nil
+}
+
 // provenance is an in-toto SLSA v1 build statement over every asset, in a
 // DSSE envelope signed with the release key.
 func provenance(info releaseInfo, subjects []evidence.Subject, priv ed25519.PrivateKey) ([]byte, error) {
+	internal := map[string]any{
+		"go":     info.GoVersion,
+		"flags":  []string{"-trimpath", "-buildvcs=false", "CGO_ENABLED=0", "GOWORK=off"},
+		"date":   info.Date.Format(time.RFC3339),
+		"commit": info.Commit,
+	}
+	// Only a commit that people can look up is named as the source. A trial
+	// that was built from anything else names none.
+	source := []map[string]any{}
+	if info.SourceCommit != "" {
+		source = append(source, map[string]any{
+			"uri":    "git+" + repoURL + "@refs/tags/v" + info.Version,
+			"digest": map[string]string{"gitCommit": info.SourceCommit},
+		})
+	}
 	st := map[string]any{
 		"_type":         evidence.StatementType,
 		"subject":       subjects,
@@ -95,19 +128,11 @@ func provenance(info releaseInfo, subjects []evidence.Subject, priv ed25519.Priv
 					"targets": info.Targets,
 					"source":  "https://github.com/codefreex/kestiro",
 				},
-				"internalParameters": map[string]any{
-					"go":     info.GoVersion,
-					"flags":  []string{"-trimpath", "CGO_ENABLED=0"},
-					"date":   info.Date.Format(time.RFC3339),
-					"commit": info.Commit,
-				},
-				"resolvedDependencies": []map[string]any{{
-					"uri":    "git+https://github.com/codefreex/kestiro@v" + info.Version,
-					"digest": map[string]string{"gitCommit": info.Commit},
-				}},
+				"internalParameters":   internal,
+				"resolvedDependencies": source,
 			},
 			"runDetails": map[string]any{
-				"builder":  map[string]string{"id": "https://github.com/codefreex/kestiro/blob/main/scripts/release"},
+				"builder":  map[string]string{"id": "https://github.com/codefreex/kestiro/tree/main/scripts/release"},
 				"metadata": map[string]string{"invocationId": "v" + info.Version, "startedOn": info.Date.Format(time.RFC3339)},
 			},
 		},

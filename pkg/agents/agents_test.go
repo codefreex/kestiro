@@ -44,7 +44,7 @@ func seedHome(t *testing.T) (home, project string) {
   // Cursor allows comments
   "mcpServers": {"github": {"command": "npx", "args": ["-y", "@modelcontextprotocol/server-github"], "env": {"GITHUB_TOKEN": "ghp_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},},},
 }`)
-	writeFile(t, filepath.Join(home, ".cursor", "hooks.json"), `{"version": 1, "hooks": {"beforeShellExecution": [{"command": "/usr/local/bin/kestiro guard hook --agent cursor"}]}}`)
+	writeFile(t, filepath.Join(home, ".cursor", "hooks.json"), `{"version": 1, "hooks": {"beforeShellExecution": [{"command": "\"/usr/local/bin/kestiro\" guard hook --agent cursor --time 150"}]}}`)
 	writeFile(t, filepath.Join(home, ".cursor", "cli-config.json"), `{"permissions": {"allow": ["Shell(*)"]}}`)
 	writeFile(t, filepath.Join(home, ".codex", "config.toml"), `# Codex
 approval_policy = "never"
@@ -81,7 +81,7 @@ bearer_token_env_var = "REMOTE_TOKEN"
 
 func TestREQ_DET013_DiscoverEveryAgent(t *testing.T) {
 	home, project := seedHome(t)
-	inv, err := Discover(Options{Home: home, Project: project, GOOS: "linux", LookPath: noPath,
+	inv, err := Discover(Options{Home: home, Project: project, GOOS: "linux", Exe: "/usr/local/bin/kestiro", LookPath: noPath,
 		Getenv: func(string) string { return "" }})
 	if err != nil {
 		t.Fatal(err)

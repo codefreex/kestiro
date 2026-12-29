@@ -2,7 +2,7 @@ import { autonomyModes } from "@kestiro/ui";
 import type { AutomationLevel, Environment } from "../api/types";
 
 /**
- * Automation levels in the words customers see (docs/analysis/prd-gap-analysis.md section 7).
+ * Automation levels in the words customers see.
  * The API sends the integer; the internal level codes are never shown.
  */
 export interface AutomationLevelInfo {

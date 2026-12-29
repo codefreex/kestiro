@@ -1,4 +1,4 @@
-// The 3D stage of the Protection map (docs/prd/24 section 4). Loaded as its own lazy chunk with
+// The 3D stage of the Protection map. Loaded as its own lazy chunk with
 // three.js, only when the 3D view is shown. Everything it shows is also in the list view.
 import * as React from "react";
 import * as THREE from "three";

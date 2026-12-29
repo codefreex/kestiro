@@ -1,7 +1,7 @@
 // Kestiro Copyright 2026. Licensed under the Apache License, Version 2.0.
 
-// Package ti is Kestiro's threat-intelligence and early-warning engine
-// (PRD 17). It pulls public advisories (OSV, GitHub Advisory Database, NVD),
+// Package ti is Kestiro's threat-intelligence and early-warning engine.
+// It pulls public advisories (OSV, GitHub Advisory Database, NVD),
 // the CISA Known Exploited Vulnerabilities catalogue and FIRST EPSS scores,
 // normalizes them into one advisory record per real vulnerability, matches
 // them against a project's lockfiles and raises early-warning alerts.

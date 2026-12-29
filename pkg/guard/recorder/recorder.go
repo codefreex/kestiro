@@ -413,9 +413,10 @@ type reader interface {
 
 // read returns a session and its records from one consistent view of the
 // database, so a record appended in the meantime is never mistaken for
-// tampering (records past the session head).
+// tampering (records past the session head). It never takes the write lock:
+// that would keep running agents from recording their calls meanwhile.
 func (r *Recorder) read(ctx context.Context, sessionID string) (Session, []Record, error) {
-	tx, err := r.db.BeginTx(ctx, nil)
+	tx, err := r.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
 		return Session{}, nil, fmt.Errorf("read session: %w", err)
 	}

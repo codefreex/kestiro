@@ -102,6 +102,15 @@
         "null"
       ]
     },
+    "own_checks": {
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
     "server_list": {
       "items": {},
       "type": [

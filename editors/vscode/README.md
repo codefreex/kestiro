@@ -12,6 +12,18 @@ What to know:
 - If a check fails, the last results stay and you see a message. While a package file cannot be read, for example because it is half typed, the earlier results for its packages stay and all other checks go on.
 - The extension waits until you trust the folder. It never runs a program from the folder you opened.
 
-It does not sign in to Kestiro Cloud, does not include Cloud or Admin code, and does not send source off the machine.
+It needs no account and does not send source off the machine.
+
+## Install
+
+The extension is not in a store yet. Make it from this folder, with Node.js 22 or newer:
+
+```sh
+npm install --omit=dev
+npx @vscode/vsce package --allow-missing-repository
+code --install-extension kestiro-0.1.0.vsix
+```
+
+If the terminal does not know `code`, choose **Extensions: Install from VSIX...** in the command palette of VS Code and pick the file.
 
 Install the open-source CLI from `github.com/codefreex/kestiro`, so that `kestiro` is on `PATH`. If it is not, set `kestiro.path` to the full path of the program in your user settings. A project cannot change this setting.

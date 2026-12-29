@@ -124,6 +124,10 @@ func (o *Options) verifyPipeline(ctx context.Context, f *findings.Finding) (*che
 		c.outcome, c.reason = Inconclusive, "the script at "+at+" showed the sign of the flaw with an ordinary text too, so the run says nothing"
 		return c, nil
 	}
+	if strings.HasPrefix(all, noProgram) {
+		c.outcome, c.reason = Inconclusive, "the script at "+at+" did not start, because "+scriptProgram(s)+" is not installed in the place where Kestiro tried it"
+		return c, nil
+	}
 	for i, text := range texts {
 		n := fmt.Sprintf("%s%d", nonce, i+1)
 		if !strings.Contains(all, MarkerPrefix+n) {
@@ -145,6 +149,16 @@ func (o *Options) verifyPipeline(ctx context.Context, f *findings.Finding) (*che
 	return c, nil
 }
 
+// noProgram begins the output when the program that runs the script is missing.
+const noProgram = "--- missing: "
+
+func scriptProgram(s scan.OutsiderScript) string {
+	if s.Shell == "javascript" {
+		return "node"
+	}
+	return s.Shell
+}
+
 func scriptExt(s scan.OutsiderScript) string {
 	if s.Shell == "javascript" {
 		return ".js"
@@ -161,7 +175,7 @@ func scriptExt(s scan.OutsiderScript) string {
 func pipelineFiles(s scan.OutsiderScript, dir, nonce string) (files map[string]string, texts []string) {
 	files = map[string]string{}
 	var run strings.Builder
-	run.WriteString("mkdir -p /tmp/ci\n")
+	fmt.Fprintf(&run, "command -v %s >/dev/null 2>&1 || { echo '%s'; exit; }\nmkdir -p /tmp/ci\n%s", scriptProgram(s), noProgram+scriptProgram(s), limitScript)
 	var names []string
 	for k := range s.Env {
 		if envName.MatchString(k) {
@@ -183,19 +197,17 @@ func pipelineFiles(s scan.OutsiderScript, dir, nonce string) (files map[string]s
 		if s.Variable {
 			vars = append(append([]string(nil), env...), s.Text+"="+text)
 		}
-		start := []string{"timeout", "40", "bash", "-e", dir + "/" + name}
+		start := []string{scriptProgram(s), "-e", dir + "/" + name}
 		switch s.Shell {
-		case "sh":
-			start[2] = "sh"
 		case "bash":
 			// Missing commands count as successful.
-			start = []string{"timeout", "40", "bash", "-c", `command_not_found_handle() { return 0; }; export -f command_not_found_handle; exec bash -e "$0"`, dir + "/" + name}
+			start = []string{"bash", "-c", `command_not_found_handle() { return 0; }; export -f command_not_found_handle; exec bash -e "$0"`, start[2]}
 		case "javascript":
-			start = []string{"timeout", "40", "node", dir + "/" + name}
+			start = []string{"node", start[2]}
 			body = jsStart + body + jsEnd
 		}
 		files[name] = body
-		fmt.Fprintf(&run, "echo '--- text %d'\n%s < /dev/null 2>&1\necho \"--- exit $?\"\n", i, ShellJoin(append(append([]string(nil), vars...), start...)))
+		fmt.Fprintf(&run, "echo '--- text %d'\nlimit %s < /dev/null 2>&1\necho \"--- exit $?\"\n", i, ShellJoin(append(append([]string(nil), vars...), start...)))
 	}
 	add(0, "Fix the login page")
 	for i := range outsiderTexts(s, nonce) {
@@ -207,6 +219,16 @@ func pipelineFiles(s scan.OutsiderScript, dir, nonce string) (files map[string]s
 	files["all.sh"] = run.String()
 	return files, texts
 }
+
+// limitScript is a shell function that stops a command after 40 seconds. Not
+// every system has the program timeout (macOS has none); perl can do the same,
+// and without both the limit of the whole run is left.
+const limitScript = `limit() {
+  if command -v timeout >/dev/null 2>&1; then timeout 40 "$@"
+  elif command -v perl >/dev/null 2>&1; then perl -e 'alarm shift; exec @ARGV or exit 127' 40 "$@"
+  else "$@"; fi
+}
+`
 
 // jsStart and jsEnd run a github-script the way that action does. Everything
 // the script asks GitHub for gives the same empty answer.

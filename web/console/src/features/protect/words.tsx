@@ -5,7 +5,7 @@ import type { Actor, Agent, Approval, GuardDecision, KillScope, KillSwitchOn, Re
 
 /**
  * Customer words for Guard, approvals, the kill switch and Recovery values used by the Protect
- * screens (docs/analysis/prd-gap-analysis.md section 7). Never print the enum values.
+ * screens. Never print the enum values.
  */
 
 export const decisionWords: Record<GuardDecision, { label: string; tone: BadgeTone; icon: React.ReactNode; blocked: boolean }> = {

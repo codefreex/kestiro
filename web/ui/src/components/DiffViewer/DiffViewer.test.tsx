@@ -44,7 +44,7 @@ describe("DiffViewer", () => {
   });
 
   it("shows a long file name whole, on its own line when the controls leave no room", () => {
-    const name = "cloud/server/internal/hosted/migrations/0007_repository_threads_and_pull_requests.sql";
+    const name = "services/webshop/internal/orders/migrations/0007_repository_threads_and_pull_requests.sql";
     render(<DiffViewer diff={sampleDiff} path={name} />);
     const shown = screen.getByText(name);
     expect(shown).toHaveClass("break-all", "min-w-[min(100%,16rem)]");

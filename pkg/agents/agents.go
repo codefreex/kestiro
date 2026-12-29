@@ -202,8 +202,9 @@ type HookCommand struct {
 	Line       int    `json:"line,omitempty"`
 	Event      string `json:"event"`
 	Command    string `json:"command"`
-	// Kestiro is set for hooks that are exactly what Kestiro installs. A
-	// hook that only mentions Kestiro (for example in a comment) is not
+	// Kestiro is set for hooks that are exactly what this program installs.
+	// A hook that only mentions Kestiro (for example in a comment) or runs
+	// another program of that name is not
 	// trusted and is audited like any other.
 	Kestiro bool `json:"kestiro"`
 }
@@ -220,6 +221,8 @@ type Inventory struct {
 	Hooks       []HookCommand `json:"hooks"`
 	// Problems are files that exist but could not be read.
 	Problems []string `json:"problems,omitempty"`
+
+	exe string // the program whose hooks are Kestiro's own
 }
 
 // Agent returns the entry for id.
@@ -257,6 +260,9 @@ type Options struct {
 	// LookPath finds programs on PATH (default exec.LookPath). Set it to a
 	// function returning an error to rely on files only.
 	LookPath func(string) (string, error)
+	// Exe is the kestiro program whose hooks are Kestiro's own (default this
+	// program).
+	Exe string
 	// Agents limits discovery to these IDs (default all).
 	Agents []string
 	// MaxFileSize skips larger files (default 4 MiB).
@@ -280,6 +286,9 @@ func (o *Options) fill() error {
 		}
 		o.Home = h
 	}
+	if o.Exe == "" {
+		o.Exe = ownProgram()
+	}
 	if o.MaxFileSize <= 0 {
 		o.MaxFileSize = 4 << 20
 	}
@@ -295,7 +304,7 @@ func Discover(o Options) (*Inventory, error) {
 	for _, id := range o.Agents {
 		want[id] = true
 	}
-	inv := &Inventory{Home: o.Home, Project: o.Project, OS: o.GOOS}
+	inv := &Inventory{Home: o.Home, Project: o.Project, OS: o.GOOS, exe: o.Exe}
 	seen := map[string]bool{}
 	for _, id := range IDs() {
 		if len(want) > 0 && !want[id] {

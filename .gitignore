@@ -13,3 +13,5 @@ __pycache__/
 .kestiro-dev/
 playwright-report/
 test-results/
+/kestiro
+/report.md

@@ -37,6 +37,7 @@ type LocalRunner struct {
 	basic *sandbox.Basic
 	mu    sync.Mutex
 	Runs  []sandbox.Spec
+	last  string // what the last command printed
 	// Env is added to every run (for example GOCACHE).
 	Env map[string]string
 }
@@ -85,7 +86,18 @@ func (l *LocalRunner) Run(ctx context.Context, spec sandbox.Spec) (sandbox.Resul
 	}
 	res, err := l.basic.Run(ctx, spec)
 	res.Runner, res.Isolation = l.Name(), l.Isolation()
+	l.mu.Lock()
+	l.last = string(res.Stdout) + string(res.Stderr)
+	l.mu.Unlock()
 	return res, err
+}
+
+// LastOutput is what the last command printed, for the message of a test that
+// fails on a computer nobody can log in to.
+func (l *LocalRunner) LastOutput() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.last
 }
 
 // Commands returns the commands run so far.

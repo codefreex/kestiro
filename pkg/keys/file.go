@@ -149,7 +149,7 @@ func deriveKey(pass string, salt []byte, iter int) ([]byte, error) {
 }
 
 func (f *fileBackend) load() (map[string]string, error) {
-	b, err := os.ReadFile(f.path)
+	b, err := core.ReadFile(f.path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return map[string]string{}, nil
 	}

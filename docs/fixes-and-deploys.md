@@ -68,8 +68,12 @@ A finding becomes "Fixed in production" only when its check ran and did not show
 the flaw. When the flaw is still there, the finding is open again.
 
 The command ends with 0 when everything is fixed, 1 when a flaw is still there,
-and 4 when something could not be checked, so a pipeline can stop on it. A
-pipeline has no findings of its own, so give it an export:
+and 4 when something could not be checked, so a pipeline can stop on it.
+
+**The first release is not out yet.** The pipelines below install a release. This
+works from the first release on.
+
+A pipeline has no findings of its own, so give it an export:
 
 ```sh
 kestiro findings export --output kestiro-findings.json

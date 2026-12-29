@@ -62,7 +62,7 @@ func Root(app *App) *cobra.Command {
 	add("more", newWorkerCmd(app)) // hidden: runs on Kestiro sandbox servers
 
 	// Feature hooks: each work package adds its commands from its own
-	// tree_<area>.go (docs/analysis/parity-work-packages.md).
+	// tree_<area>.go.
 	addMissionsCommands(app, root)
 	addAutomationCommands(app, root)
 	addEnginesCommands(app, root)

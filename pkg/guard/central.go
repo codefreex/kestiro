@@ -11,10 +11,13 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/codefreex/kestiro/pkg/cloudclient/cloudsig"
+	"github.com/codefreex/kestiro/pkg/core"
 	"github.com/codefreex/kestiro/pkg/guard/policy"
 )
 
@@ -52,13 +55,29 @@ func CentralApplies(ref cloudsig.PolicyRef, team string) bool {
 	return false
 }
 
+// centralWait is how long a missing list is looked for when its policies are
+// there.
+const centralWait = 250 * time.Millisecond
+
+func hasPolicies(dir string) bool {
+	files, _ := os.ReadDir(dir)
+	return slices.ContainsFunc(files, func(f os.DirEntry) bool { return filepath.Ext(f.Name()) == ".yaml" })
+}
+
 // ReadCentralSet reads and checks the signed list in dir. It returns nil
 // without an error when there is none.
 func ReadCentralSet(dir string, trusted policy.TrustedKeys) (*CentralSet, *cloudsig.PolicySet, error) {
 	if dir == "" {
 		return nil, nil, nil
 	}
-	b, err := os.ReadFile(filepath.Join(dir, CentralSetFile))
+	b, err := core.ReadFile(filepath.Join(dir, CentralSetFile))
+	// While Windows replaces the list, it can be missing for some milliseconds.
+	// Without the list no central policy would apply. The policies beside it
+	// show that there is one, so look again for a moment.
+	for end := time.Now().Add(centralWait); runtime.GOOS == "windows" && errors.Is(err, os.ErrNotExist) && hasPolicies(dir) && time.Now().Before(end); {
+		time.Sleep(time.Millisecond)
+		b, err = core.ReadFile(filepath.Join(dir, CentralSetFile))
+	}
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, nil, nil
 	}
@@ -102,14 +121,14 @@ func loadCentral(dir string, trusted policy.TrustedKeys) ([]*policy.Compiled, []
 			source += " (" + ref.Scope + " " + ref.Target + ")"
 		}
 		path := CentralFile(dir, ref.SHA256)
-		raw, err := os.ReadFile(path)
+		raw, err := core.ReadFile(path)
 		if err != nil {
 			return nil, nil, fmt.Errorf("read %s policy: %w", source, err)
 		}
 		if sum := sha256.Sum256(raw); hex.EncodeToString(sum[:]) != ref.SHA256 {
 			return nil, nil, fmt.Errorf("the %s policy on this computer was changed after it was signed; run kestiro cloud sync", source)
 		}
-		sig, err := os.ReadFile(SigPath(path))
+		sig, err := core.ReadFile(SigPath(path))
 		if err != nil {
 			return nil, nil, fmt.Errorf("read %s policy signature: %w", source, err)
 		}

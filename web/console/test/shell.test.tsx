@@ -22,7 +22,7 @@ describe("app shell", () => {
     fakeApi(baseRoutes());
     renderApp("/overview");
     const nav = await screen.findByRole("navigation", { name: "Main" });
-    // The top list follows the founder's brief: New thread, Findings, Skills, Memory, Computers, Extensions.
+    // The top list is: New thread, Findings, Skills, Memory, Computers, Extensions.
     const top = within(nav).getByRole("group", { name: "Go to" });
     expect(within(top).getAllByRole("link").map((a) => a.textContent?.replace(/\d+$/, ""))).toEqual(["New thread", "Findings", "Skills", "Memory", "Computers", "Extensions"]);
     // Overview is the current page, so More is open and shows the rest, grouped.

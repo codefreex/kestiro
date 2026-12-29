@@ -421,7 +421,8 @@ func (t *Target) capture(ctx context.Context, o CaptureOptions) (*CaptureReport,
 			rep.Notes = append(rep.Notes, t.Engine.Label()+" cannot hold schema changes inside the database. Connect agents through the Guard database proxy (kestiro guard db-proxy): it holds them for approval and saves the table before an approved one runs, so it can be undone.",
 				"Changes are attributed to an agent when its connection sets @kestiro_session_id (the Guard database proxy and the helper libraries do this). Other changes are recorded as made by a person.")
 		} else if t.Engine == SQLite {
-			rep.Notes = append(rep.Notes, "SQLite cannot hold schema changes inside the database. Kestiro notices dropped or changed tables afterwards; block schema changes from agents in your Guard policy.")
+			rep.Notes = append(rep.Notes, "SQLite cannot hold schema changes inside the database. Kestiro notices dropped or changed tables afterwards; block schema changes from agents in your Guard policy.",
+				"SQLite changes count as a person's work unless the program marks them with a Kestiro session helper library (see the integrations folder): there is no Guard database proxy for SQLite.")
 		} else {
 			rep.Notes = append(rep.Notes, "Schema changes cannot be held: that needs a database superuser. Row changes and truncates are still recorded. Run capture again as a superuser to hold schema changes.")
 		}

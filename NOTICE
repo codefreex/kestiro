@@ -9,7 +9,7 @@ The kestiro binary includes the third-party Go modules below, and the local
 console includes third-party web packages and fonts. The full licence text of
 each one is in THIRD_PARTY_LICENSES, next to this file.
 
--- Go modules (written by scripts/notices) --
+-- Go modules --
 
   filippo.io/edwards25519              v1.1.0       BSD-3-Clause
   github.com/agext/levenshtein         v1.2.1       Apache-2.0
@@ -53,7 +53,7 @@ each one is in THIRD_PARTY_LICENSES, next to this file.
 These parts of other projects are inside Kestiro's own files or inside a web
 package. Their licence texts are in THIRD_PARTY_LICENSES too.
 
--- Parts of other projects (written by scripts/notices) --
+-- Parts of other projects --
 
   FIRST CVSS v4.0 calculator (score table)
     BSD-2-Clause, https://github.com/FIRSTdotorg/cvss-v4-calculator
@@ -83,7 +83,7 @@ go.yaml.in/yaml/v3 carries this NOTICE:
   See the License for the specific language governing permissions and
   limitations under the License.
 
-This list is checked in CI: scripts/check-licences fails the build if any
-module compiled into Kestiro is under the GPL, AGPL, LGPL, SSPL, BUSL or a
-non-commercial licence, and scripts/notices fails it if this file or
-THIRD_PARTY_LICENSES does not match what is compiled in.
+The maintainers check the licences and write these lists and
+THIRD_PARTY_LICENSES again before each release, from what is really compiled in.
+Nothing under the GPL, AGPL, LGPL, SSPL, BUSL or a non-commercial licence may be
+compiled into Kestiro.

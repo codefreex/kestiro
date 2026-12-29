@@ -2,7 +2,7 @@
 #
 # Kestiro installer for Windows (Windows PowerShell 5.1 and PowerShell 7).
 #
-#   iwr -useb https://kestiro.io/install.ps1 -OutFile install-kestiro.ps1; .\install-kestiro.ps1
+#   iwr -useb https://kestiro.io/install.ps1 -OutFile install-kestiro.ps1; powershell -ExecutionPolicy Bypass -File install-kestiro.ps1
 #
 # Before anything is installed it checks that checksums.txt is signed with
 # Kestiro's release key (Ed25519, checked by the code below) and that the
@@ -198,8 +198,23 @@ try {
     function Get-File([string]$name) {
         $out = Join-Path $tmp $name
         try { Invoke-WebRequest -UseBasicParsing -Uri "$base/$name" -OutFile $out -MaximumRedirection 5 }
-        catch { Fail "could not download $name ($($_.Exception.Message))" }
+        catch {
+            # The answer of the server, or 0 when no server answered.
+            $status = 0
+            $response = $_.Exception.PSObject.Properties['Response']
+            if ($response -and $response.Value) { $status = [int]$response.Value.StatusCode }
+            if ($name -eq 'checksums.txt' -and $status -eq 404) { Stop-NoRelease }
+            Fail "could not download $name from $base ($($_.Exception.Message)). Nothing was installed. Check your internet connection or proxy, then run this again."
+        }
         return $out
+    }
+    function Stop-NoRelease {
+        if ($env:KESTIRO_INSTALL_BASE_URL) { Fail "there is no Kestiro release at $base. Nothing was installed. Check KESTIRO_INSTALL_BASE_URL." }
+        if ($version -ne 'latest') { Fail "there is no Kestiro release $version. Nothing was installed. Pick one from $RepoUrl, or leave out KESTIRO_VERSION for the newest." }
+        Say 'No release of Kestiro has been published yet. Nothing was installed.'
+        Say "  When one is out it is listed at $RepoUrl. Then run this script again."
+        Say '  To use Kestiro today, build it from its source: https://github.com/codefreex/kestiro#build-from-source'
+        Fail 'no release has been published yet.'
     }
 
     Say "Downloading release information from $base"

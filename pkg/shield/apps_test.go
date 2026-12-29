@@ -385,7 +385,7 @@ http.createServer((q, s) => {
   try { s.end(fs.readFileSync(__dirname + '/' + u.searchParams.get('f'))) } catch (e) { s.statusCode = e.statusCode || 404; s.end(String(e.message)) }
 }).listen(process.env.PORT, '127.0.0.1')`},
 	"python": {probe: []string{"python", "--version"}, file: "app.py", code: `
-import os, sys
+import os, socket, sys
 sys.path.insert(0, os.environ["SDK"] + "/python")
 import kestiro_protect
 kestiro_protect.protect()
@@ -400,6 +400,9 @@ def app(environ, start):
     except OSError:
         start("404 Not Found", [])
         return [b""]
+# The server of Python asks the name service for the name of 127.0.0.1 before
+# it listens. That takes many seconds on some computers, most of all on macOS.
+socket.getfqdn = lambda name="": name
 make_server("127.0.0.1", int(os.environ["PORT"]), kestiro_protect.wsgi(app)).serve_forever()`},
 }
 
@@ -436,9 +439,11 @@ func TestREQ_MON002_RealLibrariesTalkToTheReceiver(t *testing.T) {
 			if err := cmd.Start(); err != nil {
 				t.Fatal(err)
 			}
+			ended := make(chan struct{})
+			go func() { _ = cmd.Wait(); close(ended) }()
 			defer func() {
 				_ = cmd.Process.Kill()
-				_ = cmd.Wait()
+				<-ended
 				if t.Failed() {
 					t.Log(out.String())
 				}
@@ -458,7 +463,18 @@ func TestREQ_MON002_RealLibrariesTalkToTheReceiver(t *testing.T) {
 				return res.StatusCode
 			}
 			const attack = "../../../../../../../../etc/hosts-kestiro"
-			waitFor(t, "the app", func() bool { return get("ok.txt", "") == 200 })
+			// How long a program takes to start says nothing about the library:
+			// wait until it answers or ends.
+			for start := time.Now(); get("ok.txt", "") != 200; {
+				select {
+				case <-ended:
+					t.Fatal("the app ended before it answered")
+				case <-time.After(20 * time.Millisecond):
+				}
+				if time.Since(start) > time.Minute {
+					t.Fatal("the app did not answer within a minute")
+				}
+			}
 			if c := get(attack, ""); c != 404 {
 				t.Fatalf("monitor mode answered %d", c)
 			}

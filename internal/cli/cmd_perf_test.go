@@ -48,7 +48,9 @@ func TestREQ_DET025_ComparesBenchmarkFiles(t *testing.T) {
 	}
 }
 
-// A project whose new version is 20% slower, measured from Git.
+// A project whose new version is slower, measured from Git. The new version
+// waits 0.7 seconds more, far beyond what a busy machine adds to most runs, so
+// the answer does not depend on luck. That 20% is enough is tested in pkg/perf.
 func TestREQ_DET025_ComparesWithAnOlderVersion(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("starting PowerShell takes longer than the program that is measured")
@@ -60,16 +62,16 @@ func TestREQ_DET025_ComparesWithAnOlderVersion(t *testing.T) {
 			t.Fatalf("git %v: %v %s", args, err, out)
 		}
 	}
-	script := func(ms string) {
-		if err := os.WriteFile(filepath.Join(repo, "job.sh"), []byte("cat built >/dev/null && sleep "+ms+"\n"), 0o600); err != nil {
+	script := func(seconds string) {
+		if err := os.WriteFile(filepath.Join(repo, "job.sh"), []byte("cat built >/dev/null && sleep "+seconds+"\n"), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
 	git("init", "-q")
-	script("0.200")
+	script("0")
 	git("add", "job.sh")
 	git("commit", "-qm", "one")
-	script("0.240")
+	script("0.7")
 	out, errOut, code := scnRun(t, "perf", "bench", "--project", repo, "--base", "HEAD", "--setup", "touch built", "--command", "sh job.sh", "--runs", "12")
 	if code != core.ExitFindings || !strings.Contains(out, "1 became slower") {
 		t.Fatalf("exit %d: %s %s", code, out, errOut)
