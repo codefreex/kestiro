@@ -24,4 +24,17 @@ describe("Input", () => {
     expect(input).toHaveValue("acme");
     expect(input).toHaveAttribute("aria-invalid", "true");
   });
+
+  it("keeps saved passwords of the browser out of a field for a token", () => {
+    render(
+      <>
+        <Input aria-label="Token" type="password" autoComplete="off" />
+        <Input aria-label="Password" type="password" autoComplete="current-password" />
+        <Input aria-label="Name" autoComplete="off" />
+      </>,
+    );
+    expect(screen.getByLabelText("Token")).toHaveAttribute("autocomplete", "new-password");
+    expect(screen.getByLabelText("Password")).toHaveAttribute("autocomplete", "current-password");
+    expect(screen.getByLabelText("Name")).toHaveAttribute("autocomplete", "off");
+  });
 });

@@ -29,6 +29,9 @@ export function Input({ size = "md", leading, trailing, invalid, mono, className
     <input
       {...rest}
       {...fieldProps}
+      // Browsers fill a saved password into a hidden field that says "off", and
+      // the email into the field before it. They leave a new one alone.
+      autoComplete={rest.type === "password" && rest.autoComplete === "off" ? "new-password" : rest.autoComplete}
       disabled={disabled ?? ctx?.disabled}
       className={cn(controlBase, sizes[size], "px-2.5", leading ? "pl-8" : "", trailing ? "pr-8" : "", mono && "font-mono", className)}
     />

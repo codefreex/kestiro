@@ -51,7 +51,7 @@ export function Tabs<V extends string = string>({
         className={cn(
           seg
             ? "inline-flex w-fit gap-0.5 rounded-control bg-hover p-0.5"
-            : "flex gap-0.5 overflow-x-auto border-b border-border-1",
+            : "flex gap-0.5 overflow-x-auto overflow-y-hidden border-b border-border-1",
           listClassName,
         )}
       >
