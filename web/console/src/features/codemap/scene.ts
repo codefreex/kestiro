@@ -42,6 +42,24 @@ export function palette(theme: "dark" | "light"): Palette {
   };
 }
 
+/**
+ * How far a camera in direction (`polar`, `azimuth`) must stand from the origin so that every
+ * corner of `box` is in the picture, whatever its shape. Angles are half the field of view.
+ */
+export function fitDistance(box: THREE.Box3, polar: number, azimuth: number, vfov: number, hfov: number): number {
+  const back = new THREE.Vector3().setFromSphericalCoords(1, polar, azimuth);
+  const right = new THREE.Vector3(0, 1, 0).cross(back).normalize();
+  const up = back.clone().cross(right);
+  let dist = 0;
+  for (const x of [box.min.x, box.max.x])
+    for (const y of [box.min.y, box.max.y])
+      for (const z of [box.min.z, box.max.z]) {
+        const p = new THREE.Vector3(x, y, z);
+        dist = Math.max(dist, p.dot(back) + Math.abs(p.dot(right)) / Math.tan(hfov), p.dot(back) + Math.abs(p.dot(up)) / Math.tan(vfov));
+      }
+  return dist;
+}
+
 export interface SceneContent {
   group: THREE.Group;
   blocks: THREE.InstancedMesh;

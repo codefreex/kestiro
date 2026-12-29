@@ -4,8 +4,6 @@ Connect Kestiro to GitHub, GitLab, your builds, Slack, phones and your own tools
 
 ## Scan in your builds
 
-**The first release is not out yet.** The build files of this section and the next one work from the first release on, because the build installs a release.
-
 ```sh
 kestiro ci init
 ```

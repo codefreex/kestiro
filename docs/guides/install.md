@@ -4,8 +4,6 @@ Install, update and remove the kestiro program on Linux, macOS and Windows.
 
 The program is one file for Linux, macOS and Windows, on amd64 and arm64. macOS, and Windows on arm64, are built but not yet tried by us on a real computer. [Tell us what happens](https://github.com/codefreex/kestiro/issues).
 
-**The first release is not out yet.** Until then, [build the program from source](https://github.com/codefreex/kestiro#build-from-source). The other ways on this page work from the first release on.
-
 ## Install
 
 | System | Command |

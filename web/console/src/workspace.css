@@ -1,0 +1,58 @@
+/*
+ * Agent workspace surfaces (docs/design/agent-workspace-spec.md), for the console and Kestiro Cloud. Dark is an obsidian charcoal: the
+ * canvas, a slightly darker sidebar, and matte elevated surfaces for cards, drawers and inputs.
+ * Glass stays on overlays only. Text tokens keep their contrast on these (checked in the e2e axe runs).
+ */
+:root,
+[data-theme="dark"] {
+  --ws-canvas: #121215;
+  --ws-sidebar: #0D0D10;
+  --ws-surface: #1A1A1F;
+  --ws-surface-2: #212127;
+  --ws-hairline: rgba(255, 255, 255, 0.08);
+}
+[data-theme="light"] {
+  --ws-canvas: #FBFBFC;
+  --ws-sidebar: #F1F2F5;
+  --ws-surface: #FFFFFF;
+  --ws-surface-2: #F5F6F8;
+  --ws-hairline: rgba(16, 20, 30, 0.10);
+}
+@media (forced-colors: active) {
+  .k-workspace {
+    --ws-canvas: Canvas;
+    --ws-sidebar: Canvas;
+    --ws-surface: Canvas;
+    --ws-surface-2: Canvas;
+  }
+}
+
+/* The ambient haze belongs to the glass shell; the workspace canvas is calm and flat. */
+.k-workspace {
+  background-image: none;
+}
+
+/* Cross-fade between views and when the detail pane opens (restrained; nothing bounces). */
+@keyframes ws-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes ws-slide {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+}
+.ws-fade {
+  animation: ws-fade 200ms var(--ease-standard, cubic-bezier(0.2, 0, 0, 1));
+}
+.ws-slide {
+  animation: ws-slide 200ms var(--ease-standard, cubic-bezier(0.2, 0, 0, 1));
+}
+@media (prefers-reduced-motion: reduce) {
+  .ws-fade,
+  .ws-slide {
+    animation: none;
+  }
+}
