@@ -1,9 +1,10 @@
+import * as THREE from "three";
 import { describe, expect, it, vi } from "vitest";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { computeMap, indexTree } from "./buildTree";
 import RepoMap3D, { sceneStats, type RendererLike } from "./RepoMap3D";
-import { buildScene, geometryBytes } from "./scene";
+import { buildScene, fitDistance, geometryBytes } from "./scene";
 import { HotSpots, hotSpots } from "./HotSpots";
 import { largeFiles, smallMap } from "./testFixtures";
 import { expectNoAxeViolations, renderWithProviders } from "./testRender";
@@ -24,6 +25,19 @@ function fakeRenderer() {
 }
 
 describe("3D scene", () => {
+  it.each([0.5, 0.8, 1.4, 2.5])("shows the whole map on a canvas of shape %s", (aspect) => {
+    const box = new THREE.Box3(new THREE.Vector3(-10, 0, -7), new THREE.Vector3(10, 3, 7));
+    const camera = new THREE.PerspectiveCamera(45, aspect, 0.05, 400);
+    const v = THREE.MathUtils.degToRad(45) / 2;
+    const dist = fitDistance(box, 0.9, 0.5, v, Math.atan(Math.tan(v) * aspect));
+    camera.position.setFromSphericalCoords(dist, 0.9, 0.5);
+    camera.lookAt(0, 0, 0);
+    camera.updateMatrixWorld();
+    const edge = Math.max(...[-10, 10].flatMap((x) => [0, 3].flatMap((y) => [-7, 7].flatMap((z) => { const p = new THREE.Vector3(x, y, z).project(camera); return [Math.abs(p.x), Math.abs(p.y)]; }))));
+    // Every corner is inside, and one of them touches the edge: no closer and no farther than needed.
+    expect(edge).toBeCloseTo(1, 5);
+  });
+
   it("builds one instance per drawn block (caps on their top face) and a plinth per folder", () => {
     const map = computeMap(smallMap().files, { sizeBy: "findings" }, 800, 480);
     const index = indexTree(map.root);

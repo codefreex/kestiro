@@ -71,7 +71,9 @@ export async function highlightWithShiki(code: string, language?: string): Promi
       loaded.add(id);
     }
     const theme = typeof document !== "undefined" && document.documentElement.dataset.theme === "light" ? "github-light" : "github-dark";
-    return h.codeToTokens(code.replace(/\n$/, ""), { lang: id, theme }).tokens;
+    // The dark theme's grey for comments is too faint on our panels (below 4.5:1).
+    const colorReplacements = theme === "github-dark" ? { "#6a737d": "#8b949e" } : undefined;
+    return h.codeToTokens(code.replace(/\n$/, ""), { lang: id, theme, colorReplacements }).tokens;
   } catch {
     return null;
   }

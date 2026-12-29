@@ -22,43 +22,48 @@ in one program without an account.
   <img src="docs/images/findings-light.webp" alt="The Kestiro console: 30 findings of a project sorted by urgency, and beside them an SQL injection with its place, owner and proof state" width="1440">
 </picture>
 
-<sub>The console on your own computer: `kestiro ui`, after [building the console](#build-from-source). All pictures on this page show sample data: a made-up shop.</sub>
+<sub>The console on your own computer: `kestiro ui`. All pictures on this page show sample data: a made-up shop.</sub>
 
 </div>
 
 ## Quick start
 
-With Git and [Go](https://go.dev/dl/) 1.27 or newer:
+On Linux and macOS:
 
 ```sh
-git clone https://github.com/codefreex/kestiro
-cd kestiro
-go build -o kestiro ./cmd/kestiro
-./kestiro scan ../your-project -o report.md
+curl -fsSL https://kestiro.io/install.sh -o install-kestiro.sh && sh install-kestiro.sh
 ```
 
-> **The first release is not out yet.** Until then, build the program as shown here. The [installers](#install) work from the first release on.
+On Windows, in PowerShell:
+
+```powershell
+iwr -useb https://kestiro.io/install.ps1 -OutFile install-kestiro.ps1; powershell -ExecutionPolicy Bypass -File install-kestiro.ps1
+```
+
+The script says when its folder is not on your PATH yet. Then, in a new terminal:
+
+```sh
+cd your-project
+kestiro scan -o report.md
+```
 
 That scan needs no account, no AI model and no Docker, and changes nothing in your project:
 
 <img src="docs/images/terminal-scan.svg" alt="Terminal output of kestiro scan: which checks run and why, 30 new findings by severity, and the critical ones" width="1440">
 
-Then go to your project, because each command works on the folder you are in:
+Each command works on the folder you are in, so stay in your project:
 
 ```sh
-export PATH="$PATH:$PWD"        # this terminal now finds `kestiro` in every folder
-cd ../your-project
 kestiro findings list           # findings are numbered KST-1, KST-2, ...
 kestiro init                    # detect languages, test and build commands
 kestiro models connect openai   # optional: a model for reviews, proofs and fixes
 kestiro guard hooks install     # check what your coding agents do
 ```
 
-- **To see the same in your browser**, run `kestiro ui`. A program built as above has no
-  console pages yet: [build the console](#build-from-source) first.
-- **For every new terminal**, put the program in a folder that is on your PATH.
-- **On Windows**, build with `go build -o kestiro.exe ./cmd/kestiro`. In PowerShell, the
-  first line above is `$env:Path += ";$PWD"`.
+- **To see the same in your browser**, run `kestiro ui`.
+- **To know what is new**, read the [changes](CHANGELOG.md) and the
+  [notes of each release](https://github.com/codefreex/kestiro/releases).
+- **Rather build it yourself?** [Build from source](#build-from-source) with Git and Go.
 
 ## What it does
 
@@ -205,8 +210,6 @@ follow.
 
 ## Install
 
-These work from the first release on. Today, [build it from source](#build-from-source).
-
 | System | Command |
 | --- | --- |
 | Linux, macOS | `curl -fsSL https://kestiro.io/install.sh -o install-kestiro.sh && sh install-kestiro.sh` |
@@ -257,9 +260,11 @@ sha256sum --ignore-missing -c checksums.txt
 
 ### Build from source
 
-Go 1.27 or newer, no C compiler needed. From the folder that contains `go.mod`:
+With Git and [Go](https://go.dev/dl/) 1.27 or newer, no C compiler needed:
 
 ```sh
+git clone https://github.com/codefreex/kestiro
+cd kestiro
 go build -o kestiro ./cmd/kestiro
 ```
 
@@ -294,8 +299,6 @@ is updated with the file of the new release. After an uninstall your findings an
 recorded history stay unless you say otherwise.
 
 ## Add Kestiro to CI
-
-This works from the first release on, because the job installs a release.
 
 ```sh
 kestiro ci init                         # picks GitHub, GitLab or Bitbucket from your git remote

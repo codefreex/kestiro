@@ -17,7 +17,7 @@ We ask for up to 90 days before you publish. We credit you in the advisory if yo
 
 **Safe harbour.** If you act in good faith (only accounts and data that are yours, stop at the first proof, no damage), we treat your research as authorized and take no legal action. The full text is on [Report a vulnerability](https://kestiro.io/responsible-disclosure).
 
-Only the current release gets fixes: `kestiro update --check`. Until the first release, fixes go to the main branch.
+Only the current release gets fixes: `kestiro update --check`.
 
 ## Is this download really from Kestiro?
 

@@ -4,10 +4,10 @@ What is new in each release, newest first. Versions follow
 [Semantic Versioning](https://semver.org): before 1.0, a minor version may change
 how a command works, and this page says so.
 
-## 0.1.0 (not released yet)
+## 0.1.0 (29 December 2026)
 
-The first release. Until it is out, you can
-[build the program from source](README.md#build-from-source).
+The first release. [Install it](README.md#install), or read the
+[notes of the release](https://github.com/codefreex/kestiro/releases/tag/v0.1.0).
 
 **Find**
 

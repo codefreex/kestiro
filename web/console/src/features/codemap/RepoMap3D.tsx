@@ -7,7 +7,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import type { ComputedMap, TreeNode } from "./buildTree";
 import { MapTooltip } from "./MapTooltip";
-import { buildScene, geometryBytes, palette, type SceneContent } from "./scene";
+import { buildScene, fitDistance, geometryBytes, palette, type SceneContent } from "./scene";
 
 export interface RendererLike {
   domElement: HTMLCanvasElement;
@@ -202,7 +202,9 @@ export default function RepoMap3D(props: RepoMap3DProps) {
       const aspect = Math.max(0.3, camera.aspect);
       const vfov = THREE.MathUtils.degToRad(FOV) / 2;
       const hfov = Math.atan(Math.tan(vfov) * aspect);
-      const dist = (r / Math.sin(Math.min(vfov, hfov))) * 0.74;
+      // Close on a wide canvas; on a narrow one as far as it takes to show the whole map.
+      const whole = fitDistance(new THREE.Box3().setFromObject(content.group), START_POLAR, START_AZIMUTH, vfov, hfov) * 1.04;
+      const dist = Math.max((r / Math.sin(Math.min(vfov, hfov))) * 0.74, whole);
       const pos = new THREE.Vector3().setFromSphericalCoords(dist, START_POLAR, START_AZIMUTH);
       home = { pos, target: new THREE.Vector3(0, 0, 0) };
       controls.minDistance = Math.max(1.2, r * 0.12);
