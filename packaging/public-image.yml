@@ -1,0 +1,100 @@
+# Kestiro Copyright 2026. Licensed under the Apache License, Version 2.0.
+#
+# Publishes a release of the Kestiro CLI as a container image,
+# ghcr.io/codefreex/kestiro. scripts/export-cli of the main project puts this
+# file at .github/workflows/image.yml. Nothing is compiled here: the image
+# holds the programs of the release, after their signature was checked. It
+# starts only when a person publishes a release or runs it by hand, and it
+# uses no secret besides the token GitHub gives to every run.
+name: Container image
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Release to publish, for example 0.1.0
+        required: true
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: image
+  cancel-in-progress: false
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      IMAGE: ghcr.io/codefreex/kestiro
+      WANTED: ${{ inputs.version || github.event.release.tag_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Fetch the release and check its signature
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version="${WANTED#v}"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || { echo "not a version: $version" >&2; exit 1; }
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/release" "$RUNNER_TEMP/image"
+          gh release download "v$version" -R "$GITHUB_REPOSITORY" -D "$RUNNER_TEMP/release" \
+            -p checksums.txt -p checksums.txt.sig -p "kestiro_${version}_linux_*.tar.gz"
+          cd "$RUNNER_TEMP/release"
+          key="$(sed -n 's/^RELEASE_PUBLIC_KEY="\([A-Za-z0-9+\/=]*\)".*/\1/p' "$GITHUB_WORKSPACE/install/install.sh")"
+          [ -n "$key" ] || { echo "install.sh names no release key" >&2; exit 1; }
+          # An Ed25519 public key in the form openssl reads: 12 fixed bytes, then the key.
+          { printf '\x30\x2a\x30\x05\x06\x03\x2b\x65\x70\x03\x21\x00'; printf %s "$key" | base64 -d; } > key.der
+          base64 -d < checksums.txt.sig > sig.bin
+          openssl pkeyutl -verify -pubin -keyform DER -inkey key.der -rawin -in checksums.txt -sigfile sig.bin
+          for arch in amd64 arm64; do
+            grep "  kestiro_${version}_linux_$arch.tar.gz\$" checksums.txt | sha256sum -c -
+            mkdir "$arch" && tar -xzf "kestiro_${version}_linux_$arch.tar.gz" -C "$arch"
+            mkdir -p "$RUNNER_TEMP/image/linux_$arch"
+            cp "$(find "$arch" -type f -name kestiro)" "$RUNNER_TEMP/image/linux_$arch/kestiro-$version"
+          done
+          cd "$RUNNER_TEMP/image"
+          cp "$GITHUB_WORKSPACE"/{LICENSE,NOTICE,THIRD_PARTY_LICENSES,packaging/docker/Dockerfile} .
+          printf 'root:x:0:0:root:/:/sbin/nologin\nkestiro:x:65532:65532:kestiro:/home/kestiro:/sbin/nologin\n' > passwd
+          printf 'root:x:0:\nkestiro:x:65532:\n' > group
+      - name: Try the image the way a sandbox server uses it
+        run: |
+          set -euo pipefail
+          docker buildx create --use >/dev/null
+          docker buildx build --load --platform linux/amd64 -t kestiro-try "$RUNNER_TEMP/image"
+          mkdir -p "$RUNNER_TEMP/try" && cd "$RUNNER_TEMP/try"
+          cat > app.py <<'PY'
+          from flask import Flask, request
+          import subprocess
+          app = Flask(__name__)
+          @app.route("/ping")
+          def ping():
+              return subprocess.check_output("ping -c 1 " + request.args["host"], shell=True)
+          PY
+          chmod -R a+rwX .
+          status=0
+          docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges --read-only --user 65534:65534 \
+            --tmpfs /tmp:rw,nosuid,nodev,noexec --env HOME=/tmp --env TMPDIR=/tmp --workdir /work --mount "type=bind,source=$PWD,target=/work" \
+            --entrypoint "" kestiro-try kestiro scan --no-review --json --format json > "$RUNNER_TEMP/out.json" || status=$?
+          echo "the scan ended with $status"
+          grep -q '"app.py"' "$RUNNER_TEMP/out.json" || { head -c 2000 "$RUNNER_TEMP/out.json"; echo "the scan did not find the planted flaw" >&2; exit 1; }
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          printf %s "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker buildx build --push --platform linux/amd64,linux/arm64 \
+            --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.licenses=Apache-2.0" \
+            --label "org.opencontainers.image.version=$VERSION" \
+            -t "$IMAGE:$VERSION" --metadata-file meta.json "$RUNNER_TEMP/image"
+          docker logout ghcr.io
+          echo "Published \`$IMAGE:$VERSION@$(jq -r '."containerimage.digest"' meta.json)\`" | tee -a "$GITHUB_STEP_SUMMARY"
