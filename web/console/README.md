@@ -2,8 +2,8 @@
 
 The local Kestiro console: the web app `kestiro ui` serves from the Go binary at
 `http://127.0.0.1:<port>`. It talks only to the local API at `/api/v1` (same origin, session
-cookie). The API contract is [`docs/api/local-api.openapi.yaml`](../../../docs/api/local-api.openapi.yaml),
-explained in [`docs/api/local-api.md`](../../../docs/api/local-api.md). Apache-2.0.
+cookie). The API contract is `docs/api/local-api.openapi.yaml`, explained in
+`docs/api/local-api.md` (in the public repository both are in `shared`). Apache-2.0.
 
 ## Commands
 
@@ -12,7 +12,7 @@ pnpm --filter @kestiro/console dev         # http://localhost:5320, proxies /api
 pnpm --filter @kestiro/console build       # dist/ with relative URLs, for the Go binary to embed
 pnpm --filter @kestiro/console test        # vitest: API client, SSE, shell, overview, settings, axe in both themes
 pnpm --filter @kestiro/console typecheck
-pnpm --filter @kestiro/console lint        # copy check: fails on internal words (gap analysis section 7)
+pnpm --filter @kestiro/console lint        # copy check: fails on internal words
 ```
 
 ### Browser tests (e2e)
@@ -41,6 +41,16 @@ does. Only the tagged test build lets `KESTIRO_E2E_INTERACTIVE=1` stand in for a
 builds never contain it. `KESTIRO_BIN` uses a binary you built that way instead. Evidence screenshots (every main page, both
 themes, 1440 and 390 px) go to `$KESTIRO_E2E_DIR/shots`, failure screenshots to `shots/failures`.
 
+The pictures in the README of the repository come from the same stack, with a larger made-up shop
+(`e2e/sample-shop.mjs`) and agents that really run through Guard:
+
+```
+node e2e/pictures.mjs [--build] [--keep] [name...]   # all pictures, or: terminal overview findings finding
+                                                     # code-map agent-session approvals recovery social-preview
+```
+
+It writes to `docs/images` of the program. Look at every picture before you commit it.
+
 `90-pages.spec.ts` runs last, on the data the flows left: every main page at 1440x900, 1024x768 and
 390x844 in both themes, checking for sideways scrolling, console errors, failed requests, axe-core
 (WCAG 2.2 AA) violations, internal words (the rules of `scripts/check-copy.mjs`) and a visible focus ring.
@@ -56,10 +66,10 @@ the console never shows invented data.
 
 ```
 index.html                 <base href="/">, favicons, theme script (themeInitScript), manifest
-public/manifest.webmanifest  PWA manifest: opens on Approvals, shortcut to Stop agents (UI-016)
+public/manifest.webmanifest  PWA manifest: opens on Approvals, shortcut to Stop agents
 public/sw.js               service worker; serves only /approvals and /stop, never /api
 scripts/sync-assets.mjs    copies brand files, illustrations and sounds into public/
-scripts/check-copy.mjs     banned-word lint (port of scripts/internal/rules in Go)
+scripts/check-copy.mjs     fails on words that people should not have to read
 src/
   main.tsx                 entry: providers + BrowserRouter (basename from <base href>)
   app.css                  @import "tailwindcss"; @import "@kestiro/ui/styles.css";
@@ -194,7 +204,7 @@ illustration from `routeMeta` when there is one.
 
 ## For the Go side (`kestiro ui`)
 
-- Embed `cli/web/console/dist` and serve it at `/`; unknown non-API paths return `index.html`.
+- Embed `web/console/dist` and serve it at `/`; unknown non-API paths return `index.html`.
 - Implement `/api/v1` exactly as the contract says, including `POST /auth/session` (token from the
   printed link's fragment), the `X-Kestiro-Request` check on writes, the Host check, and SSE with
   `Last-Event-ID` / `last_event_id`.

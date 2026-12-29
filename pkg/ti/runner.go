@@ -15,7 +15,7 @@ const WatchSource = "kestiro-intel-watch"
 
 // DefaultWatchInterval is how often the continuous runner checks for new
 // advisories when the caller sets no interval: a new advisory becomes a
-// finding and an alert within one interval (PRD 17, MON-010).
+// finding and an alert within one interval (MON-010).
 const DefaultWatchInterval = 30 * time.Minute
 
 // Runner performs one threat-intelligence round and can be called repeatedly

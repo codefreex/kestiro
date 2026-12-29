@@ -28,7 +28,7 @@ func AgentModesPath(p Paths) string {
 
 // LoadAgentModes reads the per-agent modes. A missing file is an empty map.
 func LoadAgentModes(p Paths) (map[string]policy.Mode, error) {
-	b, err := os.ReadFile(AgentModesPath(p))
+	b, err := core.ReadFile(AgentModesPath(p))
 	if errors.Is(err, os.ErrNotExist) {
 		return map[string]policy.Mode{}, nil
 	}

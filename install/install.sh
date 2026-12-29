@@ -103,6 +103,9 @@ done
 if [ -z "$curl_bin" ] && command -v curl >/dev/null 2>&1; then
   curl_bin="curl"
 fi
+# fetch URL FILE downloads a file. When it fails, http_status is the answer of
+# the server, or empty when no server answered.
+http_status=""
 if [ -n "$curl_bin" ]; then
   fetch() {
     dest="$2"
@@ -116,15 +119,21 @@ if [ -n "$curl_bin" ]; then
     esac
     n=0
     while [ "$n" -lt 3 ]; do
-      if "$curl_bin" -fsSL --proto "$proto" --proto-redir '=https' --retry 3 -o "$out" "$1" && [ -f "$dest" ]; then
+      if http_status="$("$curl_bin" -fsSL --proto "$proto" --proto-redir '=https' --retry 3 -w '%{http_code}' -o "$out" "$1")" && [ -f "$dest" ]; then
         return 0
       fi
+      [ "$http_status" != 404 ] || return 1 # asking again does not help
       n=$((n + 1))
     done
     return 1
   }
 elif command -v wget >/dev/null 2>&1; then
-  fetch() { wget -q -O "$2" "$1" && [ -f "$2" ]; }
+  fetch() {
+    http_status=""
+    wget -O "$2" "$1" 2>"$tmp/wget.err" && [ -f "$2" ] && return 0
+    if grep -q ' 404' "$tmp/wget.err"; then http_status=404; else tail -n 3 "$tmp/wget.err" >&2; fi
+    return 1
+  }
 else
   fail "curl or wget is needed"
 fi
@@ -192,8 +201,20 @@ trap 'exit 143' TERM
 
 # ---- signed checksums -------------------------------------------------------
 say "Downloading release information from $base"
-fetch "$base/checksums.txt" "$tmp/checksums.txt" || fail "could not download checksums.txt"
-fetch "$base/checksums.txt.sig" "$tmp/checksums.txt.sig" || fail "could not download checksums.txt.sig"
+if ! fetch "$base/checksums.txt" "$tmp/checksums.txt"; then
+  if [ "$http_status" != 404 ]; then
+    fail "could not download checksums.txt from $base. Nothing was installed. Check your internet connection or proxy, then run this again."
+  elif [ -n "${KESTIRO_INSTALL_BASE_URL:-}" ]; then
+    fail "there is no Kestiro release at $base. Nothing was installed. Check KESTIRO_INSTALL_BASE_URL."
+  elif [ "$version" != latest ]; then
+    fail "there is no Kestiro release $version. Nothing was installed. Pick one from $REPO_URL, or leave out KESTIRO_VERSION for the newest."
+  fi
+  say "No release of Kestiro has been published yet. Nothing was installed."
+  say "  When one is out it is listed at $REPO_URL. Then run this script again."
+  say "  To use Kestiro today, build it from its source: https://github.com/codefreex/kestiro#build-from-source"
+  exit 1
+fi
+fetch "$base/checksums.txt.sig" "$tmp/checksums.txt.sig" || fail "could not download the signature of the release (checksums.txt.sig). Nothing was installed."
 
 # An Ed25519 public key in SubjectPublicKeyInfo form is a fixed 12-byte
 # header (base64 MCowBQYDK2VwAyEA) followed by the 32 key bytes.
@@ -308,7 +329,7 @@ case "$archive" in
 esac
 
 say "Downloading $archive"
-fetch "$base/$archive" "$tmp/$archive" || fail "could not download $archive"
+fetch "$base/$archive" "$tmp/$archive" || fail "could not download $archive. Nothing was installed."
 got="$(sha256 "$tmp/$archive")"
 [ "$got" = "$want" ] || fail "the downloaded archive does not match the signed checksum. Nothing was installed."
 say "Checksum checked."

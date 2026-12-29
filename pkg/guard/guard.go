@@ -29,6 +29,7 @@ import (
 	"time"
 
 	"github.com/codefreex/kestiro/pkg/approvals"
+	"github.com/codefreex/kestiro/pkg/core"
 	"github.com/codefreex/kestiro/pkg/guard/engine"
 	"github.com/codefreex/kestiro/pkg/guard/killswitch"
 	"github.com/codefreex/kestiro/pkg/guard/pins"
@@ -89,7 +90,7 @@ const (
 func TrustedKeys(keysDir string) (policy.TrustedKeys, error) {
 	var out policy.TrustedKeys
 	add := func(path string) error {
-		b, err := os.ReadFile(path)
+		b, err := core.ReadFile(path)
 		if err != nil {
 			return err
 		}
@@ -136,7 +137,7 @@ func LoadPolicies(p Paths, trusted policy.TrustedKeys) (*policy.Set, []LayerInfo
 		{"central", p.Central, p.CentralSig},
 		{"local", p.Policy, p.PolicySig},
 	} {
-		raw, err := os.ReadFile(l.path)
+		raw, err := core.ReadFile(l.path)
 		if errors.Is(err, os.ErrNotExist) {
 			continue
 		}
@@ -153,7 +154,7 @@ func LoadPolicies(p Paths, trusted policy.TrustedKeys) (*policy.Set, []LayerInfo
 			}
 			return nil, nil, fmt.Errorf("the %s policy %s has problems:\n  %s", l.source, l.path, strings.Join(msgs, "\n  "))
 		}
-		sig, err := os.ReadFile(l.sig)
+		sig, err := core.ReadFile(l.sig)
 		if err != nil && !errors.Is(err, os.ErrNotExist) {
 			return nil, nil, fmt.Errorf("read %s policy signature: %w", l.source, err)
 		}

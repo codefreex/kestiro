@@ -17,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/codefreex/kestiro/pkg/redact"
 	"github.com/codefreex/kestiro/pkg/sandbox"
 	"github.com/codefreex/kestiro/pkg/worker/wire"
 )
@@ -596,13 +597,19 @@ func TestREQ_ENT024_ThreadStopsWithinASecond(t *testing.T) {
 		<-ctx.Done()
 		return sandbox.Result{}, ctx.Err()
 	}
-	// Hiding the secrets of this file takes many seconds.
-	tt.repo.commit(map[string]string{"slow.txt": strings.Repeat("password password key token @ :// 1234 ", 26000)})
-	read := script(use(wire.ToolReadFile, map[string]any{"path": "slow.txt"}))
-	inRead := func(r *http.Request, req wire.ModelRequest) (int, any) {
-		time.AfterFunc(300*time.Millisecond, func() { busy <- struct{}{} })
-		return read(r, req)
+	// Hiding the secrets of a large file can take seconds. Here it takes until
+	// the test ends, so the stop always comes first, however fast the machine is.
+	tt.repo.commit(map[string]string{"slow.txt": "a slow file\n"})
+	real, ended := findSecrets, make(chan struct{})
+	findSecrets = func(text string, o redact.Options) []redact.Match {
+		if strings.Contains(text, "a slow file") {
+			busy <- struct{}{}
+			<-ended
+		}
+		return real(text, o)
 	}
+	defer func() { close(ended); findSecrets = real }()
+	inRead := script(use(wire.ToolReadFile, map[string]any{"path": "slow.txt"}))
 	for name, model := range map[string]func(*http.Request, wire.ModelRequest) (int, any){"model": inModel, "scan": script(use(wire.ToolScan, nil)), "read": inRead} {
 		tt.f.model = model
 		tt.f.add(threadJob("stop-"+name, "x"))
@@ -625,7 +632,7 @@ func TestREQ_ENT024_ThreadStopsWithinASecond(t *testing.T) {
 			t.Fatalf("%s: %+v", name, res)
 		}
 		if slices.ContainsFunc(tt.f.activity["stop-read"], func(e wire.ThreadEvent) bool { return e.Kind == wire.EventToolRun }) {
-			t.Fatal("the file was read before the stop; make it larger")
+			t.Fatal("the thread went on with the file after the stop")
 		}
 	}
 

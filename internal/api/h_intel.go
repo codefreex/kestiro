@@ -9,7 +9,7 @@ import (
 	"github.com/codefreex/kestiro/pkg/ti"
 )
 
-// Threat-intelligence early-warning alerts (PRD 17). The continuous CVE-intel
+// Threat-intelligence early-warning alerts. The continuous CVE-intel
 // runner raises one alert per new or newly dangerous advisory that affects a
 // dependency; a flaw being exploited in the wild reads "Act now". These
 // endpoints let the console show the open alerts and mark one as seen. An

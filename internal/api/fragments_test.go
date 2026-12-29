@@ -19,8 +19,7 @@ import (
 )
 
 // Contract fragments (docs/api/fragments/*.openapi.yaml) describe the
-// endpoints the parity work packages add (docs/analysis/parity-work-
-// packages.md). Each fragment belongs to one work package and one mount
+// endpoints the work packages add. Each fragment belongs to one work package and one mount
 // hook; it references the main contract for shared parameters, responses and
 // schemas. An operation is `x-kestiro-status: planned` until its handler is
 // registered, then `implemented`. The tests below keep the fragments in step

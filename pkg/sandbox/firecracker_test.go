@@ -7,10 +7,12 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -306,10 +308,19 @@ func TestREQ_ENT010_UnusualNamesReachTheMachine(t *testing.T) {
 		t.Fatal(err)
 	}
 	odd := `dev-disk-by\x2dlabel.swap`
-	for _, name := range []string{odd, "sub/a.txt", "sp ace\n.txt", "\xff.txt"} {
+	names := []string{odd, "sp ace\n.txt", "sub/round", "sub/full", "plain"}
+	for _, name := range []string{odd, "sub/a.txt", "sp ace\n.txt"} {
 		if err := os.WriteFile(filepath.Join(proj, name), []byte("content"), 0o600); err != nil {
 			t.Fatal(err)
 		}
+	}
+	// The file systems of macOS refuse names that are not UTF-8, so no project
+	// there can hold one.
+	switch err := os.WriteFile(filepath.Join(proj, "\xff.txt"), []byte("content"), 0o600); {
+	case err == nil:
+		names = append(names, "\xff.txt")
+	case !errors.Is(err, syscall.EILSEQ):
+		t.Fatal(err)
 	}
 	for name, to := range map[string]string{"sub/round": "../../shop/sub/a.txt", "sub/full": filepath.Join(proj, "sub", "a.txt"), "plain": "sub/a.txt", "out": "/etc/hostname", "up": "../.."} {
 		if err := os.Symlink(to, filepath.Join(proj, name)); err != nil {
@@ -328,7 +339,7 @@ func TestREQ_ENT010_UnusualNamesReachTheMachine(t *testing.T) {
 		if _, err := ReadJobImage(&img, dst); err != nil {
 			t.Fatalf("%s: %v", what, err)
 		}
-		for _, name := range []string{odd, "sp ace\n.txt", "\xff.txt", "sub/round", "sub/full", "plain"} {
+		for _, name := range names {
 			if b, err := os.ReadFile(filepath.Join(dst, name)); err != nil || string(b) != "content" {
 				t.Errorf("%s: %q: %q %v", what, name, b, err)
 			}

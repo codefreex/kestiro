@@ -76,7 +76,7 @@ type Adapter struct {
 // answer on a phone. A command without it was installed earlier, with
 // oldHookTimeout.
 const (
-	hookTimeout    = 150
+	hookTimeout    = agents.HookSeconds
 	oldHookTimeout = 30
 )
 
@@ -143,14 +143,7 @@ func (ad *Adapter) CanAsk(a Action) bool { return ad.canAsk != nil && ad.canAsk(
 
 // HookCommand is the command line agents run, with forward slashes so it
 // works in cmd, PowerShell and POSIX shells.
-func HookCommand(exe, agent string) string {
-	cmd := fmt.Sprintf("%q guard hook --agent %s", slashed(exe), agent)
-	switch agent {
-	case agents.ClaudeCode, agents.GeminiCLI, agents.CopilotCLI, agents.Cursor:
-		cmd += fmt.Sprintf(" --time %d", hookTimeout) // the time limit written next to it
-	}
-	return cmd
-}
+func HookCommand(exe, agent string) string { return agents.KestiroHook(exe, agent) }
 
 // Adapters returns every agent adapter, keyed by agent ID.
 func Adapters() map[string]*Adapter {
@@ -802,13 +795,4 @@ func opencodeAdapter() *Adapter {
 	}
 	ad.after = opencodeAfter(ad.parse)
 	return ad
-}
-
-// slashed writes a Windows path with forward slashes, whichever system this
-// runs on. A backslash in a Unix path is part of a name and stays.
-func slashed(p string) string {
-	if len(p) > 2 && p[1] == ':' && (p[2] == '\\' || p[2] == '/') || strings.HasPrefix(p, `\\`) {
-		return strings.ReplaceAll(p, `\`, "/")
-	}
-	return filepath.ToSlash(p)
 }

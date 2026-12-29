@@ -421,6 +421,10 @@ func mask(ctx context.Context, text string) (masked, error) {
 	return m, nil
 }
 
+// findSecrets is the search itself. A test replaces it with one that does not
+// end, to show that a stop does not wait for it.
+var findSecrets = redact.Find
+
 // findHidden finds secrets and personal data. A large file can take seconds,
 // so a stopped job does not wait for it: the search ends by itself and
 // nobody reads what it found.
@@ -429,7 +433,7 @@ func findHidden(ctx context.Context, text string) ([]redact.Match, error) {
 		return nil, err
 	}
 	found := make(chan []redact.Match, 1)
-	go func() { found <- redact.Find(text, redact.Options{Personal: true}) }()
+	go func() { found <- findSecrets(text, redact.Options{Personal: true}) }()
 	select {
 	case list := <-found:
 		return list, nil

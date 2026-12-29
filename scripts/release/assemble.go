@@ -34,14 +34,18 @@ const (
 	dockerDir   = "docker"   // build context for the container image
 	infoFile    = "release.json"
 	publishFile = "PUBLISH.md"
+	notesFile   = "NOTES.md" // text of the GitHub release, from docs/releases
 	testKeyFile = "TEST-KEY-DO-NOT-PUBLISH.txt"
 )
 
 // releaseInfo is written next to the files so signing can happen later, on
 // another machine.
 type releaseInfo struct {
-	Version      string    `json:"version"`
-	Commit       string    `json:"commit"`
+	Version string `json:"version"`
+	Commit  string `json:"commit"` // what `kestiro version` shows
+	// SourceCommit is the full commit of the public repository that holds this
+	// source. Empty for a trial that was built from anything else.
+	SourceCommit string    `json:"source_commit,omitempty"`
 	Date         time.Time `json:"date"`
 	PublicKey    string    `json:"public_key"`
 	DownloadBase string    `json:"download_base"`
@@ -83,7 +87,7 @@ func cmdAll(fs *flag.FlagSet, args []string, stdout io.Writer) error {
 	var date, targets, keyFile, keyEnv, base string
 	var unsigned, testKey, noPackages, allowNoConsole bool
 	fs.StringVar(&cfg.Version, "version", "", "release version, e.g. 0.2.0 (required)")
-	fs.StringVar(&cfg.Commit, "commit", "", "commit id (default: git rev-parse --short HEAD)")
+	fs.StringVar(&cfg.Commit, "commit", "", "full commit of github.com/codefreex/kestiro that holds exactly this source (default: the commit of this checkout)")
 	fs.StringVar(&date, "date", "", "build date, RFC 3339 (default: $SOURCE_DATE_EPOCH or now)")
 	fs.StringVar(&cfg.OutDir, "out", "dist", "output folder; must be empty or new")
 	fs.StringVar(&cfg.ModuleDir, "module", "", "cli module folder (default: found from the current folder)")
@@ -115,6 +119,15 @@ func cmdAll(fs *flag.FlagSet, args []string, stdout io.Writer) error {
 			return err
 		}
 	}
+	source := cfg.Commit
+	if source == "" {
+		source = publicCommit(cfg.ModuleDir)
+	}
+	if fullCommitRE.MatchString(source) {
+		cfg.Commit = source[:12]
+	} else {
+		source = ""
+	}
 	if cfg.Commit == "" {
 		cfg.Commit = gitCommit(cfg.ModuleDir)
 	}
@@ -136,17 +149,34 @@ func cmdAll(fs *flag.FlagSet, args []string, stdout io.Writer) error {
 	}
 	if !allowNoConsole {
 		if _, err := os.Stat(filepath.Join(cfg.ModuleDir, "web", "console", "dist", "index.html")); err != nil {
-			return errors.New("the web console is not built, so `kestiro ui` would show a placeholder. Build it first: pnpm --filter @kestiro/console build")
+			return errors.New("the web console is not built, so `kestiro ui` would show a placeholder. Build it first: pnpm --filter \"@kestiro/console...\" build")
 		}
+	}
+	notes, err := os.ReadFile(filepath.Join(cfg.ModuleDir, filepath.FromSlash(releaseNotes(cfg.Version))))
+	if err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	missing := publishable(source, notes, cfg.Version)
+	if missing != nil && !unsigned && cfg.PublicKey == releasedKey() {
+		return missing
 	}
 	if err := emptyDir(cfg.OutDir); err != nil {
 		return err
 	}
 	cfg.Extra = archiveExtras
 	cfg.GoBuild = goBuild
-	info, err := assemble(cfg, base, !noPackages, stdout)
+	info, err := assemble(cfg, source, base, !noPackages, stdout)
 	if err != nil {
 		return err
+	}
+	if len(notes) > 0 {
+		if err := os.WriteFile(filepath.Join(cfg.OutDir, notesFile), notes, 0o644); err != nil {
+			return err
+		}
+	}
+	if unsigned && missing != nil {
+		fmt.Fprintf(stdout, "\nbuilt %s, not signed. This is a trial: %v.\n", info.Version, missing)
+		return nil
 	}
 	if unsigned {
 		fmt.Fprintf(stdout, "\nbuilt %s, not signed. Sign it with: scripts/release finish -dir %s -key-file <path to the release key>\n", info.Version, cfg.OutDir)
@@ -155,7 +185,7 @@ func cmdAll(fs *flag.FlagSet, args []string, stdout io.Writer) error {
 	return finish(cfg.ModuleDir, cfg.OutDir, info, priv, stdout)
 }
 
-// cmdFinish signs a release built with -unsigned.
+// cmdFinish signs a release built with -unsigned, perhaps on another computer.
 func cmdFinish(fs *flag.FlagSet, args []string, stdout io.Writer) error {
 	dir := fs.String("dir", "dist", "release folder made by `release all -unsigned`")
 	module := fs.String("module", "", "cli module folder (default: found from the current folder)")
@@ -169,8 +199,7 @@ func cmdFinish(fs *flag.FlagSet, args []string, stdout io.Writer) error {
 	if err != nil {
 		return err
 	}
-	pub, err := checkReleaseKey(priv, *testKey)
-	if err != nil {
+	if _, err := checkReleaseKey(priv, *testKey); err != nil {
 		return err
 	}
 	b, err := os.ReadFile(filepath.Join(*dir, infoFile))
@@ -181,15 +210,33 @@ func cmdFinish(fs *flag.FlagSet, args []string, stdout io.Writer) error {
 	if err := json.Unmarshal(b, &info); err != nil {
 		return fmt.Errorf("%s: %w", infoFile, err)
 	}
-	if info.PublicKey != pub {
-		return errors.New("these programs were built with another public key, so they would refuse updates signed with this one. Build them again")
-	}
 	if *module == "" {
 		if *module, err = findModule(); err != nil {
 			return err
 		}
 	}
+	if err := signable(*dir, info, priv.Public().(ed25519.PublicKey)); err != nil {
+		return err
+	}
+	if err := checkFolder(*module, *dir, info, stdout); err != nil {
+		return err
+	}
 	return finish(*module, *dir, info, priv, stdout)
+}
+
+// releaseNotes is where the text of a release is written before it is built.
+func releaseNotes(version string) string { return "docs/releases/" + version + ".md" }
+
+// publishable says what a release still needs before it can be signed with the
+// published key: people must be able to find its source and read what it is.
+func publishable(sourceCommit string, notes []byte, version string) error {
+	if !fullCommitRE.MatchString(sourceCommit) {
+		return errors.New("it does not name the commit of " + repoURL + " that it was built from, so nobody could compare the two. Build it in a clean checkout of that repository, or give its full commit with -commit")
+	}
+	if len(notes) == 0 {
+		return errors.New("there are no release notes. Write " + releaseNotes(version) + " and build again")
+	}
+	return nil
 }
 
 // checkReleaseKey returns the public half. Anything but the published key
@@ -217,9 +264,9 @@ func emptyDir(dir string) error {
 }
 
 // assemble builds everything that does not need the private key.
-func assemble(cfg buildConfig, base string, packages bool, log io.Writer) (releaseInfo, error) {
+func assemble(cfg buildConfig, sourceCommit, base string, packages bool, log io.Writer) (releaseInfo, error) {
 	root := cfg.OutDir
-	info := releaseInfo{Version: cfg.Version, Commit: cfg.Commit, Date: cfg.Date, PublicKey: cfg.PublicKey, DownloadBase: base, GoVersion: goVersion(cfg.ModuleDir)}
+	info := releaseInfo{Version: cfg.Version, Commit: cfg.Commit, SourceCommit: sourceCommit, Date: cfg.Date, PublicKey: cfg.PublicKey, DownloadBase: base, GoVersion: goVersion(cfg.ModuleDir)}
 	for _, t := range cfg.Targets {
 		info.Targets = append(info.Targets, t.String())
 	}

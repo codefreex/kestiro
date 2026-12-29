@@ -32,7 +32,7 @@ func write(t *testing.T, path, content string) {
 
 func discover(t *testing.T, home, project string) *agents.Inventory {
 	t.Helper()
-	inv, err := agents.Discover(agents.Options{Home: home, Project: project, GOOS: "linux",
+	inv, err := agents.Discover(agents.Options{Home: home, Project: project, GOOS: "linux", Exe: "/opt/kestiro/kestiro",
 		LookPath: func(string) (string, error) { return "", errors.New("no") }, Getenv: func(string) string { return "" }})
 	if err != nil {
 		t.Fatal(err)

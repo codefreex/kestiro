@@ -1,0 +1,42 @@
+# Changes
+
+What is new in each release, newest first. Versions follow
+[Semantic Versioning](https://semver.org): before 1.0, a minor version may change
+how a command works, and this page says so.
+
+## 0.1.0 (not released yet)
+
+The first release. Until it is out, you can
+[build the program from source](README.md#build-from-source).
+
+**Find**
+
+- `kestiro scan`: checks of code, secrets, packages, configuration, build files,
+  AI features, agent settings, front ends, and WordPress and Shopify code. Reports
+  in Markdown, HTML, JSON, SARIF, CSV, PDF and Word.
+- `kestiro sbom`: list of parts in CycloneDX or SPDX, and licences.
+- `kestiro mcp audit`: MCP servers, permissions and hooks of coding agents.
+
+**Prove and fix**
+
+- `kestiro verify`: reproduces a finding in isolation and signs the proof.
+- `kestiro fix`: writes a fix, runs your tests on it and opens a draft pull request.
+
+**Guard AI agents**
+
+- `kestiro guard`: hooks for coding agents, a proxy and a gateway for MCP and HTTP
+  tools, a database proxy, policies, approvals, recorded sessions and Stop agents.
+- `kestiro alerts`: Slack, Microsoft Teams, Discord, email, PagerDuty, signed
+  webhooks and this computer.
+
+**Undo**
+
+- `kestiro undo` for files, and `kestiro recover` for databases, stores, WordPress
+  sites, Stripe accounts and object storage.
+
+**Also part of it**
+
+- `kestiro ui`, the console on your own computer.
+- `kestiro ci init` for GitHub, GitLab and Bitbucket, and a GitHub Action.
+- In this repository: an extension for VS Code, and libraries for Node, Python, PHP,
+  Go, Java, .NET and Ruby. They are not in any package store yet.

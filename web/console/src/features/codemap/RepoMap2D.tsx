@@ -96,6 +96,13 @@ function SvgMap({ map, index, selectedId, onSelect, onOpen, summary, compact, la
     return undefined;
   }, [map, index, selectedId]);
   const tones = ["critical", "high", "medium", "lead"] as const;
+  // The label of the selected file wins: a label that it would be printed over is left out.
+  const named = compact && sel && selectedId ? index.get(selectedId) : undefined;
+  const spot = named && sel ? selectedSpot(named, sel, map.width, map.height) : null;
+  const free = (x: number, baseline: number, width: number, height: number) => {
+    const top = baseline - 11;
+    return !spot || x + width <= spot.x || x >= spot.x + spot.width || top + height <= spot.y - 11 || top >= spot.y + 3;
+  };
 
   return (
     <div ref={host} className={cn("relative h-full w-full", className)}>
@@ -124,7 +131,7 @@ function SvgMap({ map, index, selectedId, onSelect, onOpen, summary, compact, la
             return (
               <g key={`d:${it.id}`} aria-hidden>
                 <rect x={it.x + 0.5} y={it.y + 0.5} width={Math.max(0, it.w - 1)} height={Math.max(0, it.h - 1)} rx={3} style={{ fill: "var(--k-hover)", stroke: "var(--k-border-1)" }} />
-                {it.band && it.depth <= 3 && fits(shortName(n), it.w) && (!compact || labelAll) ? (
+                {it.band && it.depth <= 3 && fits(shortName(n), it.w) && (!compact || labelAll) && free(it.x + 5, it.y + 11, shortName(n).length * 6.4, 14) ? (
                   <text x={it.x + 5} y={it.y + 11} className="fill-text-2 font-mono" style={{ fontSize: 10 }}>
                     {shortName(n)}
                   </text>
@@ -145,7 +152,7 @@ function SvgMap({ map, index, selectedId, onSelect, onOpen, summary, compact, la
           ) : null;
           // Compact labels: every block when there are few (name, then the count); the selected
           // block always gets its label below, outside this loop, so it shows at any size.
-          const label = compact && labelAll && it.id !== selectedId ? compactLabel(n, w, h, x, y) : null;
+          const label = compact && labelAll && it.id !== selectedId && free(x + 6, y + 14, labelWidth(n), h >= 34 ? 29 : 14) ? compactLabel(n, w, h, x, y) : null;
           const block = quiet ?? (
             <>
               {n.cap === "solid" ? (
@@ -219,7 +226,11 @@ function SvgMap({ map, index, selectedId, onSelect, onOpen, summary, compact, la
             style={{ stroke: "var(--k-brand-bright, var(--k-focus))" }}
           />
         ) : null}
-        {compact && sel && selectedId ? selectedLabel(index.get(selectedId), sel, map.width, map.height) : null}
+        {spot ? (
+          <text aria-hidden x={spot.x} y={spot.y} className="pointer-events-none fill-text font-mono" style={{ ...labelStyle, fontWeight: 500 }} data-testid="locator-label">
+            {spot.text}
+          </text>
+        ) : null}
       </svg>
       {hover && !compact ? <MapTooltip node={index.get(hover.id)} x={hover.x} y={hover.y} bounds={host.current} /> : null}
     </div>
@@ -242,6 +253,11 @@ function openWords(n: TreeNode): string {
   return `${t} open`;
 }
 
+/** Room that compactLabel takes: the longer of its two lines. */
+function labelWidth(n: TreeNode): number {
+  return Math.max(shortName(n).length, openWords(n).length) * 6.4;
+}
+
 /** Name and count inside a block, when they fit (two lines, or one, or nothing). */
 function compactLabel(n: TreeNode, w: number, h: number, x: number, y: number): React.ReactNode {
   const name = shortName(n);
@@ -258,9 +274,8 @@ function compactLabel(n: TreeNode, w: number, h: number, x: number, y: number): 
   );
 }
 
-/** The finding's file, named at any size: inside its block when it fits, else just outside it. */
-function selectedLabel(n: TreeNode | undefined, r: LayoutItem, width: number, height: number): React.ReactNode {
-  if (!n) return null;
+/** Where the finding's file is named, at any size: inside its block when it fits, else just outside it. */
+function selectedSpot(n: TreeNode, r: LayoutItem, width: number, height: number) {
   const text = `${shortName(n)} · ${openWords(n)}`;
   const tw = text.length * 6.4;
   const inside = r.w >= tw + 12 && r.h >= 20;
@@ -268,11 +283,7 @@ function selectedLabel(n: TreeNode | undefined, r: LayoutItem, width: number, he
   const m = markerBox(r, 12, width, height);
   const x = inside ? r.x + 6 : Math.max(4, Math.min(m.x, width - tw - 4));
   const y = inside ? r.y + 15 : m.y + m.height + 15 <= height ? m.y + m.height + 13 : Math.max(12, m.y - 5);
-  return (
-    <text aria-hidden x={x} y={y} className="pointer-events-none fill-text font-mono" style={{ ...labelStyle, fontWeight: 500 }} data-testid="locator-label">
-      {text}
-    </text>
-  );
+  return { text, x, y, width: tw };
 }
 
 /* ---------------------------------------------------------------------------------- Canvas */

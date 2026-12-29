@@ -95,6 +95,10 @@ func TestRecoveryCLIEndToEnd(t *testing.T) {
 	if code != 0 || !strings.Contains(out, "Recording changes to shop (SQLite): customers, orders") || !strings.Contains(out, "Undo window: 14 days") {
 		t.Fatalf("capture: %d %s %s", code, out, errOut)
 	}
+	// Nothing marks SQLite changes for the program, so capture says so.
+	if !strings.Contains(out, "SQLite changes count as a person's work unless the program marks them") {
+		t.Errorf("capture does not say whose work SQLite changes are:\n%s", out)
+	}
 	rcvCheckWords(t, out)
 
 	rcvAgentWrite(t, db, "ses_bad", `UPDATE orders SET status = 'cancelled', total_cents = 0`, `DELETE FROM orders WHERE id = 3`)

@@ -1,6 +1,6 @@
 // Kestiro Copyright 2026. Licensed under the Apache License, Version 2.0.
 
-// Package dome holds Kestiro's enterprise response layer (PRD 20): the
+// Package dome holds Kestiro's enterprise response layer: the
 // coverage map of the twelve security domains, playbooks bound to
 // automation levels, the decision engine with its hard limits, a safety
 // replay that simulates playbooks against past events without contacting

@@ -47,3 +47,39 @@ func TestReplaceFileMissingSource(t *testing.T) {
 		t.Fatal("a missing file is not worth waiting for")
 	}
 }
+
+// A reader that meets the moment of the replacement waits for it.
+func TestReadFileWhileItIsReplaced(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "settings.json")
+	if err := os.WriteFile(file, []byte("settings"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	stop, done := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(done)
+		for {
+			select {
+			case <-stop:
+				return
+			default:
+			}
+			if err := os.WriteFile(file+".new", []byte("settings"), 0o600); err != nil {
+				t.Error(err)
+				return
+			}
+			if err := ReplaceFile(file+".new", file); err != nil {
+				t.Error(err)
+				return
+			}
+		}
+	}()
+	for start := time.Now(); time.Since(start) < time.Second; {
+		if b, err := ReadFile(file); err != nil || string(b) != "settings" {
+			t.Errorf("read while it is replaced: %q %v", b, err)
+			break
+		}
+	}
+	close(stop)
+	<-done
+}

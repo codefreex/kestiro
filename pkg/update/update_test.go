@@ -291,7 +291,7 @@ func TestUpdateRefusals(t *testing.T) {
 		{"downgrade allowed", func(o *Options) { o.CurrentVersion = "2.0.0"; o.AllowDowngrade = true }, "", true},
 		{"same version is a no-op", func(o *Options) { o.CurrentVersion = "1.2.0" }, "", false},
 		{"dev build updates", func(o *Options) { o.CurrentVersion = "0.1.0-dev" }, "", true},
-		{"no key built in", func(o *Options) { o.Keys = nil }, "without a release signing key", false},
+		{"no key built in", func(o *Options) { o.Keys = nil }, "built from source, so it does not update itself. Update it with git pull and build it again, or install a release", false},
 		{"no build for platform", func(o *Options) { o.GOARCH = "riscv64" }, "no build for linux/riscv64", false},
 		{"plain http refused", func(o *Options) { o.BaseURL = "http://releases.example.com" }, "https", false},
 		{"smoke test fails", func(o *Options) {
@@ -443,5 +443,31 @@ func TestBuiltInKeys(t *testing.T) {
 	PublicKey = b64 + "," + b64
 	if k, err := BuiltInKeys(); err != nil || len(k) != 2 {
 		t.Fatalf("two keys: %v %v", k, err)
+	}
+}
+
+type answer func(*http.Request) *http.Response
+
+func (a answer) RoundTrip(r *http.Request) (*http.Response, error) { return a(r), nil }
+
+// Before the first release, and for a version that does not exist, people are
+// told that, and not that a file is missing on a server.
+func TestCheckSaysThatThereIsNoRelease(t *testing.T) {
+	pub, _ := keypair(t)
+	nothing := &http.Client{Transport: answer(func(r *http.Request) *http.Response {
+		return &http.Response{StatusCode: http.StatusNotFound, Header: http.Header{}, Body: http.NoBody, Request: r}
+	})}
+	for name, tc := range map[string]struct{ base, version, want string }{
+		"the first release":  {"", "", "no release of Kestiro has been published yet"},
+		"an unknown version": {"", "9.9.9", "there is no Kestiro release 9.9.9"},
+		"an empty mirror":    {"https://mirror.example.com/kestiro", "", "there is no Kestiro release at https://mirror.example.com/kestiro"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			o := baseOptions(tc.base, installedBinary(t, "OLD"), pub)
+			o.Version, o.Client = tc.version, nothing
+			if _, err := Check(context.Background(), o); err == nil || !strings.HasPrefix(err.Error(), tc.want) {
+				t.Fatalf("got %v, want %q", err, tc.want)
+			}
+		})
 	}
 }

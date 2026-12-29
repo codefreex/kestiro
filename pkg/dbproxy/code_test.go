@@ -136,7 +136,7 @@ func TestREQ_GRD017_RealPostgresCodeCannotHideItsWork(t *testing.T) {
 	}
 }
 
-// PRD 08 B1: the proxy's own record of transactions decides whose work a
+// The proxy's own record of transactions decides whose work a
 // change is, for example when a trigger the agent made cleared the mark.
 func TestREQ_GRD017_RealPostgresLinksDecide(t *testing.T) {
 	for _, m := range []rewind.Method{rewind.MethodTriggers, rewind.MethodLog} {

@@ -43,9 +43,13 @@ run it yourself:
 
 ## Build and test
 
-You need Go (the version in `go.mod`), Node.js and pnpm.
+You need Go (the version in `go.mod`), Node.js and pnpm. The build and the tests
+look for some files beside the source folder, so the third line puts folders next
+to your clone: clone into a folder of its own. On Windows use Git Bash.
 
-    cp -R shared/assets shared/docs shared/examples shared/integrations ..
+    mkdir kestiro-work && cd kestiro-work
+    git clone https://github.com/codefreex/kestiro && cd kestiro
+    cp -R shared/assets shared/docs shared/examples shared/integrations sdks ..
     pnpm install && pnpm -r build
     go build ./cmd/kestiro
     go vet ./... && go test -short ./...
@@ -61,7 +65,9 @@ After you change a command or its `--json` output:
 - `gofmt`, `go vet`, all tests, and that Kestiro runs on Linux, macOS and Windows.
 - **Licences.** New dependencies must be under MIT, BSD, Apache-2.0, ISC or
   MPL-2.0. We cannot take code under the GPL or AGPL, or code copied from a
-  project whose licence does not allow it.
+  project whose licence does not allow it. The maintainers check the licences and
+  write `NOTICE` and `THIRD_PARTY_LICENSES` again before each release, so you do
+  not need to change these two files.
 - **No secrets.** Never commit a real key, password, customer name or address,
   also not in a test. Use made-up values.
 - **Honest words.** Kestiro says "verified" only for what was reproduced, and

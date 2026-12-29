@@ -1,9 +1,9 @@
 # Kestiro local API (v1)
 
-The REST API that `kestiro ui` serves from the Go binary for the local console (`cli/web/console`).
+The REST API that `kestiro ui` serves from the Go binary for the local console (`web/console` of the program).
 The machine-readable contract is [`local-api.openapi.yaml`](./local-api.openapi.yaml) (OpenAPI 3.1).
 This page explains the parts a schema cannot: auth, errors, paging, the event stream, the
-automation levels, and how each resource maps to the Go types in `cli/pkg`.
+automation levels, and how each resource maps to the Go types in `pkg`.
 
 The console was written against this contract before the Go side existed. The console's
 `src/api/types.ts` is a hand-written copy of the schemas; keep the two in step (see "Changing the
@@ -14,7 +14,7 @@ contract" at the end).
 | Item | Rule |
 | --- | --- |
 | Address | `http://127.0.0.1:<port>`; default port 7420, the next free one if taken. Never bind `0.0.0.0`. |
-| Console | The built console (`cli/web/console/dist`) is embedded with `embed.FS` and served at `/`. Any path that is not `/api/...` and not a file in `dist` returns `index.html` (single-page app fallback). |
+| Console | The built console (`web/console/dist`) is embedded with `embed.FS` and served at `/`. Any path that is not `/api/...` and not a file in `dist` returns `index.html` (single-page app fallback). |
 | Base path | `index.html` carries `<base href="/" />`. If the console is ever served under a prefix, rewrite that tag; the router reads its basename from it. Assets are built with relative URLs (`./assets/...`). |
 | API | `/api/v1/...`, JSON, snake_case, RFC 3339 UTC timestamps. |
 | Host check | Refuse requests whose `Host` is not `127.0.0.1:<port>`, `localhost:<port>` or `[::1]:<port>` (DNS-rebinding defence). |
@@ -75,9 +75,8 @@ type `core.Problem` plus two optional fields:
 }
 ```
 
-`title` and `detail` are shown to people as they are, so they follow the customer-word rules
-(`docs/analysis/prd-gap-analysis.md` section 7): plain words, no internal names, no requirement ids,
-no stack traces, no secrets.
+`title` and `detail` are shown to people as they are, so they use plain words: no internal
+names, no requirement ids, no stack traces, no secrets.
 
 | Status | `code` values | Console behaviour |
 | --- | --- | --- |
@@ -142,17 +141,17 @@ data: {"id":"01JFQ9V3T0Q6M3W7T2B5Z9X4KD","ts":"2026-12-20T10:12:03Z","source":"g
 | Scans | `POST /projects/{id}/scans`, `POST /projects/{id}/scans/plan`, `GET /scans`, `GET /scans/{id}`, `POST /scans/{id}/cancel`, `POST /scans/{id}/verify` (reproduce its critical and high findings, or continue) | scan engine, `budget` price table |
 | Findings | `GET /findings`, `GET/PATCH /findings/{id}`, `POST /findings/{id}/verify`, `POST /findings/bulk`, `POST /findings/bulk/undo`, `GET/POST /findings/views`, `DELETE /findings/views/{id}` | `core.Finding`, `findings.Finding`, `findings.Event`, `findings.Acceptance` |
 | Fixes | `POST /findings/{id}/fix`, `GET /fixes`, `GET /fixes/{id}`, `GET .../candidates/{n}/diff`, `GET .../candidates/{n}/tests`, `POST /fixes/{id}/pull-request` | fix engine |
-| Guard | `GET /guard/agents[/{id}]`, `PATCH /guard/agents/{id}` (mode), `GET /guard/policies`, `GET/PUT /guard/policies/{id}`, `POST /guard/policies/{id}/sign`, `POST /guard/policies/lint`, `GET /guard/sessions[/{id}]`, `GET /guard/sessions/{id}/calls`, `POST /guard/sessions/{id}/replay`, `GET/POST /guard/kill`, `GET /guard/kill/history`, `POST /guard/resume` | guard engine (PRD 08 part A) |
-| Approvals | `GET /approvals`, `GET /approvals/{id}`, `POST /approvals/{id}/decide` | approvals (PRD 06 `approval`) |
-| Recovery | `GET /recovery/sources`, `POST /recovery/sources/{id}/check`, `GET /recovery/sessions`, `GET/POST /recoveries`, `GET /recoveries/{id}`, `GET /recoveries/{id}/preview`, `POST /recoveries/{id}/apply`, `/undo`, `/verify` | rewind engine (PRD 08 part B) |
+| Guard | `GET /guard/agents[/{id}]`, `PATCH /guard/agents/{id}` (mode), `GET /guard/policies`, `GET/PUT /guard/policies/{id}`, `POST /guard/policies/{id}/sign`, `POST /guard/policies/lint`, `GET /guard/sessions[/{id}]`, `GET /guard/sessions/{id}/calls`, `POST /guard/sessions/{id}/replay`, `GET/POST /guard/kill`, `GET /guard/kill/history`, `POST /guard/resume` | `pkg/guard` |
+| Approvals | `GET /approvals`, `GET /approvals/{id}`, `POST /approvals/{id}/decide` | `pkg/approvals` |
+| Recovery | `GET /recovery/sources`, `POST /recovery/sources/{id}/check`, `GET /recovery/sessions`, `GET/POST /recoveries`, `GET /recoveries/{id}`, `GET /recoveries/{id}/preview`, `POST /recoveries/{id}/apply`, `/undo`, `/verify` | `pkg/rewind` |
 | Events | `GET /events`, `GET /events/stream` | event bus |
-| Runtime monitoring | `GET /runtime/block-rules`, `POST /runtime/block-rules/{id}/remove` | shield engine: temporary block rules (internal "virtual patch") |
+| Runtime monitoring | `GET /runtime/block-rules`, `POST /runtime/block-rules/{id}/remove` | temporary block rules |
 | Assets | `GET/POST /assets`, `GET/DELETE /assets/{id}`, `POST /assets/{id}/verify` | `assets.Asset`, `assets.VerifyResult` |
 | Reports | `GET/POST /reports`, `GET /reports/{id}`, `GET /reports/{id}/download` | `pkg/report` |
 | Evidence | `POST /evidence/verify` | `evidence.Report` |
 | Settings | `GET/PUT /settings/models`, `POST /settings/models/test`, `PUT /settings/models/providers/{provider}/key` (person only; stores the key in the keychain, never returns it), `GET/PUT /settings/budget`, `GET /settings/automation`, `PUT /settings/automation/{env}`, `PUT /settings/automation/{env}/maximum`, `GET/PUT /settings/notifications`, `POST /settings/notifications/test`, `GET/PUT /settings/preferences` | `router/config.Config` (model, budget, notify), `budget.WindowStatus`, `budget.Usage` |
-| Coverage | `GET /coverage`, `GET /coverage/controls`, `GET /coverage/playbooks`, `POST /coverage/playbooks/{id}/simulate` | PRD 06 `control`, `playbook` |
-| Incidents | `GET /incidents[/{id}]`, `GET /incidents/{id}/timeline`, `GET /incidents/{id}/deadlines`, `GET /incidents/{id}/deadlines/{d}/draft`, `POST /incidents/{id}/deadlines/{d}/filed` | PRD 06 `incident`, `regulatory_clock`; `incident.Clock`, `incident.Draft` |
+| Coverage | `GET /coverage`, `GET /coverage/controls`, `GET /coverage/playbooks`, `POST /coverage/playbooks/{id}/simulate` | `pkg/dome` |
+| Incidents | `GET /incidents[/{id}]`, `GET /incidents/{id}/timeline`, `GET /incidents/{id}/deadlines`, `GET /incidents/{id}/deadlines/{d}/draft`, `POST /incidents/{id}/deadlines/{d}/filed` | `incident.Clock`, `incident.Draft` |
 | Jobs | `GET /jobs/{id}` | job runner |
 
 Go mapping notes:
@@ -215,7 +214,7 @@ Go mapping notes:
 
 ## 7. Automation levels
 
-The API uses the integer level (internal L0 to L4). People only ever see the names:
+The API uses a number from 0 to 4. People only ever see the names:
 
 | Level | Customer name | Meaning |
 | --- | --- | --- |
@@ -227,9 +226,10 @@ The API uses the integer level (internal L0 to L4). People only ever see the nam
 
 Default maximum per environment: lab 4, staging 3, production 2 (Ask first). Raising a maximum
 (`PUT /settings/automation/{env}/maximum`) needs the Owner role and a reason of at least 10
-characters; production above 2 is the ADR 0001 D40 case and is enforced on the server, not just in
-the console. Setting a level above the maximum returns 422 `above_maximum`. The six human gates of
-PRD 16 apply at every level, and approvals that time out are denied.
+characters; production above 2 also needs a safety replay report for playbooks. The server enforces
+this, not just the console. Setting a level above the maximum returns 422 `above_maximum`. The six
+kinds of action that always need a person need one at every level, and approvals that time out are
+denied.
 
 ## 8. Kill switch
 

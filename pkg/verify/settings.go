@@ -79,7 +79,7 @@ func settingsPath(home, root string) (string, error) {
 func registriesPath(home string) string { return filepath.Join(home, "registries.yaml") }
 
 func readYAML(p string, v any) error {
-	b, err := os.ReadFile(p)
+	b, err := core.ReadFile(p)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}

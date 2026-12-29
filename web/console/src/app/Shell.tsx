@@ -171,7 +171,7 @@ function ShellFrame() {
 
   useEventStreamBridge(conn.api === "ok");
   useRuntimeEvents((e) => {
-    // Sounds follow docs/prd/24 section 6; each has a visual equivalent on screen.
+    // Each sound has a visual equivalent on screen.
     if (e.kind === "finding.verified" && e.severity === "critical") sound.play("critical-alert", e.subject?.id ?? e.id);
     else if (e.kind === "guard.approval_requested") sound.play("approval-needed", e.subject?.id ?? e.id);
   });

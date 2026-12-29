@@ -97,7 +97,7 @@ func (j *Journal) lock(fn func() error) error {
 }
 
 func (j *Journal) read() ([]SwapEntry, error) {
-	b, err := os.ReadFile(j.path())
+	b, err := core.ReadFile(j.path())
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, nil
 	}

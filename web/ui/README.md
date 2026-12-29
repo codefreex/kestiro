@@ -1,8 +1,8 @@
 # @kestiro/ui
 
-Kestiro's design system for React 19: tokens for both themes (Midnight slate dark, Ink and paper light), the K-bird brand, and the components used by the local console (`cli/web/console`), Kestiro Cloud (`cloud/web`) and Kestiro Admin (`admin/web`). Apache-2.0.
+Kestiro's design system for React 19: tokens for both themes (Midnight slate dark, Ink and paper light), the K-bird brand, and the components used by the local console (`web/console`) and by Kestiro's other web apps. Apache-2.0.
 
-Visual values come from `docs/design-system/tokens.json`; `test/tokens.sync.test.ts` fails if they drift.
+Visual values come from `docs/design-system/tokens.json` (in the public repository it is in `shared`); `test/tokens.sync.test.ts` fails if they drift.
 
 ## Use it in an app
 
@@ -50,6 +50,6 @@ pnpm --filter @kestiro/ui typecheck
 - Severity, proof and status are never color alone: text plus a shape.
 - Every text color passes 4.5:1 on bg, panel, card and popover in both themes (`test/contrast.test.ts`). Severity and success badges set their label in `text` and color the shape, because those colors on their own tints fall under 4.5:1 in places.
 - Locked controls stay visible and focusable (`aria-disabled`) and say who can grant access (`PermissionGate`).
-- Loading indicators appear only after 250 ms. Toast Undo lasts 10 seconds. The kill switch holds for 1 second (confirms on press under Reduce Motion).
-- No internal words in UI strings (`test/copy.test.tsx`): no level codes, Sentinel, tenant, entitlement and so on.
+- Loading indicators appear only after 250 ms. Toast Undo lasts 10 seconds. The kill switch holds for 1 second, also under Reduce Motion: only the animation goes.
+- No internal words in UI strings (`test/copy.test.tsx`): no level codes, names of parts of the program or requirement numbers.
 - One shortcut registry (`useShortcut`); `ShortcutHelp` lists everything registered, the command palette shows shortcuts on every row.

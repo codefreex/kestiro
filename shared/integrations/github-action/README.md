@@ -4,6 +4,8 @@ Scan a repository with Kestiro on every push and pull request, send the results 
 
 ## Usage
 
+**The first release is not out yet.** This works from the first release on.
+
 ```yaml
 name: Kestiro
 on:

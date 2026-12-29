@@ -161,13 +161,16 @@ func Check(ctx context.Context, o Options) (*Release, error) {
 		return nil, err
 	}
 	if len(keys) == 0 {
-		return nil, core.Refused("this copy of Kestiro was built without a release signing key, so it cannot check an update safely. Install the latest release with the install script instead")
+		return nil, core.Refused("this copy of Kestiro was built from source, so it does not update itself. Update it with git pull and build it again, or install a release with the install script")
 	}
 	base := o.baseURL()
 	if err := checkURL(base); err != nil {
 		return nil, core.Usage("%v", err)
 	}
 	sums, err := fetch(ctx, o.Client, base+"/"+ChecksumsFile, maxChecksumsSize, o.current())
+	if errors.Is(err, errNotFound) {
+		return nil, noRelease(base, o.Version)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -213,6 +216,18 @@ func Check(ctx context.Context, o Options) (*Release, error) {
 	}
 	rel.Newer = CompareVersions(rel.Version, rel.Current) > 0
 	return rel, nil
+}
+
+// noRelease says what it means that a release folder has no checksum list.
+func noRelease(base, version string) error {
+	const page = "https://github.com/codefreex/kestiro/releases"
+	switch {
+	case base == DefaultBaseURL:
+		return errors.New("no release of Kestiro has been published yet, so there is nothing to update to. Releases are listed at " + page)
+	case version != "" && base == VersionBaseURL(version):
+		return fmt.Errorf("there is no Kestiro release %s. Releases are listed at %s", strings.TrimPrefix(version, "v"), page)
+	}
+	return fmt.Errorf("there is no Kestiro release at %s (it has no %s)", base, ChecksumsFile)
 }
 
 // versionRE is a release version as written in archive names, with an
@@ -309,6 +324,9 @@ func checkURL(raw string) error {
 	return fmt.Errorf("release address must use https")
 }
 
+// errNotFound means that the server answered, and has no such file.
+var errNotFound = errors.New("not found on the release server")
+
 // fetch GETs url with a size limit. The request carries only a User-Agent
 // with the version: no install id, no telemetry (CLI-004).
 func fetch(ctx context.Context, c *http.Client, rawURL string, limit int64, version string) ([]byte, error) {
@@ -324,7 +342,7 @@ func fetch(ctx context.Context, c *http.Client, rawURL string, limit int64, vers
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode == http.StatusNotFound {
-		return nil, fmt.Errorf("download %s: not found on the release server", fileName(rawURL))
+		return nil, fmt.Errorf("download %s: %w", fileName(rawURL), errNotFound)
 	}
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("download %s: server answered HTTP %d", fileName(rawURL), resp.StatusCode)

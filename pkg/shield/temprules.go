@@ -26,7 +26,7 @@ const (
 	SourceFinding = "finding"
 )
 
-// TempRule is a temporary block rule ("virtual patch" in the PRD): a request
+// TempRule is a temporary block rule (a "virtual patch"): a request
 // rule that stands in for a code fix until the fix ships (MON-004).
 type TempRule struct {
 	ID            string     `json:"id"`

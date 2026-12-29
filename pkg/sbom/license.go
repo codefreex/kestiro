@@ -61,6 +61,8 @@ var classOf = map[string]Class{
 	"PostgreSQL": ClassPermissive, "OpenSSL": ClassPermissive, "Ruby": ClassPermissive, "HPND": ClassPermissive, "NCSA": ClassPermissive,
 	"Unicode-DFS-2016": ClassPermissive, "Unicode-3.0": ClassPermissive, "W3C": ClassPermissive, "CC-BY-4.0": ClassPermissive, "CC-BY-3.0": ClassPermissive,
 	"AFL-3.0": ClassPermissive, "MS-PL": ClassPermissive, "UPL-1.0": ClassPermissive, "WTFPL": ClassPermissive,
+	// A font under it may be shipped with any software; only a changed font keeps the licence.
+	"OFL-1.1":   ClassPermissive,
 	"Unlicense": ClassPublicDomain, "CC0-1.0": ClassPublicDomain,
 	"LGPL-2.0-only": ClassWeakCopyleft, "LGPL-2.0-or-later": ClassWeakCopyleft, "LGPL-2.1-only": ClassWeakCopyleft, "LGPL-2.1-or-later": ClassWeakCopyleft,
 	"LGPL-3.0-only": ClassWeakCopyleft, "LGPL-3.0-or-later": ClassWeakCopyleft, "MPL-2.0": ClassWeakCopyleft, "MPL-1.1": ClassWeakCopyleft,
@@ -96,7 +98,7 @@ var aliases = map[string]string{
 	"eclipse public license 2.0": "EPL-2.0", "eclipse public license - v 2.0": "EPL-2.0", "eclipse public license 1.0": "EPL-1.0", "epl-2": "EPL-2.0",
 	"sspl": "SSPL-1.0", "server side public license": "SSPL-1.0", "busl-1.1": "BUSL-1.1", "business source license 1.1": "BUSL-1.1",
 	"elastic license 2.0": "Elastic-2.0", "elv2": "Elastic-2.0", "unlicensed": "UNLICENSED", "proprietary": "UNLICENSED", "commercial": "UNLICENSED",
-	"artistic-2": "Artistic-2.0", "wtfpl": "WTFPL", "0bsd": "0BSD", "blueoak-1.0.0": "BlueOak-1.0.0",
+	"artistic-2": "Artistic-2.0", "wtfpl": "WTFPL", "sil open font license 1.1": "OFL-1.1", "sil open font license 1.1 (ofl-1.1)": "OFL-1.1", "0bsd": "0BSD", "blueoak-1.0.0": "BlueOak-1.0.0",
 }
 
 var spdxCanon = func() map[string]string {

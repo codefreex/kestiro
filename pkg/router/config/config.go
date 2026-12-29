@@ -219,7 +219,7 @@ func Path(override string) (string, error) {
 func Load(path string) (*Config, error) {
 	cfg := Defaults()
 	cfg.Path = path
-	b, err := os.ReadFile(path)
+	b, err := core.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return cfg, nil
 	}

@@ -146,7 +146,7 @@ export function ReasonDialog({
 
 /**
  * Plays the kill switch hold sound while the person holds a KillSwitch inside `children`, and
- * stops it on release (docs/prd/24 section 6). Off by default like every sound; the hold fill
+ * stops it on release. Off by default like every sound; the hold fill
  * and the text on the button are the visual equivalent.
  */
 export function HoldSound({ children, className }: { children: React.ReactNode; className?: string }) {

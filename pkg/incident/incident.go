@@ -1,6 +1,6 @@
 // Kestiro Copyright 2026. Licensed under the Apache License, Version 2.0.
 
-// Package incident is incident commander mode (EID-011, PRD 20 section 8):
+// Package incident is incident commander mode (EID-011):
 // an incident with a hash-chained timeline, the reporting clocks of every
 // regime the organization declares, and draft notices. Kestiro never files
 // a notice: a person files it and records that they did (human gate 1).

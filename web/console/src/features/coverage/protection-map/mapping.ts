@@ -1,8 +1,8 @@
 import type { Coverage, CoverageDomain, CoverageDomainKey, CoverageState } from "../../../api";
 
 /**
- * The seven modules of the 3D Protection map and the coverage areas each one stands for
- * (docs/prd/24 section 3). Fixed, so people learn it once. `node` is the module's node name in
+ * The seven modules of the 3D Protection map and the coverage areas each one stands for.
+ * Fixed, so people learn it once. `node` is the module's node name in
  * Kestiro-Infrastructure.glb (three.js sanitizes it: spaces become underscores). The center module
  * has `node: null`: its node carries an internal name, so the scene finds it as the module at the
  * origin of the model.
@@ -37,7 +37,7 @@ export function moduleForDomain(key: CoverageDomainKey): MapModule {
 }
 
 /**
- * A module's status, read in one second (24 section 4.1):
+ * A module's status, read in one second:
  * - critical: a confirmed critical finding is open in one of its areas;
  * - needs_work: open findings, or an area that is not covered;
  * - holding: every area covered and nothing open (shown as "No open issues");

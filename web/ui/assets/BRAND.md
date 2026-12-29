@@ -2,9 +2,7 @@
 
 The **K-bird** is a bold K. The dark notch under the upper stem is an eagle's head facing right, with a hooked beak and a white eye. A purple wing sweeps along the lower stem in one arc. The word "estiro" follows the K, so the K-bird is the first letter of the logo.
 
-v2.0 redraws the founder's traced logo with clean vectors: straight edges are true lines, the neck is one quarter-ellipse, the wing is one crescent (two curves), and every file uses the same geometry. It replaces the v1.3 blue K-bird.
-
-Preview, old next to new at every size: `logo/preview.html`.
+v2.0 redraws the first logo with clean vectors: straight edges are true lines, the neck is one quarter-ellipse, the wing is one crescent (two curves), and every file uses the same geometry. It replaces the v1.3 blue K-bird.
 
 ## Colors
 

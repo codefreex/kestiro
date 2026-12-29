@@ -74,7 +74,7 @@ export function Stepper({ steps, current, onStepClick, orientation = "horizontal
             <li
               key={s.id}
               aria-current={state === "current" ? "step" : undefined}
-              className={cn("flex", vertical ? "flex-col" : "min-w-0 flex-1 items-start gap-2")}
+              className={cn("flex", vertical ? "flex-col" : "min-w-0 shrink-0 grow basis-[calc(50%-4px)] items-start gap-2 sm:flex-1")}
             >
               {body}
               {i < steps.length - 1 ? (

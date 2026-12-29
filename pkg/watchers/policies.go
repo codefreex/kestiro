@@ -81,7 +81,7 @@ func (p Policies) raw(id string) ([]byte, error) {
 	if !validPolicyID(id) {
 		return nil, fmt.Errorf("%w: %s", ErrNoPolicy, id)
 	}
-	b, err := os.ReadFile(p.file(id))
+	b, err := core.ReadFile(p.file(id))
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, fmt.Errorf("%w: %s", ErrNoPolicy, id)
 	}

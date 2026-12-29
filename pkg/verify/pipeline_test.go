@@ -7,6 +7,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -28,6 +30,33 @@ func needProgram(t *testing.T, name string) {
 
 func workflow(step string) string {
 	return "on: issues\npermissions:\n  contents: read\nenv:\n  TARGET: ${{ github.ref_name }}\njobs:\n  greet:\n    runs-on: ubuntu-latest\n    steps:\n" + step
+}
+
+// writePrograms puts shell scripts in dir, as programs.
+func writePrograms(t *testing.T, dir string, programs map[string]string) {
+	t.Helper()
+	for name, text := range programs {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("#!/bin/sh\n"+text+"\n"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// madeUpTools are the commands in pipelines that no computer has. A script
+// goes on without them, because bash asks a function what to do. Bash before
+// version 4 does not ask, and macOS has 3.2, so there they exist. The images
+// that Kestiro uses have version 5.
+var madeUpTools = map[string]string{"label-tool": "exit 0", "apk": "exit 0"}
+
+func toolsForOldBash(t *testing.T) {
+	t.Helper()
+	out, err := exec.Command("bash", "-c", "echo ${BASH_VERSINFO[0]}").Output()
+	if v, aerr := strconv.Atoi(strings.TrimSpace(string(out))); err != nil || aerr != nil || v >= 4 {
+		return
+	}
+	dir := t.TempDir()
+	writePrograms(t, dir, madeUpTools)
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
 }
 
 // pipelines are pipeline files with one finding each. ran says whether a
@@ -75,6 +104,7 @@ func runPipelines(t *testing.T, runner sandbox.Runner, always bool) {
 			t.Setenv("KESTIRO_HOME", t.TempDir())
 			if !always {
 				needProgram(t, c.needs)
+				toolsForOldBash(t)
 			}
 			id := pipelineFinding(t, e, c.file, c.rule)
 			o := e.opts(t, nil) // no model
@@ -93,7 +123,7 @@ func runPipelines(t *testing.T, runner sandbox.Runner, always bool) {
 			}
 			if res.Outcome != verify.Reproduced || res.Label != core.LabelVerified || res.Method != verify.MethodScript || !strings.Contains(res.Reason, "a command inside the text in place of") {
 				b, _ := os.ReadFile(filepath.Join(res.Proof, "output.txt"))
-				t.Fatalf("%+v\n%s", res, b)
+				t.Fatalf("%+v\n%s\nthe run printed:\n%s", res, b, e.runner.LastOutput())
 			}
 			for _, f := range []string{"result.json", "output.txt", "run.sh"} {
 				if _, err := os.Stat(filepath.Join(res.Proof, f)); err != nil {
@@ -261,6 +291,7 @@ func TestREQ_DET020_NotReproducedIsNotRemembered(t *testing.T) {
 // also when no model is connected, and says what waits for one.
 func TestREQ_DET020_ScanConfirmsPipelineScriptsWithoutAModel(t *testing.T) {
 	needProgram(t, "bash")
+	toolsForOldBash(t)
 	c := pipelines[0]
 	e := setup(t, map[string]string{c.file: c.text, "go.mod": goShop["go.mod"], "greet.go": goShop["greet.go"]})
 	t.Setenv("KESTIRO_HOME", t.TempDir())
@@ -271,7 +302,68 @@ func TestREQ_DET020_ScanConfirmsPipelineScriptsWithoutAModel(t *testing.T) {
 		t.Fatal(err)
 	}
 	if res.Confirmed != 1 || len(res.Items) != 1 || res.Items[0].ID != id || res.Stopped != verify.StoppedNoModel || len(res.Left) != 1 || res.Left[0] != code {
-		t.Fatalf("%+v", res)
+		t.Fatalf("%+v\nthe run printed:\n%s", res, e.runner.LastOutput())
+	}
+}
+
+// TestREQ_DET020_PipelineScriptsRunWithTheProgramsOfMacOS: macOS has no
+// program timeout, and a bash that does not ask about missing commands.
+func TestREQ_DET020_PipelineScriptsRunWithTheProgramsOfMacOS(t *testing.T) {
+	sh, err := exec.LookPath("sh")
+	if err != nil {
+		t.Skip("there is no shell on this computer")
+	}
+	needProgram(t, "bash")
+	dir := t.TempDir()
+	shDir := dir
+	if runtime.GOOS == "windows" {
+		out, err := exec.Command("cygpath", "-u", dir).Output()
+		if err != nil {
+			t.Skip("the shell of this computer is not the one of Git")
+		}
+		shDir = strings.TrimSpace(string(out))
+	}
+	programs := map[string]string{"git": "exit 0"}
+	for k, v := range madeUpTools {
+		programs[k] = v
+	}
+	for _, p := range []string{"sh", "bash", "env", "mkdir", "cat", "grep", "base64", "perl"} {
+		real, err := exec.Command(sh, "-c", "command -v "+p).Output()
+		if err != nil {
+			t.Skipf("%s is not on this computer", p)
+		}
+		programs[p] = "exec '" + strings.TrimSpace(string(real)) + `' "$@"`
+	}
+	programs["bash"] = "BASH_ENV='" + shDir + "/old' " + programs["bash"]
+	writePrograms(t, dir, programs)
+	if err := os.WriteFile(filepath.Join(dir, "old"), []byte("unset -f command_not_found_handle\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	check := func(c int) (*verify.Result, *env) {
+		p := pipelines[c]
+		e := setup(t, map[string]string{p.file: p.text, "README.md": "x\n"})
+		t.Setenv("KESTIRO_HOME", t.TempDir())
+		e.runner.Env["PATH"] = dir
+		res, err := verify.Run(context.Background(), e.opts(t, nil), pipelineFinding(t, e, p.file, p.rule))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res, e
+	}
+	for i, c := range pipelines {
+		if c.needs != "bash" {
+			continue
+		}
+		if res, e := check(i); (res.Outcome == verify.Reproduced) != c.ran || !strings.Contains(e.runner.LastOutput(), "--- exit 0") {
+			t.Errorf("%s: %+v\nthe run printed:\n%s", c.name, res, e.runner.LastOutput())
+		}
+	}
+	// A script that never started did not "run here".
+	if err := os.Remove(filepath.Join(dir, "bash")); err != nil {
+		t.Fatal(err)
+	}
+	if res, e := check(0); res.Outcome != verify.Inconclusive || !strings.Contains(res.Reason, "did not start, because bash is not installed") {
+		t.Errorf("without bash: %+v\nthe run printed:\n%s", res, e.runner.LastOutput())
 	}
 }
 

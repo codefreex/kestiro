@@ -148,6 +148,13 @@ func mcpDiscover(app *App, only []string) (*agents.Inventory, error) {
 		}
 	}
 	o.Agents = only
+	if mcpHookExe != nil {
+		exe, err := mcpHookExe()
+		if err != nil {
+			return nil, err
+		}
+		o.Exe = exe
+	}
 	inv, err := agents.Discover(o)
 	if err != nil {
 		return nil, fmt.Errorf("find coding agents: %w", err)
@@ -457,6 +464,13 @@ func mcpPrintAudit(w io.Writer, inv *agents.Inventory, rep *mcpaudit.Report, ids
 		fmt.Fprintln(w, "No coding agents or MCP configs were found on this machine.")
 	} else {
 		fmt.Fprintf(w, "Checked: %s.\n", strings.Join(found, ", "))
+	}
+	if len(rep.OwnChecks) > 0 {
+		var names []string
+		for _, id := range rep.OwnChecks {
+			names = append(names, agents.Name(id))
+		}
+		fmt.Fprintf(w, "Kestiro's own hooks are in the settings of: %s.\n", strings.Join(names, ", "))
 	}
 	if rep.ToolsChecked > 0 {
 		fmt.Fprintf(w, "Tool definitions checked: %d.\n", rep.ToolsChecked)

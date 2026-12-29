@@ -49,7 +49,7 @@ func TestUpdateCommandWithoutBuiltInKeyRefuses(t *testing.T) {
 	t.Setenv(update.EnvNoUpdate, "")
 	t.Setenv(update.EnvBaseURL, "https://127.0.0.1:1")
 	_, errs, code := runCLI(t, "update", "--check")
-	if code != core.ExitRefused || !strings.Contains(errs, "signing key") {
+	if code != core.ExitRefused || !strings.Contains(errs, "built from source, so it does not update itself") {
 		t.Fatalf("exit %d: %s", code, errs)
 	}
 }

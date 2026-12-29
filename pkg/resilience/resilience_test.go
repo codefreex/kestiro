@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io/fs"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -336,11 +337,17 @@ func TestEID010_ManualRestoreCounts(t *testing.T) {
 // counted: TestREQ_EID010_NoiseIsSeen measures that.
 func noise(n int) string {
 	b := make([]byte, n)
-	_, _ = rand.Read(b)
-	if n > 0 {
+	for {
+		_, _ = rand.Read(b)
+		if n == 0 {
+			return ""
+		}
 		b[0] = 0x9d
+		// Bytes further in can look like a known kind too: a font, for one.
+		if http.DetectContentType(b) == "application/octet-stream" {
+			return string(b)
+		}
 	}
-	return string(b)
 }
 
 func TestREQ_EID010_NoiseIsSeen(t *testing.T) {
@@ -421,7 +428,12 @@ func TestREQ_EID010_EncryptionBurstIsSafeAndAskedWithinAMinute(t *testing.T) {
 				t.Fatalf("too slow: %d %d", b.SafeMS, b.AskedMS)
 			}
 			if b.Kind != BurstEncryption || b.Files != n || b.Suffix != ending || b.Note != "HOW_TO_RECOVER.txt" || b.Incident == "" || b.Approval == "" || stopped == "" {
-				t.Fatalf("burst: %+v", b)
+				for name, m := range k.stateOf(it).Files {
+					if !m.Noise && name != b.Note {
+						t.Logf("not counted: %s", name)
+					}
+				}
+				t.Fatalf("burst: %d files were encrypted: %+v", n, b)
 			}
 			for _, s := range b.Steps {
 				if s.State == "failed" {

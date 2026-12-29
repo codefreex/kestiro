@@ -1698,7 +1698,7 @@ paths:
       description: |
         Changes the most Kestiro may do in an environment. Raising it needs a `reason` (at least
         10 characters) and the Owner role; production above Ask first (2) also needs a safety
-        replay report for playbooks (server-side rule, ADR 0001 D40). Lowering never needs a reason.
+        replay report for playbooks (the server checks this). Lowering never needs a reason.
         The current level is lowered to the new maximum when it is above it.
       parameters:
         - $ref: "#/components/parameters/RequestHeader"

@@ -121,6 +121,12 @@ func (s *Servers) Versions(ctx context.Context) (string, string, error) {
 		if !ok || !releaseName.MatchString(rel) {
 			return "", "", fmt.Errorf("%s: %s/current does not point to a folder in %s/releases, so there is no release to go back to. Set that up once by hand, then Kestiro can do the next ones", h, s.Folder, s.Folder)
 		}
+		if out, err = s.sh(ctx, h, trySwap(s.Folder), nil); err != nil {
+			return "", "", err
+		}
+		if out != "yes" {
+			return "", "", fmt.Errorf("%s: no program on this server can replace the link %s/current in one step, and without that the app would be gone for a moment. Install perl or python3 on it, then try again", h, s.Folder)
+		}
 		s.before[h] = rel
 	}
 	return s.before[s.Hosts[0]], s.Release, nil
@@ -261,11 +267,32 @@ func (s *Servers) pack() (io.ReadCloser, error) {
 	return r, nil
 }
 
+// swapLink is a shell function that puts the link $1 in the place of the link
+// $2 in one step. A plain "mv" would move $1 into the folder that $2 points
+// to. Linux has "mv -T" against that, some BSD systems and versions of macOS
+// have "mv -h", and older ones have neither. An mv that does not know an
+// option changes nothing. It is one line, and every "!" has a space after it,
+// because the login shell of the server reads it first, and csh stops at both.
+const swapLink = `swap() { [ -h "$2" ] || { echo "$2 is not a link" >&2; return 1; }; ` +
+	`why=$(mv -fT "$1" "$2" 2>&1) && return 0; ` +
+	`mv -fh "$1" "$2" 2>/dev/null && return 0; ` +
+	`if command -v perl >/dev/null 2>&1; then why=$(perl -e 'rename($ARGV[0], $ARGV[1]) or die "$ARGV[1]: $! \n"' "$1" "$2" 2>&1) && return 0; ` +
+	`elif command -v python3 >/dev/null 2>&1; then why=$(python3 -c 'import os, sys; os.rename(sys.argv[1], sys.argv[2])' "$1" "$2" 2>&1) && return 0; fi; ` +
+	`printf '%s\n' "$why" >&2; return 1; }; `
+
+// trySwap says "yes" when swapLink works on a server. It tries it in a
+// temporary folder, so nothing of the app is touched.
+func trySwap(folder string) string {
+	return swapLink + `t=$(mktemp -d 2>/dev/null) || t=$(mktemp -d ` + quote(folder+"/.kestiro.XXXXXX") + `) || exit 1; ` +
+		`mkdir "$t/a" "$t/b" && ln -s a "$t/live" && ln -s b "$t/next" && swap "$t/next" "$t/live" 2>/dev/null && [ "$(readlink "$t/live")" = b ] && r=yes || r=no; ` +
+		`rm -rf "$t"; echo $r`
+}
+
 // point makes a release the live one on a server. The link changes in one
 // step, so there is no moment without a release.
 func (s *Servers) point(ctx context.Context, host, release string) error {
 	next := quote(s.Folder + "/.current-" + release)
-	script := "set -e; test -d " + quote(s.Folder+"/releases/"+release) + "; ln -sfn " + quote("releases/"+release) + " " + next + "; mv -fT " + next + " " + quote(s.Folder+"/current")
+	script := swapLink + "set -e; test -d " + quote(s.Folder+"/releases/"+release) + "; ln -sfn " + quote("releases/"+release) + " " + next + "; swap " + next + " " + quote(s.Folder+"/current") + " || { rm -f " + next + "; exit 1; }"
 	if s.Restart != "" {
 		script += "; cd " + quote(s.Folder+"/current") + "; " + s.Restart
 	}

@@ -2,7 +2,7 @@ import { proofDescriptions } from "@kestiro/ui";
 import type { CoverageState, FindingStatus, ProofLabel, Severity } from "../api/types";
 
 /**
- * Customer-facing words for API values (docs/analysis/prd-gap-analysis.md section 7).
+ * Customer-facing words for API values.
  * Use these instead of printing enum values.
  */
 export const proofWords: Record<ProofLabel, { label: string; long: string; description: string }> = {

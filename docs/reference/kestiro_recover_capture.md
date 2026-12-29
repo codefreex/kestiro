@@ -10,8 +10,10 @@ On PostgreSQL, schema changes (DROP, ALTER and others) and TRUNCATE by agents ar
 approves them once, and the table is saved before an approved one runs, so it can be undone. On MySQL and
 MariaDB the Guard database proxy does this (kestiro guard db-proxy --engine mysql).
 
-Programs that connect without the proxy can mark their work with a Kestiro session helper; see the
-integrations folder. Work without a mark is recorded as made by a person.
+Changes count as a person's work unless they are marked as an agent's. On PostgreSQL, MySQL and MariaDB
+the Guard database proxy marks them; a program that connects without it marks them itself with a Kestiro
+session helper library (see the integrations folder). SQLite has no proxy: its changes count as a person's
+work unless the program marks them with the session helper library.
 
 The first database is named main. Give every other one a name of its own with --name. A name is never
 taken over by another database: when a database was moved or renamed, say so with --move.

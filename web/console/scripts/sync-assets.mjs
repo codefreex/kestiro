@@ -17,7 +17,7 @@ const pub = join(app, "public");
 const require = createRequire(import.meta.url);
 const ui = dirname(require.resolve("@kestiro/ui/package.json"));
 
-/** Sounds (docs/prd/24 section 6). Played only when the person turns sound on. */
+/** Sounds. Played only when the person turns sound on. */
 export const SOUNDS = [
   "approval-needed",
   "approved",
@@ -32,9 +32,9 @@ export const SOUNDS = [
 ];
 
 /**
- * 3D models for the Protection map on the Coverage page (docs/prd/24 section 2), as the
+ * 3D models for the Protection map on the Coverage page, as the
  * meshopt-compressed web copies in /assets/3d/web (see its README). Loaded only by its lazy chunk.
- * Falcon-Mobile everywhere (24 section 2.1).
+ * Falcon-Mobile everywhere.
  */
 export const MODELS = ["Kestiro-Infrastructure.meshopt.glb", "Kestiro-Falcon-Mobile.meshopt.glb"];
 

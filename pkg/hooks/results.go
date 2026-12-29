@@ -18,6 +18,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/codefreex/kestiro/pkg/agents"
 	"github.com/codefreex/kestiro/pkg/guard/detect"
 	"github.com/codefreex/kestiro/pkg/guard/engine"
 	"github.com/codefreex/kestiro/pkg/guard/policy"
@@ -435,7 +436,7 @@ func shortPath(p, cwd string) string {
 			return filepath.ToSlash(rel)
 		}
 	}
-	return slashed(p)
+	return agents.Slashed(p)
 }
 
 func resultJSON(raw json.RawMessage) json.RawMessage {

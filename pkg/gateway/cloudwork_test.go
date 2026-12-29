@@ -36,8 +36,8 @@ import (
 )
 
 // machineCloud is the machine side of Kestiro Cloud's API for these tests:
-// the same paths, answers and signatures as the real server (which is
-// tested with this worker in cloud/server/internal/product).
+// the same paths, answers and signatures as the real server, which has
+// a test with this worker of its own.
 type machineCloud struct {
 	fakeCloud
 	org  string

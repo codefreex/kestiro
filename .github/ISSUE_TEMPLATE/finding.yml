@@ -1,0 +1,41 @@
+name: A wrong or missing finding
+description: A scan reports something that is not a flaw, or misses one.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please make up a small example. Do not show a flaw of a project that is still open, and no real keys.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What is it?
+      options: [It reports something that is not a flaw, It misses a flaw, The severity or the text is wrong]
+    validations:
+      required: true
+  - type: input
+    id: rule
+    attributes:
+      label: Rule or check
+      description: The rule that "kestiro findings show" names, for example code.sql-injection.python. For a missed flaw, its CWE number.
+  - type: textarea
+    id: code
+    attributes:
+      label: The smallest code that shows it
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why is it wrong?
+    validations:
+      required: true
+  - type: textarea
+    id: version
+    attributes:
+      label: Version
+      description: The output of "kestiro version".
+      render: text
+    validations:
+      required: true

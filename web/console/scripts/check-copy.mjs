@@ -1,5 +1,5 @@
-// Copy check for the console: fails when a string a person can read uses an internal word from
-// docs/analysis/prd-gap-analysis.md section 7 (tenant, Iron Dome, L2, false positive, EP-12,
+// Copy check for the console: fails when a string a person can read uses an internal word
+// (tenant, Iron Dome, L2, false positive, EP-12,
 // mock ...) or a banned claim ("100%", "unhackable").
 //
 // A JavaScript port of the repository's Go guard (scripts/internal/rules + textscan, run by

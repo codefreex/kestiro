@@ -385,7 +385,7 @@ func DefaultSharing() CloudSharing {
 // LoadSharing reads the settings; a missing file is DefaultSharing. A file
 // that cannot be read shares no content.
 func LoadSharing(home string) (CloudSharing, error) {
-	b, err := os.ReadFile(filepath.Join(home, SharingFile))
+	b, err := core.ReadFile(filepath.Join(home, SharingFile))
 	if errors.Is(err, os.ErrNotExist) {
 		return DefaultSharing(), nil
 	}

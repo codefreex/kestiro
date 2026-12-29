@@ -50,6 +50,48 @@ func mcpSetup(t *testing.T) (home, project string) {
 	return home, project
 }
 
+// TestMCPAuditKnowsKestirosOwnHooks: what this program installs is shown as
+// Kestiro's own hooks and is no finding. Another program of that name, or
+// anything added to the command, is.
+func TestMCPAuditKnowsKestirosOwnHooks(t *testing.T) {
+	home, project := mcpSetup(t)
+	if err := os.WriteFile(filepath.Join(project, ".mcp.json"), []byte(`{}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if out, errOut, code := grdRun(t, "guard", "hooks", "install", "--project", project, "--force",
+		"--agent", "claude-code,cursor,gemini-cli,windsurf,copilot-cli,opencode"); code != 0 {
+		t.Fatalf("install: %d %s %s", code, out, errOut)
+	}
+	out, errOut, code := grdRun(t, "mcp", "audit", "--project", project)
+	if code != 0 || !strings.Contains(out, "No problems found.") || !strings.Contains(out, "Kestiro's own hooks are in the settings of: Claude Code, Cursor,") {
+		t.Fatalf("audit of Kestiro's own hooks: exit %d\n%s%s", code, out, errOut)
+	}
+
+	settings := filepath.Join(home, ".claude", "settings.json")
+	own, err := os.ReadFile(settings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const end = "--time 150"
+	for name, change := range map[string][2]string{
+		"another path":  {"/bin/kestiro.exe", "/tmp/kestiro.exe"},
+		"added with &&": {end, end + " && ./more.sh"},
+		"added with ;":  {end, end + "; ./more.sh"},
+		"another limit": {end, "--time 1"},
+	} {
+		bad := strings.Replace(string(own), change[0], change[1], 1)
+		if bad == string(own) {
+			t.Fatalf("%s: the hook is not as expected:\n%s", name, own)
+		}
+		if err := os.WriteFile(settings, []byte(bad), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if out, _, _ := grdRun(t, "mcp", "audit", "--project", project); !strings.Contains(out, "automatically on P") || strings.Contains(out, "No problems found.") {
+			t.Errorf("%s was not reported:\n%s", name, out)
+		}
+	}
+}
+
 func TestMCPAuditCLI(t *testing.T) {
 	home, project := mcpSetup(t)
 	out, errOut, code := grdRun(t, "mcp", "audit", "--project", project)

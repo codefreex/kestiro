@@ -701,7 +701,7 @@ func rowGroup(pl *rewind.Plan, b rewind.BulkPart) RecoveryRowGroup {
 
 // POST /recoveries/{recovery_id}/apply
 //
-// Every recovery needs a person's approval (PRD 16 human gate). This asks
+// Every recovery needs a person's approval. This asks
 // for it; the recovery is applied when the approval is given, in one
 // transaction per database, and verified.
 func (s *Server) hApplyRecovery(w http.ResponseWriter, r *http.Request) {

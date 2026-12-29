@@ -113,7 +113,7 @@ func (d Dir) BackupDir() string { return filepath.Join(d.Root, "backups") }
 // LoadState reads the state file; a missing file gives the defaults.
 func LoadState(d Dir) (*State, error) {
 	s := &State{}
-	b, err := os.ReadFile(d.StatePath())
+	b, err := core.ReadFile(d.StatePath())
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
 	case err != nil:

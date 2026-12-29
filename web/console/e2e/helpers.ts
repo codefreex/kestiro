@@ -207,7 +207,7 @@ async function rules() {
   return copyRules;
 }
 
-/** Internal words (docs/analysis/prd-gap-analysis.md section 7) in the text a person can see. */
+/** Internal words in the text a person can see. */
 export async function bannedWords(page: Page): Promise<string[]> {
   const text = await page.evaluate(() => document.body.innerText);
   const found: string[] = [];

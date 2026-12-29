@@ -9,12 +9,14 @@ import (
 	"errors"
 	"fmt"
 	"math/rand"
+	"os"
 	"path/filepath"
 	"runtime"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/codefreex/kestiro/pkg/core"
 	"github.com/codefreex/kestiro/pkg/store"
 	_ "modernc.org/sqlite"
 )
@@ -204,4 +206,41 @@ func TestREQ_GRD007_StopWithin1sUnderLoad(t *testing.T) {
 			}
 		}
 	}
+}
+
+// A stop that is announced in the signal file is seen, also by a program that
+// reads the file while another one replaces it.
+func TestREQ_GRD007_SignalIsReadWhileItIsReplaced(t *testing.T) {
+	sw, _ := openPair(t)
+	data, err := os.ReadFile(sw.path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stop, done := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(done)
+		for {
+			select {
+			case <-stop:
+				return
+			default:
+			}
+			if err := os.WriteFile(sw.path+".new", data, 0o600); err != nil {
+				t.Error(err)
+				return
+			}
+			if err := core.ReplaceFile(sw.path+".new", sw.path); err != nil {
+				t.Error(err)
+				return
+			}
+		}
+	}()
+	for start := time.Now(); time.Since(start) < time.Second; {
+		if _, _, ok := sw.readSignal(); !ok {
+			t.Error("the signal file could not be read")
+			break
+		}
+	}
+	close(stop)
+	<-done
 }
