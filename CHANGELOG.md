@@ -4,6 +4,19 @@ What is new in each release, newest first. Versions follow
 [Semantic Versioning](https://semver.org): before 1.0, a minor version may change
 how a command works, and this page says so.
 
+## 0.1.1 (30 December 2026)
+
+Fixes. Nothing has to change on your side. Update with `kestiro update`, or read
+the [notes of the release](https://github.com/codefreex/kestiro/releases/tag/v0.1.1).
+
+- `kestiro ui`: **Open** on a finding of a thread opens that finding, also when its
+  short number is used in two projects.
+- `kestiro ui`: browsers no longer fill a saved password into a field for a token.
+- `kestiro ui`: the 3D code map fits narrow windows, comments in dark code blocks are
+  easier to read, and rows of tabs show no scroll control on Windows.
+- Each release is also a container image, `ghcr.io/codefreex/kestiro`. Every user in it
+  can write to `/tmp`.
+
 ## 0.1.0 (29 December 2026)
 
 The first release. [Install it](README.md#install), or read the
