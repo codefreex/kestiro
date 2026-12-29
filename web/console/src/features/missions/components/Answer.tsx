@@ -16,6 +16,9 @@ export function citationText(c: Citation): string {
   return c.label;
 }
 
+/** The address of a finding a thread names. KST numbers start again in each project, so the project goes with it. */
+export const findingRef = (id: string, projectId: string) => `${id}@${projectId}`;
+
 /** A citation chip: a source the answer used. Only sources the task actually read become chips. */
 export function CitationChip({ citation, onOpen, active }: { citation: Citation; onOpen?: (id: string) => void; active?: boolean }) {
   const Icon = citation.kind === "finding" ? Bug : citation.kind === "document" ? FileText : FileCode2;
@@ -38,7 +41,7 @@ export function CitationChip({ citation, onOpen, active }: { citation: Citation;
   );
 }
 
-function inline(text: string, cits: Citation[], onOpen: ((id: string) => void) | undefined, key: string): React.ReactNode[] {
+function inline(text: string, cits: Citation[], projectId: string, onOpen: ((id: string) => void) | undefined, key: string): React.ReactNode[] {
   const out: React.ReactNode[] = [];
   // Inline code first, so refs inside code stay code.
   const parts = text.split(/(`[^`\n]+`)/g);
@@ -59,7 +62,7 @@ function inline(text: string, cits: Citation[], onOpen: ((id: string) => void) |
       if (c) out.push(<CitationChip key={`${key}-${pi}-r${i}`} citation={c} onOpen={onOpen} />);
       else if (m[1]!.startsWith("KST-")) {
         out.push(
-          <Link key={`${key}-${pi}-r${i}`} to={`/findings/${m[1]}`} className="font-mono text-link underline underline-offset-2">
+          <Link key={`${key}-${pi}-r${i}`} to={`/findings/${encodeURIComponent(findingRef(m[1]!, projectId))}`} className="font-mono text-link underline underline-offset-2">
             {m[1]}
           </Link>,
         );
@@ -94,7 +97,7 @@ function bold(text: string, key: string): React.ReactNode[] {
  * The answer text: paragraphs, lists, code blocks and inline code, with citation chips. Model text is
  * rendered as text only (never as HTML).
  */
-export function AnswerText({ text, citations, onOpen }: { text: string; citations: Citation[]; onOpen?: (id: string) => void }) {
+export function AnswerText({ text, citations, projectId, onOpen }: { text: string; citations: Citation[]; projectId: string; onOpen?: (id: string) => void }) {
   const blocks: React.ReactNode[] = [];
   const segments = text.split(/```/);
   segments.forEach((seg, si) => {
@@ -111,7 +114,7 @@ export function AnswerText({ text, citations, onOpen }: { text: string; citation
       const k = `p${si}-${pi}`;
       if (lines.every((l) => /^\s*([-*]|\d+\.)\s+/.test(l))) {
         const ordered = /^\s*\d+\./.test(lines[0]!);
-        const items = lines.map((l, li) => <li key={`${k}-${li}`}>{inline(l.replace(/^\s*([-*]|\d+\.)\s+/, ""), citations, onOpen, `${k}-${li}`)}</li>);
+        const items = lines.map((l, li) => <li key={`${k}-${li}`}>{inline(l.replace(/^\s*([-*]|\d+\.)\s+/, ""), citations, projectId, onOpen, `${k}-${li}`)}</li>);
         blocks.push(
           ordered ? (
             <ol key={k} className="my-1.5 list-decimal pl-5">
@@ -127,7 +130,7 @@ export function AnswerText({ text, citations, onOpen }: { text: string; citation
       }
       blocks.push(
         <p key={k} className="my-1.5 whitespace-pre-wrap">
-          {inline(lines.join("\n"), citations, onOpen, k)}
+          {inline(lines.join("\n"), citations, projectId, onOpen, k)}
         </p>,
       );
     });
@@ -136,7 +139,7 @@ export function AnswerText({ text, citations, onOpen }: { text: string; citation
 }
 
 /** One source the answer cites, with its snippet shown as data. */
-export function SourceCard({ citation, highlighted }: { citation: Citation; highlighted?: boolean }) {
+export function SourceCard({ citation, projectId, highlighted }: { citation: Citation; projectId: string; highlighted?: boolean }) {
   const ref = React.useRef<HTMLDivElement>(null);
   React.useEffect(() => {
     if (highlighted) ref.current?.scrollIntoView?.({ block: "nearest" });
@@ -152,7 +155,7 @@ export function SourceCard({ citation, highlighted }: { citation: Citation; high
       <div className="flex flex-wrap items-center gap-2">
         <Badge tone="outline">{kind}</Badge>
         {citation.kind === "finding" && citation.subject_id ? (
-          <Link to={`/findings/${citation.subject_id}`} className="font-mono text-body-sm text-link hover:underline">
+          <Link to={`/findings/${encodeURIComponent(findingRef(citation.subject_id, projectId))}`} className="font-mono text-body-sm text-link hover:underline">
             {citation.subject_id}
           </Link>
         ) : (

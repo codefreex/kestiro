@@ -47,7 +47,7 @@ In a build, set `GH_TOKEN`, `GITLAB_TOKEN`, `BITBUCKET_TOKEN` or `AZURE_DEVOPS_E
 
 ## GitHub App
 
-Under **Settings > Integrations** an Owner or Admin can connect the Kestiro GitHub App. You choose the account and the repositories on GitHub. Pull requests there get a comment from Kestiro, and people in your organization can open a pull request from a change that Kestiro drafted in a [thread](threads.md). The App may not change files in `.github/workflows`.
+Under **Settings > Extensions** an Owner or Admin can connect the Kestiro GitHub App. You choose the account and the repositories on GitHub. Pull requests there get a comment from Kestiro, and people in your organization can open a pull request from a change that Kestiro drafted in a [thread](threads.md). The App may not change files in `.github/workflows`.
 
 ## Slack
 
@@ -56,7 +56,7 @@ Approval requests, stops and critical findings can go to a channel in Slack. The
 - **The Kestiro app for Slack.** You approve, deny and stop agents in Slack. Each person links their own Slack account once.
 - **An incoming webhook address**, under **Settings > Notifications**. The messages are the same, and their buttons open Kestiro, where you answer.
 
-The app must be set up for the server that you use. When it is not, **Settings > Integrations** and the price page say so.
+The app must be set up for the server that you use. When it is not, **Settings > Extensions** and the price page say so.
 
 **With the program on your computer** there are two kinds of channel:
 

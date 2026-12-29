@@ -126,7 +126,6 @@ export {
   type DiffLine,
 } from "./components/DiffViewer/DiffViewer";
 export { CodeBlock, CopyButton, copyText, type CodeBlockProps, type CopyButtonProps } from "./components/CodeBlock/CodeBlock";
-export { SignalField } from "./components/SignalField/SignalField";
 
 export { AppShell, type AppShellProps, type NavItem, type NavGroup, type AppShellLayout } from "./components/AppShell/AppShell";
 export { AuthFrame, type AuthFrameProps } from "./components/AuthFrame/AuthFrame";

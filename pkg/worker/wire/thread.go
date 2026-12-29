@@ -26,6 +26,10 @@ type ThreadTask struct {
 	ThreadID string          `json:"thread_id"`
 	Turn     int             `json:"turn"`
 	Messages []ThreadMessage `json:"messages"`
+	// Question is the last message as the person wrote it, without what Kestiro
+	// Cloud put after it. The job looks up the code that fits it before the
+	// first answer. Empty: nothing is looked up.
+	Question string `json:"question,omitempty"`
 	// AllowChanges lets the answer include a drafted change. Without it the
 	// thread only reads.
 	AllowChanges bool `json:"allow_changes"`
@@ -80,6 +84,7 @@ const (
 	ToolListFiles   = "list_files"
 	ToolReadFile    = "read_file"
 	ToolSearchCode  = "search_code"
+	ToolLookUp      = "look_up" // done by the job itself, before the first answer
 	ToolScan        = "scan"
 	ToolDraftChange = "draft_change"
 )

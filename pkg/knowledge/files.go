@@ -35,6 +35,28 @@ var skipExt = map[string]bool{
 	".pyc": true, ".o": true, ".a": true,
 }
 
+// SkipFile reports a file that is never indexed: a path relative to the
+// project, with "/", inside a folder of dependencies, build output or tool
+// state, or a binary or generated file.
+func SkipFile(p string) bool {
+	dir, name := path.Split(p)
+	for _, d := range strings.Split(strings.TrimSuffix(dir, "/"), "/") {
+		if skipDir(d) {
+			return true
+		}
+	}
+	return skipName(name)
+}
+
+func skipDir(name string) bool {
+	return skipDirs[name] || strings.HasPrefix(name, ".") && name != ".github"
+}
+
+func skipName(name string) bool {
+	lower := strings.ToLower(name)
+	return skipExt[filepath.Ext(lower)] || strings.HasSuffix(lower, ".min.js")
+}
+
 // ResolveInside returns the absolute folder for rel inside root, refusing
 // absolute paths, ".." and links that lead outside the project.
 func ResolveInside(root, rel string) (string, error) {
@@ -112,7 +134,7 @@ func (x *Index) FileDocs(ctx context.Context, root, dir string) ([]Doc, error) {
 		}
 		name := d.Name()
 		if d.IsDir() {
-			if p != dir && (skipDirs[name] || (strings.HasPrefix(name, ".") && name != ".github")) {
+			if p != dir && skipDir(name) {
 				return filepath.SkipDir
 			}
 			return nil
@@ -120,8 +142,7 @@ func (x *Index) FileDocs(ctx context.Context, root, dir string) ([]Doc, error) {
 		if d.Type()&fs.ModeSymlink != 0 || !d.Type().IsRegular() {
 			return nil
 		}
-		lower := strings.ToLower(name)
-		if skipExt[filepath.Ext(lower)] || strings.HasSuffix(lower, ".min.js") {
+		if skipName(name) {
 			return nil
 		}
 		info, err := d.Info()

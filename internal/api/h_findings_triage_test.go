@@ -120,3 +120,50 @@ func TestFindings_AssigneeImpactAndOccurrences(t *testing.T) {
 		t.Fatalf("bulk assign: %d", r.StatusCode)
 	}
 }
+
+// KST numbers start again in each project. A thread links a finding with its
+// project; a number alone opens it when only one project has that number.
+func TestFindings_NumbersWithSeveralProjects(t *testing.T) {
+	e := newTestEnv(t)
+	ctx := context.Background()
+	st := findings.New(e.db, findings.Options{})
+	p, err := st.EnsureProject(ctx, t.TempDir(), "blog")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sc, err := st.StartScan(ctx, p.ID, findings.ScanStart{Kinds: []string{"code"}, Source: findings.SystemActor})
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := func(rule, title string) findings.Input {
+		return findings.Input{Finding: core.Finding{Kind: "code", RuleID: rule, Title: title, Severity: core.SevLow, Label: core.LabelLead, Location: core.Location{File: rule + ".py", StartLine: 1}}}
+	}
+	if _, err := st.Ingest(ctx, p.ID, sc.ID, []findings.Input{in("a", "First of the blog"), in("b", "Second of the blog")}, findings.IngestOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	first, err := st.Get(ctx, p.ID, "KST-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := st.Get(ctx, p.ID, "KST-2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for ref, want := range map[string]string{
+		"KST-1@" + p.ID: first.UID, "KST-1@" + e.projectID: e.findingUID, "KST-2@" + p.ID: second.UID, "KST-2": second.UID, first.UID: first.UID,
+	} {
+		var d FindingDetail
+		r := e.get("/api/v1/findings/" + ref)
+		if r.StatusCode != 200 {
+			t.Fatalf("%s: %d %s", ref, r.StatusCode, r.body)
+		}
+		if r.json(t, &d); d.UID != want {
+			t.Errorf("%s opened %s (%s)", ref, d.UID, d.Title)
+		}
+	}
+	for ref, want := range map[string]string{"KST-1": "More than one project has a KST-1", "KST-9": "There is no finding KST-9", "KST-2@" + e.projectID: "KST-2", "KST-1@nothing": "KST-1"} {
+		if r := e.get("/api/v1/findings/" + ref); r.StatusCode != 404 || !strings.Contains(string(r.body), want) {
+			t.Errorf("%s: %d %s", ref, r.StatusCode, r.body)
+		}
+	}
+}

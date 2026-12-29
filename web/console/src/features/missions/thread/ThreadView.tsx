@@ -14,7 +14,7 @@ import { useMissionActions, useMissionRun, useRunLocations } from "../api/hooks"
 import { isActive, type RunState } from "../api/reduce";
 import { connectorOf, type MissionDetail, type MissionFinding, type MissionTurn, type RunsOn, type ThreadContextItem, type ToolCall } from "../api/types";
 import { splitAttached } from "./attachedContext";
-import { AnswerText, SourceCard } from "../components/Answer";
+import { AnswerText, SourceCard, findingRef } from "../components/Answer";
 import { modelName } from "../components/Composer";
 import { useModelSettings } from "../../../api/hooks/settings";
 import { AgentPlan, ContextMeter, CostPerTurn, TraceWaterfall } from "../components/Inspector";
@@ -109,7 +109,7 @@ function WorkLine({ turn, calls, live, open, onToggle }: { turn: MissionTurn; ca
   );
 }
 
-function KestiroAnswer({ turn, calls, active, onOpenSource, openSource, production }: { turn: MissionTurn; calls: ToolCall[]; active: boolean; onOpenSource: (id: string) => void; openSource: string | null; production: boolean }) {
+function KestiroAnswer({ turn, projectId, calls, active, onOpenSource, openSource, production }: { turn: MissionTurn; projectId: string; calls: ToolCall[]; active: boolean; onOpenSource: (id: string) => void; openSource: string | null; production: boolean }) {
   const models = useModelSettings();
   const streaming = turn.state === "streaming" && active;
   const live = active && (turn.state === "streaming" || turn.state === "queued" || !turn.finished_at);
@@ -124,7 +124,7 @@ function KestiroAnswer({ turn, calls, active, onOpenSource, openSource, producti
       ))}
       {turn.text || streaming ? (
         <div className="text-body text-text" data-testid="answer">
-          {turn.text ? <AnswerText text={turn.text} citations={cits} onOpen={onOpenSource} /> : null}
+          {turn.text ? <AnswerText text={turn.text} citations={cits} projectId={projectId} onOpen={onOpenSource} /> : null}
           {streaming ? (
             <span className="ml-0.5 inline-block size-2 animate-k-pulse rounded-pill bg-text align-middle motion-reduce:animate-none">
               <span className="sr-only">Still writing</span>
@@ -137,7 +137,7 @@ function KestiroAnswer({ turn, calls, active, onOpenSource, openSource, producti
           {cits
             .filter((c) => c.citation_id === openSource)
             .map((c) => (
-              <SourceCard key={c.citation_id} citation={c} highlighted />
+              <SourceCard key={c.citation_id} citation={c} projectId={projectId} highlighted />
             ))}
         </div>
       ) : null}
@@ -192,7 +192,7 @@ function Transcript({ state, onOpenFinding }: { state: RunState; onOpenFinding: 
             </React.Fragment>
           );
         }
-        return <KestiroAnswer key={t.no} turn={t} calls={byTurn.get(t.no) ?? []} active={active && t.no === lastKestiro?.no} onOpenSource={(id) => setOpenSource((c) => (c === id ? null : id))} openSource={openSource} production={production} />;
+        return <KestiroAnswer key={t.no} turn={t} projectId={detail.project_id} calls={byTurn.get(t.no) ?? []} active={active && t.no === lastKestiro?.no} onOpenSource={(id) => setOpenSource((c) => (c === id ? null : id))} openSource={openSource} production={production} />;
       })}
       {orphan.length ? (
         <div className="flex flex-col gap-2">
@@ -342,6 +342,10 @@ export function ThreadView() {
   };
 
   const waitingCount = state ? state.calls.filter((c) => c.state === "waiting_for_approval").length + fixes.filter((f) => f.status === "ready" && !f.pr).length : 0;
+  // The findings in the order the conversation lists them, for the arrows in the panel.
+  const { saved, referenced } = splitFindings(state?.detail.findings ?? []);
+  const shown = [...saved, ...referenced];
+  const at = shown.findIndex((f) => f.id === finding);
   const panel = state ? (
     <div className="flex h-full min-h-0 flex-col">
       <Tabs
@@ -395,7 +399,13 @@ export function ThreadView() {
                   label: finding,
                   content: (
                     <div className="-mx-3 -my-3 h-full">
-                      <FindingPane uid={finding} onClose={closeFinding} />
+                      <FindingPane
+                        uid={findingRef(finding, state.detail.project_id)}
+                        onClose={closeFinding}
+                        position={at >= 0 ? `${at + 1} of ${shown.length}` : undefined}
+                        onPrev={at > 0 ? () => setFinding(shown[at - 1]!.id) : undefined}
+                        onNext={at >= 0 && at < shown.length - 1 ? () => setFinding(shown[at + 1]!.id) : undefined}
+                      />
                     </div>
                   ),
                 },

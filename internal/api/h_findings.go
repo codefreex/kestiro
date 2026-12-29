@@ -4,6 +4,7 @@ package api
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"sort"
 	"strings"
@@ -204,21 +205,40 @@ func sortFindings(fs []findings.Finding, by string) {
 	sort.SliceStable(fs, func(i, j int) bool { return less(fs[i], fs[j]) })
 }
 
-// getFinding resolves a finding id: its uid, or KST-12 when only one
-// project is known.
+// getFinding resolves a reference to a finding: its uid, KST-12@<project id>
+// (what a thread links, because it knows its project), or KST-12 alone when
+// only one project has a finding with that number.
 func (s *Server) getFinding(ctx context.Context, ref string) (*findings.Finding, error) {
 	ref = strings.TrimSpace(ref)
 	if _, uid, err := findings.ParseRef(ref); err == nil && uid != "" {
 		return s.fnd.Get(ctx, "", uid)
 	}
+	if number, project, ok := strings.Cut(ref, "@"); ok {
+		return s.fnd.Get(ctx, project, number)
+	}
 	ps, err := s.fnd.Projects(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if len(ps) != 1 {
-		return nil, problemf("not_found", "Use the finding's full id; %s is ambiguous when more than one project is open.", ref)
+	var found *findings.Finding
+	for _, p := range ps {
+		f, err := s.fnd.Get(ctx, p.ID, ref)
+		var fe *findings.Error
+		if errors.As(err, &fe) && fe.Kind == findings.KindNotFound {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		if found != nil {
+			return nil, problemf("not_found", "More than one project has a %s. Open it from the list of findings.", f.ID)
+		}
+		found = f
 	}
-	return s.fnd.Get(ctx, ps[0].ID, ref)
+	if found == nil {
+		return nil, problemf("not_found", "There is no finding %s.", ref)
+	}
+	return found, nil
 }
 
 func (s *Server) findingDetail(ctx context.Context, f *findings.Finding) (*FindingDetail, error) {

@@ -252,13 +252,21 @@ func appendEvent(ctx context.Context, tx *sql.Tx, incID string, at time.Time, ki
 	} else if err != nil {
 		return Event{}, fmt.Errorf("read timeline: %w", err)
 	}
-	e := Event{Seq: seq + 1, At: at.UTC(), Kind: kind, Source: source, Actor: actor, Text: redact.String(text), PrevHash: prev}
-	e.Hash = eventHash(incID, e)
+	e := Next(incID, Event{Seq: seq, Hash: prev}, Event{At: at, Kind: kind, Source: source, Actor: actor, Text: text})
 	if _, err := tx.ExecContext(ctx, `INSERT INTO incident_events(incident_id,seq,at,kind,source,actor,text,prev_hash,hash) VALUES(?,?,?,?,?,?,?,?,?)`,
 		incID, e.Seq, fmtTS(e.At), e.Kind, e.Source, e.Actor, e.Text, e.PrevHash, e.Hash); err != nil {
 		return Event{}, fmt.Errorf("save timeline entry: %w", err)
 	}
 	return e, nil
+}
+
+// Next makes e the entry after last on the timeline of an incident: secrets
+// in its text are masked and its hash covers the hash of last. The first entry
+// follows the zero Event.
+func Next(incID string, last, e Event) Event {
+	e.Seq, e.At, e.Text, e.PrevHash = last.Seq+1, e.At.UTC(), redact.String(e.Text), last.Hash
+	e.Hash = eventHash(incID, e)
+	return e
 }
 
 func eventHash(incID string, e Event) string {

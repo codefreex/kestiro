@@ -180,10 +180,17 @@ func FormatRemaining(d time.Duration) string {
 	return s + " left"
 }
 
-// Draft writes the notice for one clock, for a person to review and file.
+// Draft writes the notice for one clock, and how to record in the terminal
+// that a person filed it.
+func Draft(inc *Incident, c Clock, timeline []Event, now time.Time) string {
+	return Notice(inc, c, timeline, now) +
+		fmt.Sprintf("\nAfter you file it, record the filing with: kestiro incident file %d %s %s --by \"Your name\" --reference \"<receipt>\"\n", inc.Seq, c.Regime, c.Report)
+}
+
+// Notice writes the notice for one clock, for a person to review and file.
 // It contains only facts Kestiro holds; everything else is listed under
 // "You need to add".
-func Draft(inc *Incident, c Clock, timeline []Event, now time.Time) string {
+func Notice(inc *Incident, c Clock, timeline []Event, now time.Time) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "# Draft: %s\n\n", c.Title)
 	b.WriteString("> Draft for review. Kestiro does not send this. A person must check it with counsel and file it with the recipient below.\n")
@@ -227,6 +234,5 @@ func Draft(inc *Incident, c Clock, timeline []Event, now time.Time) string {
 	if c.Note != "" {
 		fmt.Fprintf(&b, "\nNote: %s\n", c.Note)
 	}
-	fmt.Fprintf(&b, "\nAfter you file it, record the filing with: kestiro incident file %d %s %s --by \"Your name\" --reference \"<receipt>\"\n", inc.Seq, c.Regime, c.Report)
 	return b.String()
 }

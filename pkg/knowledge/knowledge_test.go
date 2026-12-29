@@ -233,3 +233,27 @@ func TestFilesOfAProjectOpenedThroughALink(t *testing.T) {
 		t.Errorf("a folder outside: %q, %v", rel, err)
 	}
 }
+
+// Rank gives texts that are not stored the same order as Search.
+func TestRankWithoutStoring(t *testing.T) {
+	docs := []Doc{
+		{SubjectKind: "finding", SubjectID: "KST-1", Text: "Weak hash for file names"},
+		{SubjectKind: "finding", SubjectID: "KST-2", Text: "SQL query built from the login name"},
+		{SubjectKind: "finding", SubjectID: "KST-3", Text: "Login page misses a rate limit"},
+	}
+	hits := Rank("is the login query safe?", "findings", KindFindings, docs, 2)
+	if len(hits) != 2 || hits[0].SubjectID != "KST-2" || hits[1].SubjectID != "KST-3" || hits[0].Score != 1 {
+		t.Fatalf("hits %+v", hits)
+	}
+	if hits := Rank("KST-1", "findings", KindFindings, docs, 1); len(hits) != 1 || hits[0].SubjectID != "KST-1" {
+		t.Fatalf("by number: %+v", hits)
+	}
+	if hits := Rank("weather", "findings", KindFindings, docs, 5); len(hits) != 0 {
+		t.Fatalf("something else: %+v", hits)
+	}
+	for p, skip := range map[string]bool{"src/a.go": false, "node_modules/a/b.js": true, "web/dist/x.js": true, ".github/workflows/ci.yml": false, "logo.PNG": true, "a/.venv/x.py": true, "lib.min.js": true} {
+		if SkipFile(p) != skip {
+			t.Errorf("SkipFile(%q) is %v", p, !skip)
+		}
+	}
+}

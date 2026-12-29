@@ -627,3 +627,33 @@ func (st *Store) Resolve(ctx context.Context, ids []string) ([]Resolved, error) 
 	}
 	return out, nil
 }
+
+// Shipped is a skill that comes with Kestiro.
+type Shipped struct {
+	ID   string
+	Meta Meta
+	// Text is the instructions without the front-matter.
+	Text string
+}
+
+// ListShipped reads the skills that come with this build, by ID. It needs no
+// store, so a server can offer them too.
+func ListShipped() ([]Shipped, error) {
+	entries, err := fs.ReadDir(builtinFS, "builtin")
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Shipped, 0, len(entries))
+	for _, e := range entries {
+		b, err := fs.ReadFile(builtinFS, "builtin/"+e.Name()+"/"+FileName)
+		if err != nil {
+			return nil, err
+		}
+		m, text, err := Parse(b)
+		if err != nil {
+			return nil, fmt.Errorf("skill %s: %w", e.Name(), err)
+		}
+		out = append(out, Shipped{ID: e.Name(), Meta: m, Text: text})
+	}
+	return out, nil
+}
