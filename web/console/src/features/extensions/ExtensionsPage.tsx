@@ -351,9 +351,9 @@ function ExtensionBody({ d, onClose }: { d: ExtensionDetail; onClose: () => void
             }}
           >
             <Field label="Commit" className="min-w-0 flex-1">
-              <Input value={commit} onChange={(e) => setCommit(e.target.value)} mono maxLength={40} autoComplete="off" spellCheck={false} />
+              <Input value={commit} onChange={(e) => setCommit(e.target.value)} mono maxLength={64} autoComplete="off" spellCheck={false} />
             </Field>
-            <Button type="submit" variant="secondary" loading={update.isPending} disabled={!/^[0-9a-fA-F]{40}$/.test(commit.trim())}>
+            <Button type="submit" variant="secondary" loading={update.isPending} disabled={!/^([0-9a-fA-F]{40}|[0-9a-fA-F]{64})$/.test(commit.trim())}>
               Move
             </Button>
           </form>

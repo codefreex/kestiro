@@ -260,3 +260,22 @@ func TestREQ_INT013_SkillsInAScannedRepositoryAreIgnored(t *testing.T) {
 		t.Errorf("dependency-review: %q %v", text, err)
 	}
 }
+
+// A repository can name its commits with SHA-256: 64 characters, not 40.
+func TestSkillFromARepositoryWithSHA256(t *testing.T) {
+	st := newStore(t)
+	dir, _ := skillFolder(t, skillText)
+	t.Setenv("GIT_DEFAULT_HASH", "sha256")
+	url, commit := gitRepo(t, dir)
+	_ = os.Unsetenv("GIT_DEFAULT_HASH")
+	if len(commit) != 64 {
+		t.Skipf("this git makes no SHA-256 repository: %s", commit)
+	}
+	s, err := st.Install(context.Background(), pinned.Source{Git: url, Commit: commit}, "pat")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.Enabled || s.Source.Commit != commit {
+		t.Fatalf("installed %+v", s)
+	}
+}

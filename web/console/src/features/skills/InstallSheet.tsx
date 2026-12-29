@@ -13,7 +13,7 @@ export interface InstallSheetProps {
   onInstall: (src: InstallSource) => Promise<void>;
 }
 
-const commitRe = /^[0-9a-f]{40}$/;
+const commitRe = /^([0-9a-f]{40}|[0-9a-f]{64})$/;
 
 /**
  * Add a skill or an extension from a git repository pinned to a full commit, or from a folder on
@@ -94,10 +94,10 @@ export function InstallSheet({ open, onOpenChange, what, holds, onInstall }: Ins
             </Field>
             <Field
               label="Commit"
-              description="The full 40-character commit you looked at. A branch or tag can change after you review it, so they are not accepted."
-              error={commitInvalid ? "Give the full 40-character commit." : undefined}
+              description="The full commit you looked at, 40 or 64 characters. A branch or tag can change after you review it, so they are not accepted."
+              error={commitInvalid ? "Give the full commit, 40 or 64 characters." : undefined}
             >
-              <Input value={commit} onChange={(e) => setCommit(e.target.value)} mono invalid={commitInvalid} autoComplete="off" spellCheck={false} maxLength={40} />
+              <Input value={commit} onChange={(e) => setCommit(e.target.value)} mono invalid={commitInvalid} autoComplete="off" spellCheck={false} maxLength={64} />
             </Field>
             <Field label="Folder inside the repository" optional>
               <Input value={subdir} onChange={(e) => setSubdir(e.target.value)} mono autoComplete="off" spellCheck={false} />

@@ -33,7 +33,7 @@ func TestSkillsCommands(t *testing.T) {
 	if code != 0 || !strings.Contains(out, "dependency-review") {
 		t.Fatalf("list: %d %s %s", code, out, errs)
 	}
-	if _, errs, code := runCLI(t, "skills", "add", "--git", "https://example.com/s.git", "--commit", "main"); code != core.ExitUsage || !strings.Contains(errs, "40-character") {
+	if _, errs, code := runCLI(t, "skills", "add", "--git", "https://example.com/s.git", "--commit", "main"); code != core.ExitUsage || !strings.Contains(errs, "40 or 64 characters") {
 		t.Fatalf("unpinned: %d %s", code, errs)
 	}
 	dir := t.TempDir()

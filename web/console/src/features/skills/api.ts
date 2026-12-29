@@ -86,7 +86,7 @@ export function useRemoveSkill() {
   return useMutation({ mutationFn: skillEndpoints.remove, onSuccess: () => void inv() });
 }
 
-/** "a1b2c3d4e5f6" from a 40-character commit. */
+/** "a1b2c3d4e5f6" from a full commit. */
 export const shortCommit = (c?: string) => (c ? c.slice(0, 12) : "");
 
 /** Where something was installed from, in plain words. */

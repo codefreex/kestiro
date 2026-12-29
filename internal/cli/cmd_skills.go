@@ -87,7 +87,7 @@ type sourceFlags struct{ git, commit, subdir, path string }
 func (f *sourceFlags) add(cmd *cobra.Command) {
 	fl := cmd.Flags()
 	fl.StringVar(&f.git, "git", "", "https address of a git repository")
-	fl.StringVar(&f.commit, "commit", "", "the full 40-character commit to pin (required with --git)")
+	fl.StringVar(&f.commit, "commit", "", "the full commit to pin, 40 or 64 characters (required with --git)")
 	fl.StringVar(&f.subdir, "subdir", "", "folder inside the repository")
 	fl.StringVar(&f.path, "path", "", "a folder on this machine")
 }

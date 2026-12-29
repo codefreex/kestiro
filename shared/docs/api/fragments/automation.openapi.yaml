@@ -10,7 +10,7 @@ info:
     until then, `implemented` after; `cli/internal/api/fragments_test.go` checks both.
 
     Safety rules this API carries:
-    - Skills and extensions install from a pinned commit (40 hex characters) or a local folder.
+    - Skills and extensions install from a pinned commit (40 or 64 hex characters) or a local folder.
       An unpinned git source is refused (422). Everything installs disabled; enabling is a person's
       click.
     - Skills and Guard policies also install from a signed registry. Its index has to carry the
@@ -405,7 +405,7 @@ paths:
               type: object
               required: [commit]
               properties:
-                commit: { type: string, pattern: "^[0-9a-f]{40}$" }
+                commit: { type: string, pattern: "^([0-9a-f]{40}|[0-9a-f]{64})$" }
       responses:
         "200":
           description: Updated.
@@ -789,7 +789,7 @@ components:
       description: Exactly one of `git` (with `commit`) or `path`.
       properties:
         git: { type: string, description: "https URL of a git repository." }
-        commit: { type: string, pattern: "^[0-9a-f]{40}$", description: "Required with `git`: the full commit to pin." }
+        commit: { type: string, pattern: "^([0-9a-f]{40}|[0-9a-f]{64})$", description: "Required with `git`: the full commit to pin." }
         subdir: { type: string }
         path: { type: string, description: "A local folder." }
     InstalledFrom:

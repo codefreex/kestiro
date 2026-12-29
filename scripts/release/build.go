@@ -174,8 +174,9 @@ func gitCommit(dir string) string {
 	return strings.TrimSpace(string(out))
 }
 
-// fullCommitRE is a commit that names one state of the source and no other.
-var fullCommitRE = regexp.MustCompile(`^[0-9a-f]{40}$`)
+// fullCommitRE is a commit that names one state of the source and no other: 40
+// characters, or 64 in a repository with SHA-256, like the public one.
+var fullCommitRE = regexp.MustCompile(`^([0-9a-f]{40}|[0-9a-f]{64})$`)
 
 // publicCommit is the full commit of a checkout of the public repository, or
 // "" when dir is something else: a folder inside another repository, a copy
