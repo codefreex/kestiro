@@ -1,0 +1,21 @@
+cff-version: 1.2.0
+message: "If you write about Kestiro or use its test results, please cite it like this."
+type: software
+title: "Kestiro: the security layer for code and AI agents"
+abstract: >-
+  Kestiro is a free, open-source program that finds security flaws in code,
+  proves which ones are real, writes tested fixes, checks the actions of AI
+  agents before they happen, and undoes the changes that agents made by mistake.
+authors:
+  - name: Codefreex
+    website: "https://kestiro.io"
+url: "https://kestiro.io"
+repository-code: "https://github.com/codefreex/kestiro"
+license: Apache-2.0
+keywords:
+  - application security
+  - static analysis
+  - AI agent security
+  - MCP security
+  - prompt injection
+  - software supply chain

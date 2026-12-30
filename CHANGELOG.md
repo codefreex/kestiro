@@ -14,6 +14,7 @@ the [notes of the release](https://github.com/codefreex/kestiro/releases/tag/v0.
 - `kestiro ui`: browsers no longer fill a saved password into a field for a token.
 - `kestiro ui`: the 3D code map fits narrow windows, comments in dark code blocks are
   easier to read, and rows of tabs show no scroll control on Windows.
+- Kestiro is on npm: `npm install -g kestiro`.
 - Each release is also a container image, `ghcr.io/codefreex/kestiro`. Every user in it
   can write to `/tmp`.
 

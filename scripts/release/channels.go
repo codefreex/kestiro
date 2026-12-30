@@ -25,7 +25,7 @@ import (
 )
 
 const (
-	oneLine  = "Finds security flaws, proves and fixes them, and guards AI agents"
+	oneLine  = "Security layer for code and AI agents: finds, proves and fixes flaws"
 	homepage = "https://kestiro.io"
 	repoURL  = "https://github.com/codefreex/kestiro"
 )
@@ -115,7 +115,10 @@ func npmPackages(moduleDir, root string, info releaseInfo, priv ed25519.PrivateK
 	p["bin"] = map[string]string{"kestiro": "bin/kestiro.cjs", "kst": "bin/kestiro.cjs"}
 	p["engines"] = map[string]string{"node": ">=18"}
 	p["optionalDependencies"] = optional
-	p["keywords"] = []string{"security", "sast", "secrets", "ai-agents", "mcp", "supply-chain"}
+	p["keywords"] = []string{
+		"security", "appsec", "devsecops", "sast", "sca", "sbom", "secret-scanning", "vulnerability-scanner", "static-analysis",
+		"ai-security", "ai-agents", "mcp", "mcp-security", "prompt-injection", "supply-chain", "cli",
+	}
 	files := append([]tarEntry{
 		{"bin/kestiro.cjs", launcher, 0o755},
 		{"binaries.txt", list, 0o644},

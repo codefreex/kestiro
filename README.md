@@ -5,17 +5,20 @@
   <img src="web/ui/assets/logo/kestiro-logo-light.svg" alt="Kestiro" width="280">
 </picture>
 
-### Find, prove and fix security flaws. Guard your AI agents. Undo what goes wrong.
+# Kestiro: the security layer for your code and your AI agents
 
-Open-source application security that runs on your own computer: SAST, secret
-scanning, dependency scanning (SCA), SBOM, MCP security and a guard for AI agents,
-in one program without an account.
+Kestiro is a free, open-source program that finds security flaws in your code, proves
+which ones are real and writes tested fixes. It also checks what AI agents are about to
+do, and undoes what they break. SAST, secret scanning, dependency scanning (SCA), SBOM
+and MCP security are in one program, on your own computer, without an account.
 
 [![CI](https://github.com/codefreex/kestiro/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/codefreex/kestiro/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/codefreex/kestiro)](https://github.com/codefreex/kestiro/releases/latest)
+[![npm](https://img.shields.io/npm/v/kestiro)](https://www.npmjs.com/package/kestiro)
 [![Licence: Apache-2.0](https://img.shields.io/github/license/codefreex/kestiro)](LICENSE)
 [![Go version](https://img.shields.io/github/go-mod/go-version/codefreex/kestiro)](go.mod)
 
-[Quick start](#quick-start) · [What it does](#what-it-does) · [Install](#install) · [Documentation](docs/README.md) · [kestiro.io](https://kestiro.io)
+[Quick start](#quick-start) · [What it does](#what-it-does) · [Install](#install) · [Test results](#test-results) · [Questions](#questions-and-answers) · [Documentation](docs/README.md) · [kestiro.io](https://kestiro.io)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/findings.webp">
@@ -28,13 +31,19 @@ in one program without an account.
 
 ## Quick start
 
-On Linux and macOS:
+With Node.js 18 or newer, on Linux, macOS and Windows:
+
+```sh
+npm install -g kestiro
+```
+
+Without Node.js, on Linux and macOS:
 
 ```sh
 curl -fsSL https://kestiro.io/install.sh -o install-kestiro.sh && sh install-kestiro.sh
 ```
 
-On Windows, in PowerShell:
+Without Node.js, on Windows in PowerShell:
 
 ```powershell
 iwr -useb https://kestiro.io/install.ps1 -OutFile install-kestiro.ps1; powershell -ExecutionPolicy Bypass -File install-kestiro.ps1
@@ -60,12 +69,23 @@ kestiro models connect openai   # optional: a model for reviews, proofs and fixe
 kestiro guard hooks install     # check what your coding agents do
 ```
 
+- **To try it without installing**, run `npx kestiro scan` in your project.
 - **To see the same in your browser**, run `kestiro ui`.
 - **To know what is new**, read the [changes](CHANGELOG.md) and the
   [notes of each release](https://github.com/codefreex/kestiro/releases).
 - **Rather build it yourself?** [Build from source](#build-from-source) with Git and Go.
 
 ## What it does
+
+A scanner tells you what may be wrong. Kestiro stays until it is fixed, and it also
+stands between your AI agents and your files, databases and services.
+
+| Step | What you get |
+| --- | --- |
+| [**Find**](#1-find) | Flaws in code, secrets, packages, configuration, build files and AI tooling |
+| [**Prove and fix**](#2-prove-and-fix) | A signed proof that a flaw is real, and a draft pull request with a tested fix |
+| [**Guard**](#3-guard-ai-agents) | Each action of an AI agent is allowed, blocked or held for a person |
+| [**Undo**](#4-undo) | The agent's changes taken back, later work of people kept |
 
 ### 1. Find
 
@@ -204,22 +224,46 @@ go through `kestiro guard proxy`.
 5. **People decide.** Approvals time out to no, and an agent cannot approve its own
    actions.
 
-We publish the results of our own test suites with the way to repeat them, also where
-Kestiro does badly: [benchmarks](docs/benchmarks/README.md). Results on public suites
-follow.
+## Test results
+
+Measured in December 2026 with version 0.1.0-dev, just before the first release, and
+without an AI model:
+
+| Test | Result |
+| --- | --- |
+| Attacks on an AI agent that Guard caught | 36 of 40 |
+| Ordinary actions that Guard stopped by mistake | 1 of 40 |
+| Agent mistakes in a database that Recovery put back exactly right | 40 of 45 |
+| Attack steps caught or put right with all layers on | 13 of 13 |
+
+**Kestiro wrote these tests, so they are not independent.** Guard missed orders that are
+worded like an ordinary request, half of the attacks that hide what they do, and one of
+four that send data out. In the recovery test, 432 of 470 later changes by people were
+kept, and no value was broken.
+
+The results are [signed files in this repository](docs/benchmarks/results/2026-12), and
+[you can run the tests yourself](docs/benchmarks/README.md). Results on public test
+suites follow.
 
 ## Install
 
 | System | Command |
 | --- | --- |
+| Any, with Node.js 18 or newer | `npm install -g kestiro` |
 | Linux, macOS | `curl -fsSL https://kestiro.io/install.sh -o install-kestiro.sh && sh install-kestiro.sh` |
 | Windows (PowerShell) | `iwr -useb https://kestiro.io/install.ps1 -OutFile install-kestiro.ps1; powershell -ExecutionPolicy Bypass -File install-kestiro.ps1` |
 | Debian, Ubuntu; Fedora, RHEL; Alpine | the `.deb`, `.rpm` or `.apk` file of the [release](https://github.com/codefreex/kestiro/releases) |
 
 The install scripts add `kst` as a short name.
 
-Kestiro is not in npm, Homebrew, Scoop, winget or another package store yet. A
-package named Kestiro that you find there is not ours.
+These are the only official places: [`kestiro` on npm](https://www.npmjs.com/package/kestiro),
+the releases of this repository with their container image, and kestiro.io. Kestiro is
+not in Homebrew, Scoop, winget, PyPI or another store yet. A package named Kestiro that
+you find there is not ours.
+
+The npm package runs no script while it installs. Each time `kestiro` starts, the
+program is checked against a list that is signed with the Kestiro release key, and does
+not start if it differs.
 
 The install scripts download `checksums.txt` and its signature from the release,
 check that the list is signed with the Kestiro release key (Ed25519), then check the
@@ -294,8 +338,9 @@ kestiro uninstall        # shows what it will delete and asks first
 The update is refused, and nothing changes, if the checksum list is not signed by the
 release key built into your binary, if the archive does not match its signed checksum,
 or if the new binary fails to start. `KESTIRO_NO_UPDATE=1` or `--offline` turns update
-checks off completely: no network request is made. A `.deb`, `.rpm` or `.apk` install
-is updated with the file of the new release. After an uninstall your findings and
+checks off completely: no network request is made. An npm install is updated with
+`npm update -g kestiro` and removed with `npm uninstall -g kestiro`. A `.deb`, `.rpm`
+or `.apk` install is updated with the file of the new release. After an uninstall your findings and
 recorded history stay unless you say otherwise.
 
 ## Add Kestiro to CI
@@ -410,6 +455,44 @@ The `sdks` folder holds the protection libraries for Node, Python, PHP, Go, Java
 and Ruby. They talk only to the local Kestiro program.
 
 You build and install both from this repository; they are in no store yet.
+
+## Questions and answers
+
+**What is Kestiro?**
+A free, open-source security layer for code and AI agents, made by Codefreex. One
+program scans code, proves and fixes flaws, controls what AI agents do and undoes their
+changes. The first release came out on 29 December 2026.
+
+**Does it need an AI model or an account?**
+No account. Scanning, Guard and undo work without a model. Reviews by a model, proofs
+and fixes need one: your own key, or a model on your computer.
+
+**Does my code leave my computer?**
+Not unless you connect a model at a provider or send results to Kestiro Cloud. See
+[Privacy](#privacy).
+
+**How is it different from a scanner?**
+A scanner ends with a list. Kestiro tries to make each serious flaw happen in a closed
+container, and calls it Confirmed only when that worked. Then it writes a fix and runs
+your tests on it.
+
+**Which AI agents can it control?**
+Claude Code, Cursor, Gemini CLI, Windsurf, GitHub Copilot CLI and opencode are checked
+before each action. Your own agents and MCP tools go through `kestiro guard run` or
+`kestiro guard proxy`.
+
+**Does it stop every prompt injection?**
+No. Guard blocks known kinds and asks a person before risky actions.
+What it misses is listed under [Test results](#test-results).
+
+**Can I use it next to the scanner I have?**
+Yes. Import its findings with
+[`kestiro findings import`](docs/reference/kestiro_findings_import.md): SARIF, Snyk,
+Semgrep, SonarQube, Trivy, Dependabot and others.
+
+**What does it cost?**
+Nothing, for every use, production included. An AI provider may charge you for a model
+that you connect.
 
 ## Documentation
 
