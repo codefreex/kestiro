@@ -1,0 +1,48 @@
+# Kestiro Copyright 2026. Licensed under the Apache License, Version 2.0.
+#
+# Installs the published npm package the way a user does, and scans a small
+# file with it. scripts/export-cli of the main project puts this file at
+# .github/workflows/npm.yml. It uses no secret.
+name: npm package
+
+on:
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  install:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    env:
+      KESTIRO_NO_UPDATE: "1"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Install from npm
+        run: |
+          npm install -g kestiro
+          kestiro version
+      - name: A flaw is found, and the exit code says so
+        run: |
+          mkdir shop && cd shop
+          printf '%s\n' 'import sqlite3' 'from flask import Flask, request' 'app = Flask(__name__)' \
+            '@app.route("/order")' 'def order():' \
+            "    q = \"SELECT * FROM orders WHERE id = '\" + request.args[\"id\"] + \"'\"" \
+            '    return str(sqlite3.connect("shop.db").execute(q).fetchall())' > app.py
+          kestiro scan --offline -o report.md
+          grep -i "sql" report.md
+      - name: npm is named for an update, and removes it
+        run: |
+          env -u KESTIRO_NO_UPDATE kestiro update > update.txt 2>&1 && exit 1
+          grep "npm update -g kestiro" update.txt
+          npm uninstall -g kestiro
+          hash -r
+          if command -v kestiro; then exit 1; fi

@@ -6,7 +6,13 @@ This page takes you through one project. You need a terminal and a folder with c
 
 ## 1. Install the program
 
-Follow [Install](install.md), then check that it works:
+With Node.js 18 or newer:
+
+```sh
+npm install -g kestiro
+```
+
+[Install](install.md) has the ways without Node.js. Then check that it works:
 
 ```sh
 kestiro version
