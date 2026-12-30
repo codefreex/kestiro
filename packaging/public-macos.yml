@@ -1,0 +1,52 @@
+# Kestiro Copyright 2026. Licensed under the Apache License, Version 2.0.
+#
+# Builds the program on macOS and scans a planted flaw with it: the same steps
+# as "Runs on" in ci.yml. It is a check of its own because GitHub often has no
+# Mac free and then cancels the job, which made the other checks look failed.
+# scripts/export-cli of the main project puts this file at
+# .github/workflows/macos.yml. No step has a secret.
+name: macOS
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CGO_ENABLED: "0"
+  KESTIRO_NO_UPDATE: "1"
+
+jobs:
+  runs:
+    name: Runs on macos-latest
+    runs-on: macos-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+        working-directory: kestiro
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: kestiro
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: kestiro/go.mod
+          cache-dependency-path: kestiro/go.sum
+      - run: go build -trimpath -o kestiro-test ./cmd/kestiro
+      - run: ./kestiro-test version --json
+      - name: A scan finds a planted flaw
+        run: |
+          mkdir -p "$RUNNER_TEMP/app"
+          printf 'from flask import Flask, request\nimport os\napp = Flask(__name__)\n@app.route("/p")\ndef p():\n    os.system("ping " + request.args["h"])\n    return "ok"\n' > "$RUNNER_TEMP/app/app.py"
+          ./kestiro-test scan "$RUNNER_TEMP/app" --json > scan.json || [ $? -eq 1 ]
+          grep -q '"CWE-78"' scan.json
